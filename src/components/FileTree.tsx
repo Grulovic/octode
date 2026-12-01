@@ -1,4 +1,5 @@
 import { useFileTreeChanges, type FileTreeChange } from "../hooks/useFileTreeChanges";
+import { watchProjectFiles, directoryChanged } from "../lib/fileNotifications";
 import { terminalPathsType } from "../lib/terminalDrop";
 import { rootForPath, filename } from "../lib/workspace";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -167,10 +168,12 @@ function TreeNode({
   useEffect(() => {
     let gone = false;
     let inFlight = false;
+    let queued = false;
     let lastError = "";
     if (!expanded || !visible) return;
     const refresh = (initial = false) => {
-      if (inFlight || document.visibilityState === "hidden") return;
+      if (gone || document.visibilityState === "hidden") return;
+      if (inFlight) { queued = true; return; }
       inFlight = true;
       if (initial) setLoading(true);
       void listDirectory(project, entry.path)
@@ -193,16 +196,19 @@ function TreeNode({
         .finally(() => {
           inFlight = false;
           if (!gone) setLoading(false);
+          if (queued && !gone) { queued = false; refresh(); }
         });
     };
     refresh(true);
-    const timer = setInterval(() => refresh(), 2000);
+    const stop = watchProjectFiles(project, (changes) => {
+      if (directoryChanged(changes, entry.path)) refresh();
+    });
     const focus = () => refresh();
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", focus);
     return () => {
       gone = true;
-      clearInterval(timer);
+      stop();
       window.removeEventListener("focus", focus);
       document.removeEventListener("visibilitychange", focus);
     };

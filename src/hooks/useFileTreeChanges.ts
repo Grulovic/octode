@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { gitFileStatus } from "../lib/bridge";
+import { watchProjectFiles } from "../lib/fileNotifications";
+import { desktop, gitFileStatus } from "../lib/bridge";
 import type { GitEntry } from "../devTypes";
 import type { Project } from "../types";
 
@@ -21,8 +22,10 @@ export function useFileTreeChanges(
     if (!visible || !root) return;
     let gone = false;
     let running = false;
+    let queued = false;
     const refresh = async () => {
-      if (running || document.visibilityState === "hidden") return;
+      if (gone || document.visibilityState === "hidden") return;
+      if (running) { queued = true; return; }
       running = true;
       try {
         const entries = await gitFileStatus(project, root);
@@ -38,16 +41,26 @@ export function useFileTreeChanges(
         if (!gone) setSnapshot(null);
       } finally {
         running = false;
+        if (queued && !gone) { queued = false; schedule(); }
       }
     };
     void refresh();
-    const timer = setInterval(() => void refresh(), 2000);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      timer ??= setTimeout(() => { timer = undefined; void refresh(); }, 500);
+    };
+    const stop = watchProjectFiles(project, (changes) => {
+      if (changes.rescan || changes.gitChanged) {
+        if (desktop) schedule(); else void refresh();
+      }
+    });
     const focus = () => void refresh();
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", focus);
     return () => {
       gone = true;
-      clearInterval(timer);
+      stop();
+      clearTimeout(timer);
       window.removeEventListener("focus", focus);
       document.removeEventListener("visibilitychange", focus);
     };

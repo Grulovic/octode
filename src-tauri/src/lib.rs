@@ -13,6 +13,7 @@ mod tab_menu;
 use exports::{read_import_file, save_export_file};
 mod dev_commands;
 mod file_ops;
+mod file_watch;
 mod git_tools;
 mod navigation;
 mod search_options;
@@ -436,7 +437,8 @@ fn restart_app(
     window
         .state::<Arc<Terminals>>()
         .close_window(window.label());
-    window.state::<database::PreparedImports>().close_window(window.label());
+    window.state::<file_watch::FileWatches>().close_window(window.label());
+                window.state::<database::PreparedImports>().close_window(window.label());
     window.state::<ssh::Servers>().close_window(window.label());
     window
         .state::<database::Databases>()
@@ -481,6 +483,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Terminals::default()))
         .manage(SearchJobs::default())
+        .manage(file_watch::FileWatches::default())
         .manage(Arc::new(git_tools::GitLocks::default()))
         .manage(operations::Operations::default())
         .manage(ssh::Servers::default())
@@ -504,6 +507,7 @@ pub fn run() {
                 window
                     .state::<Arc<Terminals>>()
                     .close_window(window.label());
+                window.state::<file_watch::FileWatches>().close_window(window.label());
                 window.state::<database::PreparedImports>().close_window(window.label());
                 window.state::<ssh::Servers>().close_window(window.label());
                 window
@@ -560,6 +564,8 @@ pub fn run() {
             close_project_services,
             file_action,
             inspect_files,
+            file_watch::watch_project_files,
+            file_watch::unwatch_project_files,
             navigation_targets,
             search_everywhere_index,
             git_snapshot,

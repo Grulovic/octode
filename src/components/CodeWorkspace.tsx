@@ -1,3 +1,4 @@
+import { watchProjectFiles, openFilesChanged } from "../lib/fileNotifications";
 import { createPortal } from "react-dom";
 import { registerMcpState } from "../lib/mcpState";
 import { useTabReorder, moveTab } from "../hooks/useTabReorder";
@@ -479,19 +480,40 @@ export default function CodeWorkspace({
   useEffect(() => {
     if (!visible) return;
     void checkDisk();
-    let ticks = 0;
-    const timer = setInterval(() => {
-      void checkDisk();
-      if (++ticks % 5 === 0 && !operationBusy.current)
-        setTreeVersion((value) => value + 1);
-    }, 2000);
-    const focus = () => void checkDisk();
-    window.addEventListener("focus", focus);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", focus);
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let pending = false;
+    const flush = async () => {
+      timer = undefined;
+      if (disposed) return;
+      if (operationBusy.current || inspecting.current) { schedule(); return; }
+      pending = false;
+      await checkDisk();
+      if (pending && !disposed) schedule();
     };
-  }, [visible, checkDisk]);
+    const schedule = () => {
+      pending = true;
+      timer ??= setTimeout(() => void flush(), 150);
+    };
+    const stop = watchProjectFiles(project, (changes) => {
+      if (openFilesChanged(changes, documentsRef.current.map((item) => item.path))) schedule();
+    });
+    const focus = () => {
+      if (window.document.visibilityState === "hidden") return;
+      schedule();
+      if (!operationBusy.current) setTreeVersion((value) => value + 1);
+    };
+    window.addEventListener("focus", focus);
+    window.document.addEventListener("visibilitychange", focus);
+    return () => {
+      disposed = true;
+      stop();
+      clearTimeout(timer);
+      window.removeEventListener("focus", focus);
+      window.document.removeEventListener("visibilitychange", focus);
+    };
+  }, [visible, project, checkDisk]);
+
   const recordHistory = (path: string, line = 1) => {
     const current = history.current[historyIndex.current];
     if (current?.path === path && current.line === line) return;

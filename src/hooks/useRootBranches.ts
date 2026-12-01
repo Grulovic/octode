@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { watchProjectFiles } from "../lib/fileNotifications";
 import { desktop, invoke, gitStatus } from "../lib/bridge";
 import type { Project } from "../types";
 export function useRootBranches(
@@ -15,9 +16,11 @@ export function useRootBranches(
     if (!visible) return;
     let gone = false,
       running = false;
+    let queued = false;
     const roots = JSON.parse(rootsKey) as string[];
     const refresh = async () => {
-      if (running) return;
+      if (gone || document.visibilityState === "hidden") return;
+      if (running) { queued = true; return; }
       running = true;
       try {
         const values = await Promise.allSettled(
@@ -42,16 +45,21 @@ export function useRootBranches(
         );
       } finally {
         running = false;
+        if (queued && !gone) { queued = false; void refresh(); }
       }
     };
     void refresh();
-    const timer = setInterval(() => void refresh(), 5000);
+    const stop = watchProjectFiles(project, (changes) => {
+      if (changes.rescan || changes.branchChanged) void refresh();
+    });
     const focus = () => void refresh();
     window.addEventListener("focus", focus);
+    document.addEventListener("visibilitychange", focus);
     return () => {
       gone = true;
-      clearInterval(timer);
+      stop();
       window.removeEventListener("focus", focus);
+      document.removeEventListener("visibilitychange", focus);
     };
   }, [project.id, rootsKey, visible, revision]);
   return branches;

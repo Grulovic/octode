@@ -1,3 +1,4 @@
+import { watchProjectFiles } from "../lib/fileNotifications";
 import GitBranchMenu, { type GitMenuAction } from "./GitBranchMenu";
 import { createPortal } from "react-dom";
 import { filename } from "../lib/workspace";
@@ -196,11 +197,25 @@ export default function GitPanel({
   useEffect(() => {
     if (!visible && !branchVisible) return;
     void refresh();
-    const timer = setInterval(() => {
-      if (!working.current) void refresh();
-    }, 5000);
-    return () => clearInterval(timer);
-  }, [visible, branchVisible, revision, refresh]);
+    let disposed = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (document.visibilityState === "hidden") return;
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        if (disposed) return;
+        if (working.current) { schedule(); return; }
+        void refresh();
+      }, 500);
+    };
+    const stop = watchProjectFiles(project, (changes) => {
+      if (changes.rescan || changes.gitChanged) schedule();
+    });
+    window.addEventListener("focus", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    return () => { disposed = true; stop(); clearTimeout(timer); window.removeEventListener("focus", schedule); document.removeEventListener("visibilitychange", schedule); };
+  }, [visible, branchVisible, revision, refresh, project]);
+
   const task = async (failureTitle: string, job: () => Promise<void>) => {
     if (working.current) return;
     working.current = true;
