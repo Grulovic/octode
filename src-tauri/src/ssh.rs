@@ -271,7 +271,7 @@ impl Servers {
         shell_key: String,
         cols: u32,
         rows: u32,
-        output: Channel<Output>,
+        output: Output,
     ) -> Result<(), String> {
         let session = self.get(owner, id)?;
         let (tx, mut rx) = mpsc::channel::<Input>(64);
@@ -320,8 +320,8 @@ impl Servers {
                     _=session.cancel.cancelled()=>{let _=channel.close().await;break;},
                     input=rx.recv()=>{match input{Some(Input::Data(data))=>{if channel.data(data.as_bytes()).await.is_err(){break;}},Some(Input::Resize(cols,rows))=>{let _=channel.window_change(cols,rows,0,0).await;},None=>{let _=channel.close().await;break;}}},
                     message=channel.wait()=>{match message{Some(ChannelMsg::Data{data})|Some(ChannelMsg::ExtendedData{data,..})=>{
-                        for chunk in data.chunks(32768){let permit=tokio::select!{_ =session.cancel.cancelled()=>break,permit=session.flow.acquire_many(chunk.len() as u32)=>permit};let Ok(permit)=permit else{break};permit.forget();if output.send(Output::Data(chunk.to_vec())).is_err(){session.cancel.cancel();break;}}
-                    },Some(ChannelMsg::ExitStatus{exit_status})=>{let _=output.send(Output::Exit(format!("Shell exited ({exit_status})")));break;},Some(ChannelMsg::Close)|None=>break,_=>{}}}
+                        for chunk in data.chunks(32768){let permit=tokio::select!{_ =session.cancel.cancelled()=>break,permit=session.flow.acquire_many(chunk.len() as u32)=>permit};let Ok(permit)=permit else{break};permit.forget();if output.data(chunk).is_err(){session.cancel.cancel();break;}}
+                    },Some(ChannelMsg::ExitStatus{exit_status})=>{let _=output.exit(&format!("Shell exited ({exit_status})"));break;},Some(ChannelMsg::Close)|None=>break,_=>{}}}
                 }
             }
             if let Ok(mut input) = session.input.lock() {
@@ -329,7 +329,7 @@ impl Servers {
                     *input = None;
                 }
             }
-            let _ = output.send(Output::Exit("SSH terminal closed".into()));
+            let _ = output.exit("SSH terminal closed");
         });
         Ok(())
     }

@@ -354,7 +354,7 @@ async fn terminal_create(
     store: State<'_, Store>,
     terminals: State<'_, Arc<Terminals>>,
     request: TerminalStartRequest,
-    output: Channel<Output>,
+    output: Channel<tauri::ipc::Response>,
 ) -> Result<String, String> {
     let root = if let Some(project_id) = &request.project_id {
         project_path(&window, &store, project_id, &request.root)?
@@ -370,7 +370,7 @@ async fn terminal_create(
     let terminals = terminals.inner().clone();
     let owner = window.label().to_owned();
     tauri::async_runtime::spawn_blocking(move || {
-        terminals.create(&owner, &root, request.rows, request.cols, output)
+        terminals.create(&owner, &root, request.rows, request.cols, Output::new(output))
     })
     .await
     .map_err(|error| error.to_string())?

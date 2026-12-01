@@ -1,3 +1,4 @@
+import { decodeTerminalOutput } from "../lib/terminalOutput";
 import { registerSelectAll } from "../lib/selectAll";
 import { installTerminalLinks } from "../lib/terminalLinks";
 import { useTerminalActivity } from "../hooks/useTerminalActivity";
@@ -15,7 +16,7 @@ import {
   setTerminalHighlightEnabled,
   terminalHighlightEvent,
 } from "../lib/terminalHighlight";
-import type { TerminalEvent } from "../types";
+
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
 import { Search, ChevronDown } from "./DesignIcons";
@@ -93,8 +94,10 @@ export default function RemoteTerminal({
     );
     highlighter.current = highlight;
     fit.fit();
-    const output = new Channel<TerminalEvent>();
-    output.onmessage = (message) => {
+    const output = new Channel<ArrayBuffer>();
+    output.onmessage = (frame) => {
+      const message = decodeTerminalOutput(frame);
+      if (!message) return;
       if (message.event === "data") {
         if (disposed) {
           void nativeTool("ssh_ack", {
@@ -105,7 +108,7 @@ export default function RemoteTerminal({
         }
         if (message.data.length) activity.output();
         terminal.write(
-          new Uint8Array(message.data),
+          message.data,
           () =>
             void nativeTool("ssh_ack", {
               id: session,

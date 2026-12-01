@@ -1,17 +1,24 @@
 use crate::terminal_core::{OrderedInput, OutputFlow, OUTPUT_CAPACITY};
 use portable_pty::{native_pty_system, ChildKiller, CommandBuilder, MasterPty, PtySize};
-use serde::Serialize;
 use std::collections::HashMap;
 use std::io::Read;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use tauri::ipc::Channel;
+use tauri::ipc::{Channel, Response};
 
-#[derive(Clone, Serialize)]
-#[serde(tag = "event", content = "data", rename_all = "lowercase")]
-pub enum Output {
-    Data(Vec<u8>),
-    Exit(String),
+/// One ordered binary stream: tag 0 = PTY bytes, tag 1 = UTF-8 exit status.
+/// Keeping status on this channel prevents it overtaking terminal output.
+pub struct Output(Channel<Response>);
+impl Output {
+    pub fn new(channel: Channel<Response>) -> Self { Self(channel) }
+    pub fn data(&self, bytes: &[u8]) -> tauri::Result<()> { self.send(0, bytes) }
+    pub fn exit(&self, status: &str) -> tauri::Result<()> { self.send(1, status.as_bytes()) }
+    fn send(&self, tag: u8, bytes: &[u8]) -> tauri::Result<()> {
+        let mut frame = Vec::with_capacity(bytes.len() + 1);
+        frame.push(tag);
+        frame.extend_from_slice(bytes);
+        self.0.send(Response::new(frame))
+    }
 }
 
 struct Session {
@@ -44,7 +51,7 @@ impl Terminals {
         root: &Path,
         rows: u16,
         cols: u16,
-        output: Channel<Output>,
+        output: Output,
     ) -> Result<String, String> {
         let pair = native_pty_system()
             .openpty(size(rows, cols))
@@ -112,7 +119,7 @@ impl Terminals {
                     if !session.flow.reserve(count) {
                         break;
                     }
-                    if output.send(Output::Data(buffer[..count].to_vec())).is_err() {
+                    if output.data(&buffer[..count]).is_err() {
                         if let Ok(mut killer) = session.killer.lock() {
                             let _ = killer.kill();
                         }
@@ -125,7 +132,7 @@ impl Terminals {
                     .unwrap_or_else(|e| e.to_string());
                 session.flow.close();
                 session.writer.close();
-                let _ = output.send(Output::Exit(status));
+                let _ = output.exit(&status);
             });
         if let Err(error) = reader_thread {
             let _ = self.close(owner, &id);
@@ -216,6 +223,62 @@ fn size(rows: u16, cols: u16) -> PtySize {
 #[cfg(test)]
 mod home_tests {
     use super::*;
+    #[test]
+    fn real_pty_streams_binary_output_past_backpressure_limit_in_order() {
+        use tauri::ipc::InvokeResponseBody;
+        let terminals = Terminals::default();
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let output = Output::new(Channel::new(move |body| {
+            if let InvokeResponseBody::Raw(bytes) = body { let _ = sender.send(bytes); }
+            else { panic!("PTY output was not binary"); }
+            Ok(())
+        }));
+        let root = std::env::temp_dir().canonicalize().unwrap();
+        let id = terminals.create("binary-test", &root, 24, 80, output).unwrap();
+        terminals.write("binary-test", &id, "printf 'BINARY-START\\n'; /usr/bin/yes 'raw € output' | /usr/bin/head -n 40000; printf 'BINARY-END\\n'\r").unwrap();
+        let mut received = Vec::new();
+        let mut large_frame = false;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+        loop {
+            let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+            let frame = receiver.recv_timeout(remaining).expect("PTY stopped before completing output");
+            assert_eq!(frame[0], 0);
+            large_frame |= frame.len() >= 1024;
+            terminals.ack("binary-test", &id, frame.len() - 1).unwrap();
+            received.extend_from_slice(&frame[1..]);
+            if received.windows(b"BINARY-END\r\n".len()).any(|bytes| bytes == b"BINARY-END\r\n") { break; }
+        }
+        assert!(large_frame);
+        assert!(received.len() > OUTPUT_CAPACITY);
+        assert_eq!(received.windows("raw € output\r\n".len()).filter(|bytes| *bytes == "raw € output\r\n".as_bytes()).count(), 40000);
+        terminals.close("binary-test", &id).unwrap();
+    }
+
+    #[test]
+    fn output_is_raw_binary_and_exit_follows_data_on_the_same_channel() {
+        use tauri::ipc::InvokeResponseBody;
+        let frames = Arc::new(Mutex::new(Vec::new()));
+        let captured = frames.clone();
+        let output = Output::new(Channel::new(move |body| {
+            match body {
+                InvokeResponseBody::Raw(bytes) => captured.lock().unwrap().push(bytes),
+                InvokeResponseBody::Json(_) => panic!("Terminal bytes were serialized as JSON"),
+            }
+            Ok(())
+        }));
+        output.data(&[0, 255, 0xe2, 0x82]).unwrap();
+        output.data(&[0xac]).unwrap();
+        output.exit("Done — finished").unwrap();
+        let frames = frames.lock().unwrap();
+        assert_eq!(frames[0], [0, 0, 255, 0xe2, 0x82]);
+        assert_eq!(frames[1], [0, 0xac]);
+        assert_eq!(frames[2][0], 1);
+        assert_eq!(std::str::from_utf8(&frames[2][1..]).unwrap(), "Done — finished");
+        let bytes: Vec<u8> = (0..8192).map(|index| (index % 256) as u8).collect();
+        let json_bytes = serde_json::to_vec(&bytes).unwrap().len();
+        assert!(json_bytes > (bytes.len() + 1) * 3);
+    }
+
     #[test]
     fn projectless_terminal_only_starts_in_the_home_directory() {
         let root =

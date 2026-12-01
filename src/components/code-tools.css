@@ -1239,3 +1239,12 @@
 .git-branch-menu-row small { overflow: hidden; max-width: 45%; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-muted); font-size: 11px; }
 
 .git-branch-menu-actions button[data-action="new-branch"] { margin-top: 5px; padding-top: 8px; border-top: 1px solid var(--oc-border); border-radius: 0; }
+
+.git-large-patch { position: relative; display: flex; flex: 1; min-height: 0; overflow: hidden; }
+.git-large-patch > .editor-surface, .git-large-patch > .monaco-host { flex: 1; min-width: 0; }
+.git-large-hunk { display: flex; flex-direction: column; height: 420px; }
+.git-large-hunk > .monaco-host { position: relative; inset: auto; flex: 1; min-height: 0; }
+.git-large-hunk-heading { display: grid; grid-template-columns: 1fr 1fr; flex: none; background: var(--oc-panel); border-bottom: 1px solid var(--oc-border); font-size: 11px; font-weight: 500; }
+.git-large-hunk-heading > span { padding: 8px 12px; }
+.git-large-hunk-heading > span + span { border-left: 1px solid var(--oc-border); }
+.git-large-hunk-heading > span > span { margin-left: 10px; }

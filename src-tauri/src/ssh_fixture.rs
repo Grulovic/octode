@@ -341,6 +341,25 @@ async fn encrypted_ssh_auth_shell_sftp_and_forwarding_work_without_network_socke
         assert_eq!(uploaded, 180000);
         assert_eq!(fs.files.lock().unwrap()["/upload.bin"], vec![42u8; 180000]);
         assert!(events.load(Ordering::SeqCst) >= 2);
+        // Exercise the application's SSH adapter, including its raw-byte IPC channel.
+        let (terminal_tx, mut terminal_rx) = tokio::sync::mpsc::channel(8);
+        let output = crate::terminal::Output::new(Channel::new(move |body| {
+            match body {
+                tauri::ipc::InvokeResponseBody::Raw(bytes) => { let _ = terminal_tx.try_send(bytes); }
+                tauri::ipc::InvokeResponseBody::Json(_) => panic!("SSH output used JSON"),
+            }
+            Ok(())
+        }));
+        servers.shell("main", &id, "raw-fixture".into(), 80, 24, output).await.unwrap();
+        servers.write("main", &id, "echo binary €\n".into()).await.unwrap();
+        let mut echoed = Vec::new();
+        while echoed.len() < "echo binary €\n".len() {
+            let frame = tokio::time::timeout(std::time::Duration::from_secs(5), terminal_rx.recv()).await.unwrap().unwrap();
+            assert_eq!(frame[0], 0);
+            echoed.extend_from_slice(&frame[1..]);
+            servers.ack("main", &id, frame.len() - 1).unwrap();
+        }
+        assert_eq!(echoed, "echo binary €\n".as_bytes());
         let download = local.join("download");
         let bytes = session
             .transfer(

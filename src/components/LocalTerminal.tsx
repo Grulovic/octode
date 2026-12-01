@@ -1,3 +1,4 @@
+import { decodeTerminalOutput } from "../lib/terminalOutput";
 import { registerSelectAll } from "../lib/selectAll";
 import { registerMcpTerminal } from "../lib/mcpState";
 import { installTerminalLinks } from "../lib/terminalLinks";
@@ -15,7 +16,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { desktop } from "../lib/bridge";
-import type { Project, TerminalEvent } from "../types";
+import type { Project } from "../types";
 import { createTerminalInputQueue } from "../lib/terminal";
 import "@xterm/xterm/css/xterm.css";
 import { Search, ChevronDown } from "./DesignIcons";
@@ -166,12 +167,14 @@ export default function LocalTerminal({
       term.writeln("Local shell sessions are available in the desktop app.");
       term.writeln("This browser preview does not execute commands.");
     } else {
-      const output = new Channel<TerminalEvent>();
-      output.onmessage = (message) => {
+      const output = new Channel<ArrayBuffer>();
+      output.onmessage = (frame) => {
+        const message = decodeTerminalOutput(frame);
+        if (!message) return;
         if (disposed) return;
         if (message.event === "data") {
           if (message.data.length) activity.output();
-          term.write(new Uint8Array(message.data), () => {
+          term.write(message.data, () => {
             if (disposed) return;
             if (session) {
               void invoke("terminal_ack", {

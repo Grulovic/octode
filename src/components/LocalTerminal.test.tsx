@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ invoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn() }));
 vi.mock("../lib/bridge", () => ({ desktop: true }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: mocks.invoke,
@@ -25,6 +25,7 @@ vi.mock("@xterm/xterm", () => ({
     focus() {}
     dispose() {}
     writeln() {}
+    write(data: Uint8Array, done: () => void) { mocks.write(data, done); }
     data?: (value: string) => void;
     onData(callback: (value: string) => void) {
       this.data = callback;
@@ -57,6 +58,7 @@ beforeEach(() => {
   );
   vi.stubGlobal("requestAnimationFrame", () => 1);
   vi.stubGlobal("cancelAnimationFrame", () => {});
+  mocks.write.mockReset();
   mocks.invoke.mockReset().mockImplementation((command: string) =>
     command === "terminal_create"
       ? new Promise<string>((resolve, reject) => {
@@ -219,9 +221,26 @@ it("runs saved commands in the existing session, rejects commands before connect
     await act(async () => ref.current!.runCommand("pwd\nexit"));
     expect(error).toHaveBeenLastCalledWith(expect.stringContaining("single-line"));
     const create = mocks.invoke.mock.calls.find(([name]) => name === "terminal_create")!;
-    await act(async () => create[1].output.onmessage({ event: "exit", data: "exited" }));
+    await act(async () => create[1].output.onmessage(new Uint8Array([1, ...new TextEncoder().encode("exited")]).buffer));
     await act(async () => ref.current!.runCommand("pwd"));
     expect(error).toHaveBeenLastCalledWith(expect.stringContaining("connected terminal"));
     expect(mocks.invoke.mock.calls.filter(([name]) => name === "terminal_write")).toHaveLength(2);
+  } finally { await act(async () => root.unmount()); }
+});
+
+it("acknowledges raw output only after xterm consumes it, without counting the frame tag", async () => {
+  const host = document.createElement("div"), root = createRoot(host);
+  try {
+    await act(async () => root.render(<LocalTerminal project={{ id: "p", name: "P", roots: ["/api"], updatedAt: 0 }} root="/api" visible onError={() => {}} />));
+    await act(async () => resolveSession("raw-session"));
+    const create = mocks.invoke.mock.calls.find(([command]) => command === "terminal_create")!;
+    const frame = new Uint8Array([0, 0xe2, 0x82, 0xac, 0, 255]).buffer;
+    await act(async () => create[1].output.onmessage(frame));
+    const [bytes, consumed] = mocks.write.mock.calls[0];
+    expect(bytes.buffer).toBe(frame);
+    expect([...bytes]).toEqual([0xe2, 0x82, 0xac, 0, 255]);
+    expect(mocks.invoke.mock.calls.filter(([command]) => command === "terminal_ack")).toHaveLength(0);
+    await act(async () => consumed());
+    expect(mocks.invoke).toHaveBeenCalledWith("terminal_ack", { id: "raw-session", bytes: 5 });
   } finally { await act(async () => root.unmount()); }
 });

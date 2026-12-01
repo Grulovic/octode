@@ -3,7 +3,8 @@ import GitBranchMenu, { type GitMenuAction } from "./GitBranchMenu";
 import { createPortal } from "react-dom";
 import { filename } from "../lib/workspace";
 import CustomSelect from "./CustomSelect";
-import GitDiffHunk from "./GitDiffHunk";
+import GitDiffHunk from "./DeferredGitDiffHunk";
+import GitRawDiff from "./GitRawDiff";
 import { parseCommitDiff, type CommitDiffFile } from "../lib/gitDiff";
 import {
   type ReactNode,
@@ -1281,25 +1282,7 @@ export default function GitPanel({
                   ))}
                 </div>
               ) : (
-                <pre className="git-diff">
-                  {view.text
-                    ? view.text.split("\n").map((line, index) => (
-                        <span
-                          key={index}
-                          className={
-                            line.startsWith("+") && !line.startsWith("+++")
-                              ? "git-raw-added"
-                              : line.startsWith("-") && !line.startsWith("---")
-                                ? "git-raw-removed"
-                                : undefined
-                          }
-                        >
-                          {line}
-                          {"\n"}
-                        </span>
-                      ))
-                    : "No textual differences."}
-                </pre>
+                <GitRawDiff source={view.text} />
               )}
               <footer>
                 {view.historical && (

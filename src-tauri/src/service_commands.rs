@@ -61,10 +61,10 @@ pub async fn ssh_shell(
     shell_key: String,
     cols: u32,
     rows: u32,
-    output: Channel<Output>,
+    output: Channel<tauri::ipc::Response>,
 ) -> Result<(), String> {
     servers
-        .shell(window.label(), &id, shell_key, cols, rows, output)
+        .shell(window.label(), &id, shell_key, cols, rows, Output::new(output))
         .await
 }
 #[tauri::command]

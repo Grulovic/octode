@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type CSSProperties, type RefObject } from "react";
+import { desktop } from "../lib/bridge";
+const CodeDiff = lazy(() => import("./CodeDiff"));
 import { syntaxColor } from "../lib/sqlHighlight";
 import { deepOcean } from "../editor/deepOcean";
 import { language } from "../lib/workspace";
@@ -28,9 +30,11 @@ function tokenStyle(type: string): CSSProperties {
 export default function GitDiffHunk({
   source,
   path,
+  viewState,
 }: {
   source: string;
   path: string;
+  viewState?: RefObject<import("monaco-editor").editor.IDiffEditorViewState | null>;
 }) {
   const hunk = useMemo(() => parseHunk(source), [source]);
   const [tokens, setTokens] = useState<{
@@ -40,7 +44,7 @@ export default function GitDiffHunk({
   useEffect(() => {
     let gone = false;
     setTokens(null);
-    if (!hunk) return;
+    if (!hunk || hunk.rows.length > 300 || source.length > 100_000) return;
     const highlight = async () => {
       const monaco = await syntaxRuntime();
       const id = language(path);
@@ -62,8 +66,17 @@ export default function GitDiffHunk({
     return () => {
       gone = true;
     };
-  }, [hunk, path]);
+  }, [hunk, path, source]);
   if (!hunk) return <pre className="git-raw-patch">{source}</pre>;
+  if (desktop && (hunk.rows.length > 300 || source.length > 100_000)) return <div className="git-large-hunk">
+    <div className="git-large-hunk-heading"><span>Before <span className="git-removed-count">−{hunk.removed} removed</span></span><span>After <span className="git-added-count">+{hunk.added} added</span></span></div>
+    <Suspense fallback={<div className="loading">Opening comparison…</div>}>
+      <CodeDiff viewState={viewState} before={hunk.before.join("\n")} after={hunk.after.join("\n")} language={language(path)}
+        beforeStart={hunk.rows.find((row) => row.before)?.before?.number ?? 1}
+        afterStart={hunk.rows.find((row) => row.after)?.after?.number ?? 1} />
+    </Suspense>
+  </div>;
+
   const cell = (
     line: DiffLine | undefined,
     side: "before" | "after",

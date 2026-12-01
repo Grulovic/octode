@@ -54,5 +54,5 @@ export interface WorkspaceSession {
   terminalVisible: boolean;
 }
 export type TerminalEvent =
-  | { event: "data"; data: number[] }
+  | { event: "data"; data: Uint8Array }
   | { event: "exit"; data: string };
