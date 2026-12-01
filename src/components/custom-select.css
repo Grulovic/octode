@@ -75,6 +75,13 @@
   background: var(--oc-border);
   color: var(--oc-accent);
 }
+.custom-select-popup-fit-content .custom-select-option {
+  min-width: max-content;
+}
+.custom-select-popup-fit-content .custom-select-option > span {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
 .custom-select-option[aria-selected="true"] > svg {
   color: var(--oc-accent);
   flex-shrink: 0;

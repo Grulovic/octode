@@ -1023,6 +1023,7 @@ export default function CodeWorkspace({
         <span className="project-nav-separator" aria-hidden="true">/</span>
         <CustomSelect
           className="project-nav-select project-nav-folder"
+          fitContent
           aria-label="Current project folder"
           title={root}
           disabled={restoring || gitBusy || fileBusy}

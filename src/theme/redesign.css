@@ -23,7 +23,8 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .project-nav-controls .project-nav-select { width: auto; min-width: 60px; max-width: 160px; min-height: 24px; height: 24px; padding: 0 28px 0 6px; border-color: transparent; background: transparent; border-radius: var(--oc-radius-control); }
 .app-shell .project-nav-controls .project-nav-select:hover:not(:disabled),
 .app-shell .project-nav-controls .project-nav-select[aria-expanded="true"] { background: var(--oc-selection); border-color: var(--oc-border); }
-.app-shell .project-nav-controls .project-nav-folder { background: color-mix(in srgb, var(--oc-accent) 23%, var(--oc-panel)); border-color: color-mix(in srgb, var(--oc-accent) 25%, transparent); color: var(--oc-accent); font-weight: 600; }
+.app-shell .project-nav-controls .project-nav-folder { flex-shrink: 0; width: max-content; max-width: none; background: color-mix(in srgb, var(--oc-accent) 23%, var(--oc-panel)); border-color: color-mix(in srgb, var(--oc-accent) 25%, transparent); color: var(--oc-accent); font-weight: 600; }
+.project-nav-folder > .custom-select-label { overflow: visible; text-overflow: clip; }
 .app-shell .project-nav-controls .git-branch-menu-trigger { background: var(--oc-accent-tint); color: var(--oc-accent); font: 500 12px/18px var(--oc-font-mono); }
 .app-shell .project-nav-controls .project-nav-folder:is(:hover:not(:disabled),[aria-expanded="true"]) { background: color-mix(in srgb, var(--oc-accent) 32%, var(--oc-panel)); border-color: color-mix(in srgb, var(--oc-accent) 40%, transparent); }
 .app-shell .project-nav-controls .git-branch-menu-trigger:is(:hover:not(:disabled),[aria-expanded="true"]) { background: color-mix(in srgb, var(--oc-accent) 18%, var(--oc-panel)); border-color: color-mix(in srgb, var(--oc-accent) 20%, transparent); }

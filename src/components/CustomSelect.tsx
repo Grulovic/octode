@@ -66,6 +66,7 @@ export default function CustomSelect(
     renderLabel?: (value: string, label: string) => ReactNode;
     renderOptionLabel?: (value: string, label: string) => ReactNode;
     triggerContent?: ReactNode;
+    fitContent?: boolean;
   },
 ) {
   const {
@@ -73,6 +74,7 @@ export default function CustomSelect(
     renderLabel,
     renderOptionLabel,
     triggerContent,
+    fitContent = false,
     value,
     defaultValue,
     disabled,
@@ -178,7 +180,16 @@ export default function CustomSelect(
     const upward =
       below < Math.min(200, options.length * 36 + 12) && above > below;
     const height = Math.max(40, Math.min(320, upward ? above : below));
-    const width = Math.min(Math.max(bounds.width, 180), window.innerWidth - 16);
+    if (fitContent) {
+      Object.assign(popup.current.style, {
+        width: "max-content",
+        minWidth: `${Math.min(Math.max(bounds.width, 180), window.innerWidth - 16)}px`,
+        maxWidth: `${window.innerWidth - 16}px`,
+      });
+    }
+    const width = fitContent
+      ? popup.current.getBoundingClientRect().width
+      : Math.min(Math.max(bounds.width, 180), window.innerWidth - 16);
     Object.assign(popup.current.style, {
       width: `${width}px`,
       maxHeight: `${height}px`,
@@ -189,7 +200,7 @@ export default function CustomSelect(
       height,
     );
     popup.current.style.top = `${Math.max(8, upward ? bounds.top - actualHeight - 4 : bounds.bottom + 4)}px`;
-  }, [open, options.length, disabled]);
+  }, [open, options.length, disabled, fitContent]);
   useLayoutEffect(() => {
     if (!open || !popup.current) return;
     const row = popup.current.querySelector<HTMLElement>(
@@ -385,7 +396,7 @@ export default function CustomSelect(
           <div
             ref={popup}
             id={`${id}-options`}
-            className="custom-select-popup"
+            className={`custom-select-popup${fitContent ? " custom-select-popup-fit-content" : ""}`}
             role="listbox"
             aria-label={`${name ?? "Select"} options`}
             onKeyDown={keyDown}
