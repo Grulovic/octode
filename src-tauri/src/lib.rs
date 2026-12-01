@@ -27,6 +27,7 @@ mod secrets;
 mod credential_vault;
 mod service_commands;
 mod ssh;
+mod server_logs;
 mod tool_commands;
 use service_commands::*;
 use tool_commands::*;
@@ -546,6 +547,8 @@ pub fn run() {
             ssh_resize,
             ssh_ack,
             sftp_list,
+            ssh_log_discover,
+            ssh_log_read,
             sftp_transfer,
             sftp_mutate,
             database_connect,

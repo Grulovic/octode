@@ -64,7 +64,14 @@ pub async fn ssh_shell(
     output: Channel<tauri::ipc::Response>,
 ) -> Result<(), String> {
     servers
-        .shell(window.label(), &id, shell_key, cols, rows, Output::new(output))
+        .shell(
+            window.label(),
+            &id,
+            shell_key,
+            cols,
+            rows,
+            Output::new(output),
+        )
         .await
 }
 #[tauri::command]
@@ -424,4 +431,32 @@ pub fn ssh_key_directory(app: tauri::AppHandle) -> Result<String, String> {
     Ok(if ssh.is_dir() { ssh } else { home }
         .to_string_lossy()
         .into_owned())
+}
+
+#[tauri::command]
+pub async fn ssh_log_discover(
+    window: WebviewWindow,
+    servers: State<'_, Servers>,
+    id: String,
+    root: String,
+) -> Result<crate::server_logs::Discovery, String> {
+    let session = servers.get(window.label(), &id)?;
+    tokio::select! {
+        _ = session.cancel.cancelled() => Err("SSH connection closed".into()),
+        result = tokio::time::timeout(std::time::Duration::from_secs(45), session.discover_logs(&root)) => result.map_err(|_| "Log discovery timed out; try a narrower project folder")?,
+    }
+}
+#[tauri::command]
+pub async fn ssh_log_read(
+    window: WebviewWindow,
+    servers: State<'_, Servers>,
+    id: String,
+    path: String,
+    cursor: Option<crate::server_logs::Cursor>,
+) -> Result<crate::server_logs::Chunk, String> {
+    let session = servers.get(window.label(), &id)?;
+    tokio::select! {
+        _ = session.cancel.cancelled() => Err("SSH connection closed".into()),
+        result = tokio::time::timeout(std::time::Duration::from_secs(15), session.read_log(&path, cursor)) => result.map_err(|_| "Log read timed out")?,
+    }
 }

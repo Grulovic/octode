@@ -1,0 +1,27 @@
+.server-logs { display:flex; flex:1; min-height:360px; overflow:hidden; border-top:1px solid var(--oc-border); }
+.server-log-sources { width:255px; flex-shrink:0; padding:16px; border-right:1px solid var(--oc-border); overflow:auto; display:flex; flex-direction:column; gap:12px; }
+.server-log-sources input { width:100%; min-width:0; }
+.server-log-sources .service-list-item { width:100%; text-align:left; }
+.server-log-sources .service-list-item span { min-width:0; overflow:hidden; }
+.server-log-sources small, .server-log-candidate small { display:block; overflow-wrap:anywhere; color:var(--oc-muted); font-size:11px; margin-top:4px; }
+.server-log-actions, .server-log-toolbar { display:flex; align-items:center; gap:8px; }
+.server-log-actions { justify-content:space-between; }
+.server-log-main { flex:1; min-width:0; min-height:0; padding:16px; display:flex; flex-direction:column; gap:10px; }
+.server-log-toolbar { flex-wrap:wrap; }
+.server-log-toolbar strong { margin-right:auto; }
+.server-log-toolbar input { flex:1; min-width:120px; }
+.server-log-toolbar button { display:inline-flex; gap:6px; align-items:center; }
+.server-log-status { overflow-wrap:anywhere; margin:0; }
+.server-log-output { flex:1; overflow:auto; min-height:180px; background:var(--oc-bg); border:1px solid var(--oc-border); border-radius:6px; padding:10px; user-select:text; }
+.server-log-output pre { margin:0; padding:3px 5px; font:12px/1.6 'JetBrains Mono',monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.server-log-output .log-level-error { color:var(--oc-error-text); }
+.server-log-output .log-level-warning { color:var(--oc-warning); }
+.server-log-editor { padding:12px; border:1px solid var(--oc-border); border-radius:6px; display:flex; flex-direction:column; gap:10px; }
+.server-log-discovery { color:var(--oc-text); background:var(--oc-panel); width:min(700px, 90vw); max-height:80vh; padding:0; border:1px solid var(--oc-border); border-radius:10px; }
+.server-log-discovery::backdrop { background:rgba(0,0,0,.55); }
+.server-log-discovery header, .server-log-discovery footer { display:flex; justify-content:space-between; align-items:center; padding:16px; gap:10px; }
+.server-log-discovery-body { padding:0 16px 16px; max-height:55vh; overflow:auto; }
+.server-log-candidate { display:flex; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--oc-border); }
+.server-log-candidate input { flex:none; }
+.app-shell .server-log-file-link { display:inline; padding:0; border:0; border-radius:0; background:transparent; color:var(--oc-accent); text-decoration:underline; font:inherit; }
+.server-log-discovery { height:auto; min-height:200px; }

@@ -1007,6 +1007,10 @@ function WorkspaceApp({
                       fallback={<div className="loading">Opening Servers…</div>}
                     >
                       <ServersWorkspace
+                        onOpenFile={(path, line) => {
+                          setSearchTarget({ path, line, relative: path, root: project.roots.find(root => path.startsWith(`${root}/`)) ?? "", label: path.split("/").pop() ?? path, kind: "file" });
+                          navigate("code");
+                        }}
                         searchTarget={searchTarget}
                         project={project}
                         visible={active && tool === "servers" && !notes.visible && !vault.visible && !settings}

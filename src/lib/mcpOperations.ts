@@ -89,6 +89,16 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
     check();
     result = await invoke(action, { projectId: string("projectId"), connection, sshSession: args.sshSession ?? null });
     if (action === "ssh_connect" && typeof result === "string") ownedSsh.add(result);
+  } else if (action === "ssh_log_sources") {
+    const doc = await source<ServerDocument>("servers");
+    const connection = doc?.connections.find(item => item.id === string("connectionId"));
+    if (!connection) throw new Error("Server connection not found");
+    result = { connectionId: connection.id, root: connection.logRoot ?? "", sources: connection.logSources ?? [] };
+  } else if (action === "ssh_log_read") {
+    const chunk = await invoke<{ bytes: number[]; cursor: unknown; reset: boolean; skipped: boolean }>(action, { id: string("id"), path: string("path"), cursor: args.cursor ?? null });
+    result = { text: new TextDecoder().decode(new Uint8Array(chunk.bytes)), cursor: chunk.cursor, reset: chunk.reset, skipped: chunk.skipped };
+  } else if (action === "ssh_log_discover") {
+    result = await invoke(action, { id: string("id"), root: typeof args.root === "string" ? args.root : "" });
   } else if (action === "ssh_shell") {
     const id = string("id");
     if (!ownedSsh.has(id)) throw new Error("Open a separate SSH connection through MCP before starting an MCP shell. Existing interactive shells are preserved.");

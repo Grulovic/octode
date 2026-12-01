@@ -22,6 +22,7 @@ import {
   type ToolProps,
 } from "./ToolLayout";
 import { useTransfers } from "../hooks/useTransfers";
+const ServerLogs = lazy(() => import("./ServerLogs"));
 const RemoteTerminal = lazy(() => import("./RemoteTerminal"));
 export default function ServersWorkspace({
   project,
@@ -29,7 +30,8 @@ export default function ServersWorkspace({
   searchTarget,
   onError,
   onDirty,
-}: ToolProps) {
+  onOpenFile,
+}: ToolProps & { onOpenFile?: (path: string, line: number) => void }) {
   const {
     document: doc,
     savedDocument = doc,
@@ -348,13 +350,13 @@ export default function ServersWorkspace({
             </div>
           </div>
           <div className="service-tabs server-tabs">
-            {["settings", "terminal", "files"].map((value) => (
+            {["settings", "terminal", "files", "logs"].map((value) => (
               <button
                 key={value}
                 className={tab === value ? "active" : ""}
                 disabled={busy}
                 onClick={() => {
-                  if (value !== "settings" && !session) {
+                  if (value !== "settings" && value !== "logs" && !session) {
                     void connect(value);
                     return;
                   }
@@ -481,6 +483,7 @@ export default function ServersWorkspace({
               </Suspense>
             </div>
           ))}
+          {tab === "logs" && <Suspense fallback={<div className="loading">Preparing logs…</div>}><ServerLogs key={current.id} connection={current} session={session} projectId={project.id} roots={project.roots} onOpenFile={onOpenFile} patch={patch} onError={onError}/></Suspense>}
           {tab === "files" && (
             <div className="service-content">
               <div className="sftp-toolbar">
@@ -506,6 +509,12 @@ export default function ServersWorkspace({
                 >
                   <RefreshCw size={15} />
                 </button>
+                <button disabled={busy || !file || file.directory} onClick={() => {
+                  if (!file || file.directory) return;
+                  const existing = current.logSources?.find(source => source.path === file.path);
+                  if (!existing) patch({ logSources: [...(current.logSources ?? []), { id: crypto.randomUUID(), name: file.name, path: file.path }] });
+                  setTab("logs");
+                }}>Add to Logs</button>
                 <button disabled={busy} onClick={() => void transfer(true)}>
                   <Upload size={14} />
                   Upload

@@ -56,6 +56,7 @@ export interface ApiResponse {
   contentType: string;
   binary: boolean;
 }
+export interface LogSource { id: string; name: string; path: string }
 export interface ServerConnection {
   id: string;
   name: string;
@@ -67,6 +68,9 @@ export interface ServerConnection {
   keyPath: string;
   passphrase: SecretValue;
   fingerprint: string;
+  logSources?: LogSource[];
+  logRoot?: string;
+  logLocalRoot?: string;
 }
 export interface ServerDocument {
   version: 1;

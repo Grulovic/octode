@@ -33,6 +33,12 @@ pub struct ServerConnection {
     pub key_path: String,
     pub passphrase: SecretValue,
     pub fingerprint: String,
+    #[serde(default)]
+    pub log_sources: Vec<crate::server_logs::LogSource>,
+    #[serde(default)]
+    pub log_root: String,
+    #[serde(default)]
+    pub log_local_root: String,
 }
 #[derive(Deserialize)]
 pub struct ServerDocument {
@@ -381,7 +387,7 @@ impl Servers {
     }
 }
 impl Session {
-    async fn sftp(&self) -> Result<russh_sftp::client::SftpSession, String> {
+    pub(crate) async fn sftp(&self) -> Result<russh_sftp::client::SftpSession, String> {
         let channel = self
             .handle
             .channel_open_session()

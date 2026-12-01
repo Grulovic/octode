@@ -324,6 +324,25 @@ async fn encrypted_ssh_auth_shell_sftp_and_forwarding_work_without_network_socke
         let directory = session.list(".").await.unwrap();
         assert_eq!(directory.entries[0].name, "sample.txt");
         assert_eq!(directory.entries[0].size, 13);
+        // Log reads reuse the authenticated SFTP session and never modify remote files.
+        fs.files.lock().unwrap().insert("/laravel-2026-12-01.log".into(), b"ERROR first\n".to_vec());
+        let first = serde_json::to_value(session.read_log("/laravel-*.log", None).await.unwrap()).unwrap();
+        assert_eq!(first["bytes"], serde_json::json!(b"ERROR first\n".to_vec()));
+        let cursor = serde_json::from_value(first["cursor"].clone()).unwrap();
+        fs.files.lock().unwrap().get_mut("/laravel-2026-12-01.log").unwrap().extend_from_slice(b"next\n");
+        let next = serde_json::to_value(session.read_log("/laravel-*.log", Some(cursor)).await.unwrap()).unwrap();
+        assert_eq!(next["bytes"], serde_json::json!(b"next\n".to_vec()));
+        assert_eq!(next["reset"], false);
+        let cursor = serde_json::from_value(next["cursor"].clone()).unwrap();
+        fs.files.lock().unwrap().insert("/laravel-2026-12-01.log".into(), b"new\n".to_vec());
+        let rotated = serde_json::to_value(session.read_log("/laravel-*.log", Some(cursor)).await.unwrap()).unwrap();
+        assert_eq!(rotated["reset"], true);
+        let found = serde_json::to_value(session.discover_logs("").await.unwrap()).unwrap();
+        assert!(found["sources"].as_array().unwrap().iter().any(|s| s["path"].as_str().unwrap().ends_with("laravel-*.log")));
+        fs.files.lock().unwrap().insert("/huge.log".into(), vec![b'x'; 1024 * 1024]);
+        let bounded = serde_json::to_value(session.read_log("/huge.log", None).await.unwrap()).unwrap();
+        assert!(bounded["bytes"].as_array().unwrap().len() <= 64 * 1024);
+        assert_eq!(bounded["skipped"], true);
         let local = std::env::temp_dir().join(format!("octode-sftp-{}", uuid::Uuid::new_v4()));
         tokio::fs::create_dir(&local).await.unwrap();
         let upload = local.join("upload");

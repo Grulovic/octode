@@ -7,6 +7,7 @@ import { runMcpOperation, type McpRequest } from "./mcpOperations";
 import { createWorkspaceRuntime } from "./workspaceRegistry";
 import { registerSearchDocument } from "./searchDocuments";
 import { registerMcpState, redactMcp } from "./mcpState";
+import type { ServerDocument } from "../toolTypes";
 import { apiDocument, apiRequest, secret } from "./toolDefaults";
 let cleanup: (() => void)[];
 beforeEach(() => {
@@ -74,4 +75,19 @@ it("requires secret disclosure for Vault edits and checks saved tool baselines",
   native.invoke.mockImplementation(async (command) => command === "mcp_validate_request" ? false : { version: 1, requests: [], environments: [] });
   await expect(runMcpOperation(request("save_tool_document", { projectId: "project", tool: "api", expectedDocument: {}, document: {} }), createWorkspaceRuntime(), vi.fn())).rejects.toThrow("changed since");
   expect(commands().some(([command]) => command === "mcp_save_tool_document")).toBe(false);
+});
+
+it("exposes live log-source drafts without saving or connecting", async () => {
+  const doc = { version: 1 as const, connections: [{ id: "server", logRoot: "/app", logSources: [{ id: "log", name: "Laravel", path: "/app/storage/logs/laravel-*.log" }] }] } as ServerDocument;
+  cleanup.push(registerSearchDocument("project", "servers", () => doc));
+  const result = await runMcpOperation(request("ssh_log_sources", { projectId: "project", connectionId: "server" }), createWorkspaceRuntime(), vi.fn());
+  expect(result).toEqual({ connectionId: "server", root: "/app", sources: doc.connections[0].logSources });
+  expect(commands()).toEqual([]);
+});
+it("returns readable bounded log output and passes cursors through MCP", async () => {
+  const cursor = { path: "/app/log", offset: 12, anchor: [1] };
+  native.invoke.mockImplementation(async command => command === "mcp_validate_request" ? false : { bytes: [...new TextEncoder().encode("ERROR fixture")], cursor, reset: true, skipped: false });
+  const result = await runMcpOperation(request("ssh_log_read", { id: "session", path: "/app/log", cursor }), createWorkspaceRuntime(), vi.fn());
+  expect(result).toEqual({ text: "ERROR fixture", cursor, reset: true, skipped: false });
+  expect(commands()).toEqual([["ssh_log_read", { id: "session", path: "/app/log", cursor }]]);
 });
