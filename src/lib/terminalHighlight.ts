@@ -1,3 +1,4 @@
+import { loadSettings } from "./settings";
 import type { IDisposable, Terminal } from "@xterm/xterm";
 
 const preference = "octode-terminal-highlighting";
@@ -71,6 +72,11 @@ export function installTerminalHighlighting(
     frame = undefined;
     clear();
     if (disposed || !active() || !terminalHighlightEnabled()) return;
+    const light = loadSettings().theme === "light";
+    const lightHints: Record<string, string> = {
+      "#ff787d": "#bc3546", "#e4c16c": "#875d08", "#97d790": "#34713a",
+      "#80cbc4": "#246e68", "#68caff": "#285eb4", "#ff9e60": "#a64e25",
+    };
     const buffer = terminal.buffer.active;
     if (buffer !== terminal.buffer.normal) return;
     for (
@@ -118,7 +124,7 @@ export function installTerminalHighlighting(
             marker,
             x: start,
             width: end - start,
-            foregroundColor: hint.color,
+            foregroundColor: light ? lightHints[hint.color] ?? hint.color : hint.color,
             layer: "bottom",
           });
           if (decoration) decorations.push(decoration);
@@ -147,6 +153,7 @@ export function installTerminalHighlighting(
     }),
   ];
   window.addEventListener(terminalHighlightEvent, refresh);
+  window.addEventListener("octode-editor-settings", refresh);
   refresh();
   return {
     refresh,
@@ -155,6 +162,7 @@ export function installTerminalHighlighting(
       if (frame !== undefined) cancelAnimationFrame(frame);
       listeners.forEach((listener) => listener.dispose());
       window.removeEventListener(terminalHighlightEvent, refresh);
+      window.removeEventListener("octode-editor-settings", refresh);
       clear();
     },
   };

@@ -2,7 +2,7 @@ import { registerSelectAll } from "../lib/selectAll";
 import { installTerminalLinks } from "../lib/terminalLinks";
 import { useTerminalActivity } from "../hooks/useTerminalActivity";
 import { monoFont } from "../theme/palette";
-import { terminalTheme } from "../editor/deepOcean";
+import { currentTerminalTheme, watchTerminalTheme } from "../theme/terminalAppearance";
 import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -61,8 +61,9 @@ export default function RemoteTerminal({
       fontSize: 12,
       fontFamily: monoFont,
       scrollback: 3000,
-      theme: terminalTheme,
+      theme: currentTerminalTheme(),
     });
+    const stopTheme = watchTerminalTheme(terminal, false);
     termRef.current = terminal;
     lastMatch.current = null;
     setSearchStatus("");
@@ -170,6 +171,7 @@ export default function RemoteTerminal({
       highlighter.current = null;
       stopLinks();
       stopSelectAll();
+      stopTheme();
       terminal.dispose();
       termRef.current = null;
       fitRef.current = null;

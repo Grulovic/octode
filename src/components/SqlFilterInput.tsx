@@ -8,8 +8,7 @@ export default function SqlFilterInput({ value, onChange, onSubmit, disabled = f
   useEffect(() => {
     let gone = false;
     if (value) void import("../editor/runtime").then(async ({ monaco }) => {
-      // Await lazy grammar loading, then render token colors inline so global
-      // editor theme/style changes cannot recolor this input incorrectly.
+      // Await lazy grammar loading; CSS token colors follow the app appearance.
       await monaco.editor.colorize(value, "sql", { tabSize: 4 });
       const parts = sqlHighlightParts(value, monaco.editor.tokenize(value, "sql")[0]);
       if (!gone) setColored({ value, parts });

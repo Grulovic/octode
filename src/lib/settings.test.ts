@@ -61,3 +61,17 @@ it("accepts blank, null, and omitted names and stores them as null", () => {
   expect(loadSettings().terminalCommands).toEqual([{ id: "pwd", name: null, command: "pwd" }]);
   localStorage.clear();
 });
+
+it("defaults missing, legacy, and invalid themes to dark and persists light", () => {
+  localStorage.clear();
+  expect(loadSettings().theme).toBe("dark");
+  for (const theme of [undefined, "system", null]) {
+    localStorage.setItem("octode-editor-settings", JSON.stringify({ version: 1, theme, fontSize: 16 }));
+    expect(loadSettings()).toMatchObject({ theme: "dark", fontSize: 16 });
+  }
+  saveSettings({ ...loadSettings(), theme: "light" });
+  expect(loadSettings().theme).toBe("light");
+  saveSettings({ ...loadSettings(), theme: "dark" });
+  expect(loadSettings().theme).toBe("dark");
+  localStorage.clear();
+});

@@ -1,4 +1,4 @@
-import { deepOceanColors as colors, syntax } from "../theme/palette";
+import { deepOceanColors as colors, syntax, lightColors, lightSyntax } from "../theme/palette";
 import type { editor } from "monaco-editor";
 // Adapted from Kostya Safonov's DeepOcean.theme.json and themes/DeepOcean.xml.
 // https://github.com/KostyaSafonov/DeepOceanTheme (editor scheme b1ba5a5).
@@ -66,4 +66,33 @@ export const terminalTheme = {
   cyan: syntax.operator, white: colors.text, brightBlack: colors.faint,
   brightRed: colors.errorText, brightGreen: syntax.string, brightYellow: colors.warning,
   brightBlue: syntax.function, brightMagenta: syntax.keyword, brightCyan: colors.accent, brightWhite: colors.textStrong,
+};
+
+export const daylight: editor.IStandaloneThemeData = {
+  base: "vs", inherit: true,
+  rules: [
+    { token: "", foreground: lightColors.text.slice(1) },
+    ...Object.entries(lightSyntax).filter(([token]) => token !== "plain").map(([token, color]) => ({ token, foreground: color.slice(1) })),
+    { token: "type.identifier", foreground: lightSyntax.type.slice(1) },
+    { token: "tag", foreground: lightColors.error.slice(1) },
+    { token: "attribute.name", foreground: lightSyntax.keyword.slice(1) },
+    { token: "attribute.value", foreground: lightSyntax.string.slice(1) },
+  ],
+  // Reuse every configured widget/gutter/diff color with its light equivalent.
+  colors: Object.fromEntries(Object.entries(deepOcean.colors).map(([name, value]) => {
+    for (const key of Object.keys(colors) as (keyof typeof colors)[]) {
+      if (value.startsWith(colors[key]) && colors[key].startsWith("#"))
+        return [name, lightColors[key] + value.slice(colors[key].length)];
+    }
+    return [name, value];
+  })),
+};
+
+export const lightTerminalTheme = {
+  background: lightColors.panel, foreground: lightColors.text, cursor: lightColors.accent,
+  selectionBackground: lightColors.selection, black: "#253042", red: lightColors.error,
+  green: lightSyntax.string, yellow: lightSyntax.type, blue: lightSyntax.function,
+  magenta: lightSyntax.keyword, cyan: lightSyntax.operator, white: "#626c7c", brightBlack: lightColors.faint,
+  brightRed: lightColors.errorText, brightGreen: lightSyntax.string, brightYellow: lightColors.warning,
+  brightBlue: lightSyntax.function, brightMagenta: lightSyntax.keyword, brightCyan: lightColors.accent, brightWhite: "#798495",
 };

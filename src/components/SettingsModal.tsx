@@ -48,7 +48,20 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
             <X size={17} />
           </button>
         </div>
-        <div className="settings-body">{!pendingImport && <><h3 className="settings-section">Editor</h3>
+        <div className="settings-body">{!pendingImport && <>
+        <h3 className="settings-section">Appearance</h3>
+        <label>
+          Theme
+          <CustomSelect
+            aria-label="Theme"
+            value={value.theme}
+            onChange={(event) => setValue({ ...value, theme: event.target.value === "light" ? "light" : "dark" })}
+          >
+            <option value="dark">Dark</option>
+            <option value="light">Light</option>
+          </CustomSelect>
+        </label>
+        <h3 className="settings-section">Editor</h3>
         <label>
           Font size
           <input

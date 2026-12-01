@@ -20,6 +20,7 @@ function normalizeCommands(value: unknown): SavedTerminalCommand[] {
 
 export interface EditorSettings {
   version: 1;
+  theme: "dark" | "light";
   terminalCommand: string;
   terminalCommands: SavedTerminalCommand[];
   fontSize: number;
@@ -28,6 +29,7 @@ export interface EditorSettings {
 }
 export const defaultSettings: EditorSettings = {
   version: 1,
+  theme: "dark",
   fontSize: 13,
   terminalCommand: "codex",
   terminalCommands: [],
@@ -51,6 +53,7 @@ export function loadSettings(): EditorSettings {
     try { terminalCommands = normalizeCommands(value.terminalCommands ?? []); } catch { /* Invalid saved lists stay inert. */ }
     return {
       version: 1,
+      theme: value.theme === "light" ? "light" : "dark",
       terminalCommands,
       terminalCommand,
       fontSize: Math.max(10, Math.min(22, Number(value.fontSize) || 13)),

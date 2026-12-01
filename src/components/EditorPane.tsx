@@ -2,7 +2,7 @@ import { mountGitBlame } from "../editor/gitBlame";
 import { markdownEdit, type MarkdownCommand } from "../lib/markdownEditing";
 import { monoFont } from "../theme/palette";
 import { nextTextCase, registerCaseEditor } from "../lib/textCase";
-import { deepOcean } from "../editor/deepOcean";
+import "../editor/appearance";
 import { useEffect, useRef } from "react";
 import { monaco } from "../editor/runtime";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
@@ -19,7 +19,6 @@ Object.assign(self, {
   },
 });
 
-monaco.editor.defineTheme("octode", deepOcean);
 
 export default function EditorPane({
   document,
@@ -175,7 +174,10 @@ export default function EditorPane({
     });
     labelFindControls();
 
-    const settings = () => instance.updateOptions({ ...loadSettings(), wordWrap: latest.current.wordWrap ?? loadSettings().wordWrap });
+    const settings = () => {
+      const { fontSize, tabSize, wordWrap } = loadSettings();
+      instance.updateOptions({ fontSize, tabSize, wordWrap: latest.current.wordWrap ?? wordWrap });
+    };
     window.addEventListener("octode-editor-settings", settings);
     const execute = onExecute
       ? instance.addAction({

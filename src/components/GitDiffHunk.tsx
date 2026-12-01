@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { syntaxColor } from "../lib/sqlHighlight";
 import { deepOcean } from "../editor/deepOcean";
 import { language } from "../lib/workspace";
 import { changedRanges, parseHunk, type DiffLine } from "../lib/gitDiff";
@@ -7,7 +8,6 @@ const tokenStyles = new Map<string, CSSProperties>();
 let syntax: Promise<(typeof import("../editor/runtime"))["monaco"]> | undefined;
 function syntaxRuntime() {
   return (syntax ??= import("../editor/runtime").then(({ monaco }) => {
-    monaco.editor.defineTheme("octode", deepOcean);
     return monaco;
   }));
 }
@@ -18,7 +18,7 @@ function tokenStyle(type: string): CSSProperties {
     .filter((rule) => type === rule.token || type.startsWith(rule.token + "."))
     .sort((a, b) => b.token.length - a.token.length)[0];
   const style: CSSProperties = {
-    color: rule?.foreground ? `#${rule.foreground}` : undefined,
+    color: rule?.foreground ? syntaxColor(rule.foreground) : undefined,
     fontStyle: rule?.fontStyle?.includes("italic") ? "italic" : undefined,
     fontWeight: rule?.fontStyle?.includes("bold") ? 600 : undefined,
   };

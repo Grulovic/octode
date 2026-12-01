@@ -623,3 +623,18 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .settings-command-up { transform: rotate(180deg); }
 .terminal-command-label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .terminal-command-label small { color: var(--oc-muted); font-family: var(--oc-font-mono); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Preserve the original saved project color on its solid header pill. */
+:root[data-theme='light'] .app-shell .project-breadcrumb .project-nav-name {
+  background: var(--project-color, #80cbc4);
+  color: var(--oc-accent-ink);
+}
+:root[data-theme='light'] .app-shell .project-breadcrumb .project-nav-name:is(:hover,:focus-visible,[aria-expanded='true']) {
+  background: var(--project-color, #80cbc4);
+}
+:root[data-theme='light'] .project-switch-option { color: var(--oc-text); }
+:root[data-theme='light'] .workspace-terminal-host .terminal-panel { color: var(--oc-text); }
+:root[data-theme='light'] .workspace-terminal-host .terminal-tab-dot[data-connected='true'] {
+  background: var(--oc-syn-string); border-color: var(--oc-syn-string);
+}
+:root[data-theme='light'] .workspace-terminal-host [data-connected='true'] .terminal-state-dot { background: var(--oc-syn-string); }

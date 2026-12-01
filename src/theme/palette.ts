@@ -52,3 +52,20 @@ export const deepOceanColors = {
   faint: "#7d8c96",
   disabled: "#5c6b74",
 } as const;
+
+// Light surfaces and syntax retain the same neutral/teal visual language.
+export const lightColors = {
+  bg: "#f1f3f5", panel: "#ffffff", surface: "#e9edf1", raised: "#ffffff",
+  selection: "#dcece9", border: "#d4d9e0", borderSubtle: "#e5e8ed", borderStrong: "#b9c1cc",
+  text: "#354052", textStrong: "#172132", muted: "#5e6a7c", faint: "#697588", disabled: "#8792a2",
+  accent: "#246e68", accentInk: "#131518", accentTint: "rgba(36,110,104,0.10)",
+  focusRing: "rgba(36,110,104,0.25)", unsaved: "#a54c16", unsavedTint: "rgba(165,76,22,0.10)",
+  error: "#bc3546", errorText: "#a62939", errorTint: "rgba(188,53,70,0.07)",
+  errorBorder: "rgba(188,53,70,0.45)", warning: "#896000",
+  diffAdd: "rgba(45,125,62,0.12)", diffDel: "rgba(188,53,70,0.10)", scrim: "rgba(24,33,48,0.30)",
+} as const;
+
+export const lightSyntax = {
+  keyword: "#8246a6", type: "#875d08", function: "#285eb4", string: "#34713a",
+  number: "#a64e25", operator: "#216f80", comment: "#697588", plain: lightColors.text,
+} as const;

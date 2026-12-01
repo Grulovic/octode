@@ -9,7 +9,7 @@ import {
   quoteTerminalPaths,
 } from "../lib/terminalDrop";
 import { validateTerminalCommand } from "../lib/terminalCommand";
-import { terminalTheme } from "../editor/deepOcean";
+import { currentTerminalTheme, watchTerminalTheme } from "../theme/terminalAppearance";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -79,8 +79,9 @@ export default function LocalTerminal({
       fontSize: 12,
       fontFamily: monoFont,
       scrollback: 3000,
-      theme: { ...terminalTheme, foreground: "#d4dae0" },
+      theme: currentTerminalTheme(true),
     });
+    const stopTheme = watchTerminalTheme(term, true);
     termRef.current = term;
     const fit = new FitAddon();
     fitRef.current = fit;
@@ -235,6 +236,7 @@ export default function LocalTerminal({
       resize.dispose();
       stopLinks();
       stopSelectAll();
+      stopTheme();
       term.dispose();
       termRef.current = null;
       fitRef.current = null;

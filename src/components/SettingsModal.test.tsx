@@ -106,3 +106,20 @@ it("reorders and sorts commands locally, then saves their dropdown order", async
   await click("Save settings");
   expect(loadSettings().terminalCommands.map((item) => item.id)).toEqual(["b", "a", "z"]);
 });
+
+it("keeps the theme local until Save and restores Dark with Reset defaults", async () => {
+  const { loadSettings } = await import("../lib/settings");
+  const theme = () => document.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Theme"]')!;
+  expect(theme().textContent).toContain("Dark");
+  await act(async () => theme().click());
+  await act(async () => document.querySelector<HTMLButtonElement>('[role="option"][data-index="1"]')!.click());
+  expect(theme().textContent).toContain("Light");
+  expect(loadSettings().theme).toBe("dark");
+  await click("Save settings");
+  expect(loadSettings().theme).toBe("light");
+  await click("Reset defaults");
+  expect(theme().textContent).toContain("Dark");
+  expect(loadSettings().theme).toBe("light");
+  await click("Save settings");
+  expect(loadSettings().theme).toBe("dark");
+});

@@ -1,5 +1,5 @@
 import { monoFont } from "../theme/palette";
-import { deepOcean } from "../editor/deepOcean";
+import "../editor/appearance";
 import { useEffect, useRef } from "react";
 import { monaco } from "../editor/runtime";
 import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
@@ -10,7 +10,6 @@ Object.assign(self, {
     },
   },
 });
-monaco.editor.defineTheme("octode", deepOcean);
 export default function CodeDiff({
   before,
   after,
