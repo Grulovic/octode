@@ -1,8 +1,9 @@
 .server-logs { display:flex; flex:1; min-height:360px; overflow:hidden; border-top:1px solid var(--oc-border); }
 .server-log-sources { width:255px; flex-shrink:0; padding:16px; border-right:1px solid var(--oc-border); overflow:auto; display:flex; flex-direction:column; gap:12px; }
 .server-log-sources input { width:100%; min-width:0; }
-.server-log-sources .service-list-item { width:100%; text-align:left; }
-.server-log-sources .service-list-item span { min-width:0; overflow:hidden; }
+.app-shell .server-log-sources > .service-list-item { flex:0 0 auto; width:100%; height:auto; text-align:left; align-items:flex-start; line-height:18px; }
+.server-log-sources .service-list-item span { min-width:0; overflow:hidden; overflow-wrap:anywhere; }
+.server-log-sources > :not(.service-list-item) { flex-shrink:0; }
 .server-log-sources small, .server-log-candidate small { display:block; overflow-wrap:anywhere; color:var(--oc-muted); font-size:11px; margin-top:4px; }
 .server-log-actions, .server-log-toolbar { display:flex; align-items:center; gap:8px; }
 .server-log-actions { justify-content:space-between; }
@@ -25,3 +26,12 @@
 .server-log-candidate input { flex:none; }
 .app-shell .server-log-file-link { display:inline; padding:0; border:0; border-radius:0; background:transparent; color:var(--oc-accent); text-decoration:underline; font:inherit; }
 .server-log-discovery { height:auto; min-height:200px; }
+.app-shell .server-log-source-row { gap:8px; }
+.app-shell .server-log-source-open { display:flex; flex:1; min-width:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; line-height:inherit; text-align:left; }
+.app-shell .server-log-source-remove { display:flex; flex:0 0 24px; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:0; background:transparent; color:var(--oc-muted); opacity:0; }
+.server-log-source-row:hover .server-log-source-remove,
+.server-log-source-row:focus-within .server-log-source-remove,
+.server-log-source-row.selected .server-log-source-remove { opacity:1; }
+.app-shell .server-log-source-remove:hover { color:var(--oc-error); background:var(--oc-error-tint); }
+.server-log-discovery-selection { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }
+.server-log-discovery-selection .service-hint { margin:0 0 0 auto; }

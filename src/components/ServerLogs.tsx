@@ -86,6 +86,13 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
   useEffect(() => { if (!paused && viewer.current) viewer.current.scrollTop = viewer.current.scrollHeight; }, [text, paused, query, level]);
   const filtered = useMemo(() => logGroups(text).filter(entry => (level === "all" || logLevel(entry) === level) && entry.toLowerCase().includes(query.toLowerCase())), [text, query, level]);
   const choose = (id: string) => { setWatch(null); select(id); setText(""); setStatus("Select Watch to read this source."); setNewLines(0); };
+  const removeSource = async (item: LogSource) => {
+    if (!(await confirmAction(`Remove ${item.name} from this list? The remote file is unchanged.`)) || !alive.current) return;
+    const remaining = sources.filter(source => source.id !== item.id);
+    patch({ logSources: remaining });
+    if (selected === item.id) choose(remaining[0]?.id ?? "");
+    if (editor?.id === item.id) setEditor(null);
+  };
   const discover = async () => {
     if (!session || scanning) return;
     setScanning(true); setError("");
@@ -132,7 +139,10 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
       <p className="service-hint">The remote project folder above maps to the selected local folder. Your checkout may differ from the server.</p>
       <p className="service-hint">Scans common web-server logs and project folders. Select sources before adding. Changes require Save.</p>
       {!sources.length && <p className="service-hint">Discover logs or add a remote file path. Discovery does not start watching.</p>}
-      {sources.map(s => <button key={s.id} className={`service-list-item ${s.id === selected ? "selected" : ""}`} onClick={() => choose(s.id)}><span>{s.name}<small>{s.path}</small></span></button>)}
+      {sources.map(s => <div key={s.id} className={`service-list-item server-log-source-row ${s.id === selected ? "selected" : ""}`}>
+        <button className="server-log-source-open" onClick={() => choose(s.id)} aria-pressed={s.id === selected}><span>{s.name}<small>{s.path}</small></span></button>
+        <button className="server-log-source-remove" title={`Remove ${s.name} from Logs`} aria-label={`Remove log source ${s.name}`} onClick={() => void removeSource(s)}><Trash2 size={15}/></button>
+      </div>)}
     </div>
     <div className="server-log-main">
       {error && <p className="tool-error" role="alert">{error}</p>}
@@ -148,7 +158,7 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
           <button disabled={!watching} onClick={() => { setWatch(null); setStatus("Stopped"); }}><Square size={14}/>Stop</button>
           <button onClick={() => { setPaused(!paused); setNewLines(0); }}><Pause size={14}/>{paused ? `Resume scrolling${newLines ? ` (${newLines} new lines)` : ""}` : "Pause scrolling"}</button>
           <button title="Edit log source" onClick={() => setEditor({ ...source })}>Edit</button>
-          <button title="Remove log source" aria-label="Remove log source" onClick={async () => { if (await confirmAction(`Remove ${source.name} from this list? The remote file is unchanged.`)) { setWatch(null); patch({ logSources: sources.filter(s => s.id !== source.id) }); select(""); setText(""); } }}><Trash2 size={15}/></button>
+          <button title="Remove log source" aria-label="Remove log source" onClick={() => void removeSource(source)}><Trash2 size={15}/></button>
         </div>
         <p className="service-hint server-log-status" role="status">{!session ? "Disconnected · Connect to watch logs." : status}</p>
         <div className="server-log-toolbar"><input aria-label="Search log entries" placeholder="Search log entries…" value={query} onChange={e => setQuery(e.target.value)} spellCheck={false}/>
@@ -165,6 +175,11 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
       <div className="server-log-discovery-body"><p className="service-hint">Select sources to add. Already listed paths are excluded. Files may require additional read permissions.</p>
         {discovery.warnings.map(w => <p key={w} className="service-hint">{w}</p>)}
         {!discovery.sources.length && <p>No new logs found. Try setting the remote project folder, or add a path manually. Missing or inaccessible common folders are skipped.</p>}
+        {discovery.sources.length > 0 && <div className="server-log-discovery-selection">
+          <button className="secondary-button" disabled={checked.size === discovery.sources.length} onClick={() => setChecked(new Set(discovery.sources.map(source => source.id)))}>Select all</button>
+          <button className="secondary-button" disabled={!checked.size} onClick={() => setChecked(new Set())}>Deselect all</button>
+          <span className="service-hint">{checked.size} of {discovery.sources.length} selected</span>
+        </div>}
         {discovery.sources.map(s => <label className="server-log-candidate" key={s.id}><input type="checkbox" checked={checked.has(s.id)} onChange={e => setChecked(previous => { const next = new Set(previous); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })}/><span>{s.name}<small>{s.path}</small></span></label>)}
       </div><footer><button className="secondary-button" onClick={() => setDiscovery(null)}>Cancel</button><button className="primary-button" disabled={!checked.size} onClick={() => { const added = discovery.sources.filter(s => checked.has(s.id)); patch({ logSources: [...sources, ...added] }); if (!selected && added[0]) select(added[0].id); setDiscovery(null); }}>Add selected ({checked.size})</button></footer>
     </dialog>}

@@ -34,6 +34,10 @@ it("does not read logs on mount, discovers candidates, and adds only checked sou
   await click("Discover logs");
   expect(native.call).toHaveBeenCalledWith("ssh_log_discover", { id: "ssh", root: "" });
   const boxes = document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  await click("Deselect all");
+  expect([...boxes].every(box => !box.checked)).toBe(true);
+  await click("Select all");
+  expect([...boxes].every(box => box.checked)).toBe(true);
   await act(async () => boxes[1].click());
   await click("Add selected (1)");
   expect(patch).toHaveBeenCalledWith({ logSources: expect.arrayContaining([expect.objectContaining({ path: "/var/log/nginx/error.log" })]) });
@@ -72,4 +76,23 @@ it("bounds output and groups stack traces while restricting local mappings", () 
   expect(mappedLogPath("/app/src/a.php", "/app/", "/local")).toBe("/local/src/a.php");
   expect(mappedLogPath("/app/../secrets", "/app", "/local")).toBeNull();
   expect(mappedLogPath("/app-other/a.php", "/app", "/local")).toBeNull();
+});
+it("removes a source from its row without interrupting another source's watcher or deleting remote files", async () => {
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  try {
+    const c = connection(); c.logSources!.push({ id: "other", name: "Other", path: "/other.log" });
+    native.call.mockResolvedValue({ cursor: { path: c.logSources![0].path, offset: 4, anchor: [] }, bytes: [...new TextEncoder().encode("live")], reset: false, skipped: false });
+    await act(async () => root.render(<Harness initial={c}/>));
+    await click("Watch");
+    await click("Remove log source Other");
+    expect(patch).toHaveBeenCalledWith({ logSources: [c.logSources![0]] });
+    expect(document.querySelector(".server-log-output")?.textContent).toBe("live");
+    await act(async () => vi.advanceTimersByTimeAsync(1200));
+    expect(native.call.mock.calls.every(([command]) => command === "ssh_log_read")).toBe(true);
+    expect(native.call).toHaveBeenCalledTimes(2);
+    await click("Remove log source Laravel");
+    expect(patch).toHaveBeenLastCalledWith({ logSources: [] });
+    await act(async () => vi.advanceTimersByTimeAsync(2400));
+    expect(native.call).toHaveBeenCalledTimes(2);
+  } finally { confirm.mockRestore(); }
 });

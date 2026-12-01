@@ -53,9 +53,12 @@ App-data import in Settings previews the backup before applying it. Merge adds p
 Servers → Logs saves named remote file sources with the Server profile (explicit Save).
 Discover logs scans common Apache/httpd, Nginx, Supervisor and PHP log locations plus
 bounded project directories for Laravel logs. Set an optional remote project folder to
-help discovery; review the checklist before adding sources. Missing/inaccessible common
+help discovery; review the checklist before adding sources. Select all / Deselect all
+buttons make bulk selection quick. Missing/inaccessible common
 folders are skipped. Custom paths remain available, and SFTP's Add to Logs adds the selected
-file. A single filename wildcard, such as `laravel-*.log`, follows the newest matching file.
+file. Hovered, keyboard-focused, and selected source rows show a right-side trash
+button to remove the source from Octode; the remote file is unchanged, and removals require Save.
+A single filename wildcard, such as `laravel-*.log`, follows the newest matching file.
 
 Watch explicitly starts bounded read-only SFTP polling, with rotation/truncation detection,
 search, level filtering, grouped stack traces, pause scrolling, and displayed-entry copy/export.
