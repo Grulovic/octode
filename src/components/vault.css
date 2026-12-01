@@ -18,6 +18,7 @@
 .vault-toolbar .custom-select { width:150px; }
 .vault-toolbar > span { margin-left:auto; font-size:11px; color:var(--oc-muted); }
 .vault-items { flex:1; overflow:auto; padding:20px 28px 40px; }
+.vault-items-empty { display:flex; padding:0; }
 .vault-item { display:flex; align-items:flex-start; gap:12px; position:relative; padding:16px 0; border-bottom:1px solid var(--oc-border); max-width:1000px; margin:0 auto; }
 .vault-item-content { flex:1; min-width:0; }
 .vault-item-label { color:var(--oc-muted); font-size:11px; margin-bottom:7px; }

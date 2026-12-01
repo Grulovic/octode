@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import PanelResize, { usePanelSize } from "./PanelResize";
-import { Save, Plus, Trash2, X, Lock, Check, Database, Server, ArrowDownUp, FolderOpen } from "./DesignIcons";
+import { Save, Plus, Trash2, X, Lock, Check, FolderOpen } from "./DesignIcons";
 import type { SecretValue, ValueRow } from "../toolTypes";
 import { row } from "../lib/toolDefaults";
 import { desktop } from "../lib/bridge";
@@ -367,17 +367,22 @@ export async function chooseLocalFile(title: string, defaultPath?: string) {
   return typeof path === "string" ? path : null;
 }
 export function EmptyTool({
+  icon,
   title,
   children,
+  actions,
 }: {
+  icon: ReactNode;
   title: string;
   children: ReactNode;
+  actions?: ReactNode;
 }) {
   return (
     <div className="service-empty">
-      <span className="empty-state-icon" aria-hidden="true">{title.toLowerCase().includes("server") ? <Server size={24}/> : title.toLowerCase().includes("data") ? <Database size={24}/> : <ArrowDownUp size={24}/>}</span>
+      <span className="empty-state-icon" aria-hidden="true">{icon}</span>
       <h2>{title}</h2>
       <p>{children}</p>
+      {actions && <div className="empty-state-actions">{actions}</div>}
     </div>
   );
 }

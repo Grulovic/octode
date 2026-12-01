@@ -24,7 +24,7 @@ import {
 } from "react";
 import { Files } from "lucide-react";
 import { FoldVertical, LocateFixed, WandSparkles } from "./DesignIcons";
-import { Check, Code2, GitBranch, ArrowLeft, ArrowRight, FilePlus, FolderPlus, Pencil, Trash2, Search, RefreshCw, TerminalSquare, X } from "./DesignIcons";
+import { Check, Code2, GitBranch, ArrowLeft, ArrowRight, FilePlus, FolderPlus, Pencil, Trash2, Search, RefreshCw, X } from "./DesignIcons";
 import {
   invoke,
   desktop,
@@ -53,7 +53,7 @@ import FileTree from "./FileTree";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import { middleClose } from "../lib/middleClose";
 import type { NavigationTargets } from "../devTypes";
-import { confirmAction } from "./ToolLayout";
+import { confirmAction, EmptyTool } from "./ToolLayout";
 import ReadOnlyDiff from "./ReadOnlyDiff";
 import {
   loadDrafts,
@@ -1399,39 +1399,11 @@ export default function CodeWorkspace({
                 {markdownPreview && <Suspense fallback={<div className="loading">Loading preview…</div>}><MarkdownPreview text={document.text} /></Suspense>}
               </>
             ) : (
-              <div className="editor-empty">
-                <span className="empty-code-icon">
-                  <Code2 size={42} strokeWidth={1} />
-                </span>
-                <h2>A little room to focus.</h2>
-                <p>
-                  {restoring
-                    ? "Restoring your open files…"
-                    : "Expand a folder or use quick open to get started."}
-                </p>
-                <button
-                  className="text-button"
-                  onClick={() => setQuickOpen(true)}
-                >
-                  <Search size={14} /> Find a file <kbd>⌘ P</kbd>
-                </button>
-                <div>
-                  <span>Find in file</span>
-                  <kbd>⌘ F</kbd>
-                </div>
-                <div>
-                  <span>Code saves automatically</span>
-                  <span>600 ms</span>
-                </div>
-                <button
-                  className="text-button"
-                  onClick={() => {
-                    terminalDock.show();
-                  }}
-                >
-                  <TerminalSquare size={14} /> Open local terminal
-                </button>
-              </div>
+              <EmptyTool icon={<Code2 size={24} />} title="A little room to focus.">
+                {restoring
+                  ? "Restoring your open files…"
+                  : "Expand a folder or use quick open (⌘ P) to get started."}
+              </EmptyTool>
             )}
           </div>
         </div>

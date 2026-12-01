@@ -7,7 +7,7 @@ import type { SearchEntry } from "../lib/searchEverywhere";
 import { useToolView } from "../hooks/useToolView";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUp, Download, Upload } from "lucide-react";
-import { Copy, Folder, Plus, RefreshCw, Trash2 } from "./DesignIcons";
+import { Server, Copy, Folder, Plus, RefreshCw, Trash2 } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import { serverDocument, serverConnection } from "../lib/toolDefaults";
 import { nativeTool } from "../lib/toolsBridge";
@@ -302,7 +302,7 @@ export default function ServersWorkspace({
     >
       {!current ? (
         <>
-          <EmptyTool title="Your servers, close by">
+          <EmptyTool icon={<Server size={24} />} title="Your servers, close by">
             Add an SSH connection to open a terminal or transfer files.
             Host fingerprints are checked automatically when connecting.
           </EmptyTool>

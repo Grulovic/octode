@@ -10,7 +10,7 @@ import { middleClose } from "../lib/middleClose";
 import { desktop } from "../lib/bridge";
 import { filename } from "../lib/workspace";
 import { loadSettings } from "../lib/settings";
-import { confirmAction } from "./ToolLayout";
+import { confirmAction, EmptyTool } from "./ToolLayout";
 import type { TerminalHandle } from "./LocalTerminal";
 import type { Project } from "../types";
 const LocalTerminal = lazy(() =>
@@ -342,10 +342,7 @@ export default function TerminalPanel({
         </div>
       ))}
       {!tabs.length && (
-        <div className="terminal-empty">
-          <span>No terminal sessions.</span>
-          <button onClick={() => add()}>Open terminal</button>
-        </div>
+        <EmptyTool icon={<TerminalSquare size={24} />} title="No terminal sessions." actions={<button className="secondary-button" onClick={() => add()}>Open terminal</button>}>Open a local terminal to run commands in your project folder.</EmptyTool>
       )}
     </div>
   );

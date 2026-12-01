@@ -21,9 +21,6 @@
 .notes-content-split > .notes-editor { flex: 0 1 auto; max-width: calc(100% - 164px); }
 .notes-editor { position: relative; display: flex; flex: 1; min-height: 0; min-width: 0; }
 .notes-editor > div { width: 100%; min-height: 0; }
-.notes-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--oc-muted); }
-.notes-empty h2 { margin: 0; color: var(--oc-text); font-size: 18px; }
-.notes-empty p { margin: 0; font-size: 12px; }
 .notes-main > footer { display: flex; flex: none; justify-content: space-between; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--oc-border); color: var(--oc-muted); font-size: 10px; }
 .notes-save-as { white-space: nowrap; flex-shrink: 0; }
 .notes-toolbar { display: flex; align-items: center; justify-content: space-between; flex: none; min-height: 34px; padding: 0 12px; border-bottom: 1px solid var(--oc-border); color: var(--oc-muted); font-size: 11px; background: var(--oc-bg); }

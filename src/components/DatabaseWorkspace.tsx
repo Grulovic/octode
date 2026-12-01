@@ -18,7 +18,7 @@ import {
   useState,
 } from "react";
 
-import { Play, RefreshCw, Table2 } from "./DesignIcons";
+import { Database, Play, RefreshCw, Table2 } from "./DesignIcons";
 import { ChevronLeft, ArrowLeft, ChevronRight, Plus, Copy, Save, Search, X, Trash2 } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import {
@@ -773,7 +773,7 @@ export default function DatabaseWorkspace({
     >
       {!current ? (
         <>
-          <EmptyTool title="A clear view of your data">
+          <EmptyTool icon={<Database size={24} />} title="A clear view of your data">
             Add a local SQLite file or a MySQL / PostgreSQL connection.
             Connections start in read-only mode.
           </EmptyTool>
@@ -1099,7 +1099,7 @@ export default function DatabaseWorkspace({
                   </div>
                 </>
               ) : (
-                <EmptyTool title="Select a table">
+                <EmptyTool icon={<Database size={24} />} title="Select a table">
                   Choose a table from the sidebar to load its first page.
                 </EmptyTool>
               )}

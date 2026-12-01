@@ -13,7 +13,7 @@ import { useToolView } from "../hooks/useToolView";
 import JsonResponse from "./JsonResponse";
 import VariableInput from "./VariableInput";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Copy, Search, X, ChevronDown, ChevronRight, FolderPlus, FoldVertical, Plus, Send, Trash2, Pencil, ArrowLeft, Lock } from "./DesignIcons";
+import { ArrowDownUp, Copy, Search, X, ChevronDown, ChevronRight, FolderPlus, FoldVertical, Plus, Send, Trash2, Pencil, ArrowLeft, Lock } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import { apiDocument, apiRequest, id, secret } from "../lib/toolDefaults";
 import { nativeTool } from "../lib/toolsBridge";
@@ -1125,7 +1125,7 @@ export default function ApiWorkspace({
             </p>
           )
         ) : !current ? (
-          <EmptyTool title="Make your first request">
+          <EmptyTool icon={<ArrowDownUp size={24} />} title="Make your first request">
             Create a request, add its URL, and Send. Use Save to keep your
             changes.
           </EmptyTool>

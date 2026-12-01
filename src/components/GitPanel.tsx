@@ -16,7 +16,7 @@ import { Minus } from "lucide-react";
 import { GitBranch, Plus, RefreshCw, X, RotateCcw, ArrowRight, ChevronDown, ChevronRight, AlertTriangle } from "./DesignIcons";
 import { desktop, invoke } from "../lib/bridge";
 import { registerTabCloser } from "../lib/closeTab";
-import { confirmAction } from "./ToolLayout";
+import { confirmAction, EmptyTool } from "./ToolLayout";
 import type { GitEntry, GitSnapshot, GitConflict, GitCommit, GitComparison, GitHistoryPage } from "../devTypes";
 import type { Project } from "../types";
 import "./code-tools.css";
@@ -1482,15 +1482,14 @@ export default function GitPanel({
             </section>
           )}
           {!view && !merge && !comparison && (state ? sidebarView !== "branches" : !repositoryError) && (
-            <div className="git-main-empty">
-              {state?.merging ? <p>Merge in progress. Resolve conflicts, review staged files, then commit.</p> : null}
-              <p>{state ? sidebarView === "history"
+            <EmptyTool icon={<GitBranch size={24} />} title={state?.merging ? "Merge in progress" : "Your changes, in view"}>
+              {state?.merging ? "Merge in progress. Resolve conflicts, review staged files, then commit." : state ? sidebarView === "history"
                 ? "Select a commit to review its changes."
                 : state.entries.length
                   ? "Select a changed file to review it."
                   : "No working tree changes."
-                : desktop ? "Loading repository…" : "Git operations are available in the desktop app."}</p>
-            </div>
+                : desktop ? "Loading repository…" : "Git operations are available in the desktop app."}
+            </EmptyTool>
           )}
         </div>,
         overlayHost ?? document.body,

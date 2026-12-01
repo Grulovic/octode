@@ -5,6 +5,7 @@ import { useVaults } from "./VaultProvider";
 import { moveVaultItem, vaultUrl, type VaultKind, type VaultItem } from "../lib/vaults";
 import { desktop, invoke } from "../lib/bridge";
 import { copyTextToClipboard } from "../lib/clipboard";
+import { EmptyTool } from "./ToolLayout";
 import CustomSelect from "./CustomSelect";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import "./vault.css";
@@ -51,15 +52,15 @@ export default function VaultWorkspace() {
     <PanelResize target={sidebar} size={width} onResize={setWidth} minSize={190} minRemainingSize={360} label="Resize vault sidebar"/>
     <section className="vault-main">
       {vault.error && <div className="error-banner" role="alert">{vault.error}</div>}
-      {vault.loading ? <div className="notes-empty">Opening vault…</div> : !doc ? <div className="notes-empty"><LockKeyhole size={32}/><h2>Your important details, together.</h2><p>Select a project vault or create a custom vault.</p><button className="secondary-button" onClick={vault.create}><Plus size={14}/>New vault</button></div> : <>
+      {vault.loading ? <div className="loading">Opening vault…</div> : !doc ? <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together." actions={<button className="secondary-button" onClick={vault.create}><Plus size={14}/>New vault</button>}>Select a project vault or create a custom vault.</EmptyTool> : <>
         <header>{vault.editing && !doc.projectId ? <input aria-label="Vault name" maxLength={100} value={doc.name} disabled={vault.saving} onChange={(e) => vault.update({ ...doc, name: e.target.value })}/> : <strong>{vault.projectVaults.find((item) => item.id === doc.id)?.name ?? doc.name}</strong>}
           <span className="vault-save-state">{vault.saving ? "Saving…" : vault.isDirty(doc.id) ? "Unsaved changes" : "Saved"}</span>
           {vault.editing ? <><button className="secondary-button" disabled={vault.saving} onClick={() => void vault.discard()}>Discard</button><button className="primary-button" disabled={vault.saving || !doc.name.trim()} onClick={() => { setRevealed({}); void vault.save(); }}><Save size={14}/>Save</button></> : <button className="secondary-button" onClick={vault.edit}><Pencil size={14}/>Edit</button>}
           {!vault.projectVaults.some((item) => item.id === doc.id) && <button className="icon-button" aria-label="Delete vault" disabled={vault.saving} onClick={() => void vault.remove()}><Trash2 size={14}/></button>}
         </header>
         {vault.editing && <div className="vault-toolbar"><CustomSelect aria-label="New item type" value={kind} disabled={vault.saving} onChange={(e) => setKind(e.target.value as VaultKind)}>{kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</CustomSelect><button className="secondary-button" disabled={vault.saving} onClick={() => updateItems([...doc.items, { id: crypto.randomUUID(), kind, label: "", value: "" }])}><Plus size={14}/>Add item</button><span>Drag the handle to reorder</span></div>}
-        <div className="vault-items" ref={list} key={doc.id}>
-          {!doc.items.length && <div className="vault-hint">{vault.editing ? "Choose an item type and add your first item." : "This vault is empty. Click Edit to add details."}</div>}
+        <div className={`vault-items${!doc.items.length ? " vault-items-empty" : ""}`} ref={list} key={doc.id}>
+          {!doc.items.length && <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together.">{vault.editing ? "Choose an item type and add your first item." : "This vault is empty. Click Edit to add details."}</EmptyTool>}
           {doc.items.map((item, index) => <article key={item.id} data-vault-item={item.id} className={`vault-item vault-item-${item.kind} ${drop?.id === item.id ? drop.after ? "drop-after" : "drop-before" : ""}`}>
             {vault.editing && <button className="vault-drag icon-button" aria-label={`Drag item ${index + 1}`} disabled={vault.saving} onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { id: item.id, target: "", after: false }; }} onPointerMove={pointerMove} onPointerUp={(e) => { if (drag.current?.target) updateItems(moveVaultItem(doc.items, drag.current.id, drag.current.target, drag.current.after)); drag.current = null; setDrop(null); if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }} onPointerCancel={() => { drag.current = null; setDrop(null); }} onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); move(item.id, e.key === "ArrowUp" ? -1 : 1); } }}><GripVertical size={16}/></button>}
             <div className="vault-item-content">{vault.editing ? <>

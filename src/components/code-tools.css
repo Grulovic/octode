@@ -120,16 +120,7 @@
   min-height: var(--oc-control);
   white-space: nowrap;
 }
-.git-main-empty {
-  display: grid;
-  flex: 1;
-  align-content: center;
-  justify-items: center;
-  padding: var(--oc-space-6);
-  text-align: center;
-  color: var(--oc-muted);
-  font: var(--oc-text-body);
-}
+
 .app-shell .git-main .git-inline-review {
   flex: 1;
   width: 100%;
@@ -702,14 +693,7 @@
 .terminal-search button {
   white-space: nowrap;
 }
-.terminal-empty {
-  display: flex;
-  justify-content: center;
-  gap: 20px;
-  padding: 24px;
-  font-size: 11px;
-  color: var(--oc-muted);
-}
+
 .recovery-banner {
   position: absolute;
   z-index: 25;
