@@ -2,12 +2,14 @@ export interface WorkspaceHandle {
   saveCode: () => Promise<boolean>;
   flushLayout: () => Promise<void>;
   hasUnsavedSettings: () => boolean;
+  hasUnsavedCode?: () => boolean;
 }
 export interface WorkspaceRuntime {
   register: (id: string, handle: WorkspaceHandle) => () => void;
   saveAllCode: (reportErrors?: boolean) => Promise<boolean>;
   flushAllLayouts: () => Promise<void>;
   hasUnsavedSettings: () => boolean;
+  hasUnsavedCode: () => boolean;
 }
 /** Quit/restart must include parked projects as well as the visible workspace. */
 export function createWorkspaceRuntime(): WorkspaceRuntime {
@@ -43,5 +45,6 @@ export function createWorkspaceRuntime(): WorkspaceRuntime {
         handle.hasUnsavedSettings(),
       );
     },
+    hasUnsavedCode() { return [...handles.values()].some((handle) => handle.hasUnsavedCode?.()); },
   };
 }

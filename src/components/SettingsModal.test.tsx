@@ -28,7 +28,7 @@ afterEach(async () => act(async () => root.unmount()));
 it("includes passwords by default and permits excluding them", async () => {
   await click("Export app data");
   expect(backup.export).toHaveBeenLastCalledWith(true);
-  const checkbox = document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')[1];
+  const checkbox = [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((input) => input.closest("label")?.textContent?.includes("Include saved passwords and secrets"))!;
   await act(async () => checkbox.click());
   await click("Export app data");
   expect(backup.export).toHaveBeenLastCalledWith(false);

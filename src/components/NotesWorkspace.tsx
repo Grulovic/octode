@@ -155,6 +155,29 @@ function useNotesModel(runtime: WorkspaceRuntime) {
     pending.current = job;
     return job;
   };
+  useEffect(() => {
+    const reconcile = (event: Event) => {
+      const { note: next, previous, deleted } = (event as CustomEvent<{ note?: Note; previous?: Note; deleted?: string }>).detail;
+      if (deleted) {
+        const existing = current.current.find((item) => item.id === deleted);
+        saved.current.delete(deleted);
+        savedOrder.current = savedOrder.current.filter((id) => id !== deleted);
+        if (!existing || (previous && same(existing, previous))) {
+          disposeRetainedEditorModel(`notes://${deleted}.txt`);
+          const remaining = current.current.filter((item) => item.id !== deleted);
+          setNotes(remaining); setActive((id) => id === deleted ? remaining[0]?.id ?? "" : id);
+        }
+      } else if (next) {
+        const existing = current.current.find((item) => item.id === next.id);
+        saved.current.set(next.id, next);
+        if (!savedOrder.current.includes(next.id)) savedOrder.current.unshift(next.id);
+        if (!existing) setNotes([next, ...current.current]);
+        else if (previous && same(existing, previous)) setNotes(current.current.map((item) => item.id === next.id ? next : item));
+      }
+    };
+    window.addEventListener("octode-mcp-note-saved", reconcile);
+    return () => window.removeEventListener("octode-mcp-note-saved", reconcile);
+  }, []);
   const note = notes.find((item) => item.id === active);
   return { notes, creationFolder, setCreationFolder, folders, setFolders, setNotes, layoutDirty: layoutDirty(), note, active, setActive, loading, error, errorDismissed, layoutSaveFailed: !!failedLayout.current && layoutDirty(), retryLayout: () => layoutWriter.current(), dismissError: () => setErrorDismissed(true), saving, deleting, save, remove, create, addCopies, update, dirty: dirty(), isFolderDirty: (folder: NoteFolder) => JSON.stringify(folder) !== JSON.stringify(savedFolders.current.find((item) => item.id === folder.id)), isDirty: (item: Note) => !same(item, saved.current.get(item.id)), retry: () => reload((value) => value + 1), visible, setVisible, wrap, setWrap, markdown, setMarkdown, search, setSearch };
 }
@@ -294,7 +317,7 @@ export default function NotesWorkspace() {
       {copyError && <div className="error-banner" role="alert"><span>{copyError}</span><button aria-label="Dismiss copy error" onClick={() => setCopyError("")}><X size={16} /></button></div>}
       {exportError && <div className="error-banner" role="alert"><span>{exportError}</span><button aria-label="Dismiss export error" onClick={() => setExportError("")}><X size={16} /></button></div>}
       {model.error && !model.errorDismissed && <div className="error-banner" role="alert"><span>{model.error}</span>{!model.notes.length && !model.layoutSaveFailed && <button onClick={model.retry}>Retry</button>}{model.layoutSaveFailed && <button onClick={() => void model.retryLayout()}>Retry</button>}<button aria-label="Dismiss note error" onClick={model.dismissError}><X size={16} /></button></div>}
-      {model.loading ? <div className="loading">Loading notes…</div> : note ? <div className={`notes-content${showingSplit ? " notes-content-split" : ""}`}><div ref={splitEditor} className="notes-editor" style={showingPreview ? { display: "none" } : showingSplit ? { width: splitWidth } : undefined}><Suspense fallback={<div className="loading">Opening note…</div>}>{<EditorPane onReady={(instance) => setScrollEditor({ noteId: note.id, instance })} key={note.id} document={{ path: `notes://${note.id}.txt`, name: note.title || "Untitled note", text: note.text, saved: note.text }} modelPath={`notes://${note.id}.txt`} retainModel readOnly={model.deleting} languageId={model.markdown ? "markdown" : noteLanguage(note.title)} wordWrap={model.wrap ? "on" : "off"} findToken={findToken} markdownCommand={markdownCommand} onMarkdownHandled={() => setMarkdownCommand(null)} onChange={(text) => model.update({ text })} />}</Suspense></div>{showingSplit && <PanelResize target={splitEditor} size={splitWidth} onResize={setSplitWidth} minSize={160} maxSize={1600} minRemainingSize={164} label="Resize Markdown split" title="Drag to resize editor and preview" />}{(showingPreview || showingSplit) && <MarkdownPreview text={note.text} scrollRef={previewScroll} />}</div> : <div className="notes-empty"><FileText size={28} /><h2>A little space for your thoughts.</h2><p>Plain-text notes, shared across all your projects.</p><button className="secondary-button" disabled={!!model.error} onClick={() => model.create()}><Plus size={14} />New note</button></div>}
+      {model.loading ? <div className="loading">Loading notes…</div> : note ? <div className={`notes-content${showingSplit ? " notes-content-split" : ""}`}><div ref={splitEditor} className="notes-editor" style={showingPreview ? { display: "none" } : showingSplit ? { width: splitWidth } : undefined}><Suspense fallback={<div className="loading">Opening note…</div>}>{<EditorPane onReady={(instance) => { instance.updateOptions({ copyWithSyntaxHighlighting: false }); setScrollEditor({ noteId: note.id, instance }); }} key={note.id} document={{ path: `notes://${note.id}.txt`, name: note.title || "Untitled note", text: note.text, saved: note.text }} modelPath={`notes://${note.id}.txt`} retainModel readOnly={model.deleting} languageId={model.markdown ? "markdown" : noteLanguage(note.title)} wordWrap={model.wrap ? "on" : "off"} findToken={findToken} markdownCommand={markdownCommand} onMarkdownHandled={() => setMarkdownCommand(null)} onChange={(text) => model.update({ text })} />}</Suspense></div>{showingSplit && <PanelResize target={splitEditor} size={splitWidth} onResize={setSplitWidth} minSize={160} maxSize={1600} minRemainingSize={164} label="Resize Markdown split" title="Drag to resize editor and preview" />}{(showingPreview || showingSplit) && <MarkdownPreview text={note.text} scrollRef={previewScroll} />}</div> : <div className="notes-empty"><FileText size={28} /><h2>A little space for your thoughts.</h2><p>Plain-text notes, shared across all your projects.</p><button className="secondary-button" disabled={!!model.error} onClick={() => model.create()}><Plus size={14} />New note</button></div>}
       {note && <footer>{note.text.split("\n").length} lines · {note.text.length} characters<span>{syntax} · {navigator.platform.toLowerCase().includes("mac") ? "⌘" : "Ctrl"}S to save</span></footer>}
     </div>
   </section>;

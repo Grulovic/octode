@@ -373,6 +373,15 @@ impl Store {
         tool: &str,
         document: &serde_json::Value,
     ) -> Result<(), String> {
+        self.save_tool_checked(project, tool, document, None)
+    }
+    pub fn save_tool_checked(
+        &self,
+        project: &str,
+        tool: &str,
+        document: &serde_json::Value,
+        expected: Option<&serde_json::Value>,
+    ) -> Result<(), String> {
         self.get(project)?;
         validate_tool(tool)?;
         if document.get("version").and_then(serde_json::Value::as_u64) != Some(1) {
@@ -382,7 +391,15 @@ impl Store {
         if raw.len() > 4 * 1024 * 1024 {
             return Err("Saved tool data exceeds the 4 MB limit".into());
         }
-        self.0.lock().map_err(|e|e.to_string())?.execute("INSERT INTO tool_documents(project_id,tool,document) VALUES (?1,?2,?3) ON CONFLICT(project_id,tool) DO UPDATE SET document=excluded.document",params![project,tool,raw]).map_err(|e|e.to_string())?;
+        let mut db = self.0.lock().map_err(|e| e.to_string())?;
+        let tx = db.transaction().map_err(|e| e.to_string())?;
+        if let Some(expected) = expected {
+            let previous: Option<String> = tx.query_row("SELECT document FROM tool_documents WHERE project_id=?1 AND tool=?2", params![project,tool], |row| row.get(0)).optional().map_err(|e| e.to_string())?;
+            let previous = previous.map(|raw| serde_json::from_str::<serde_json::Value>(&raw).map_err(|e| e.to_string())).transpose()?.unwrap_or(serde_json::Value::Null);
+            if &previous != expected { return Err("Tool settings changed while saving. Read them again before retrying.".into()); }
+        }
+        tx.execute("INSERT INTO tool_documents(project_id,tool,document) VALUES (?1,?2,?3) ON CONFLICT(project_id,tool) DO UPDATE SET document=excluded.document",params![project,tool,raw]).map_err(|e|e.to_string())?;
+        tx.commit().map_err(|e| e.to_string())?;
         Ok(())
     }
 }
@@ -430,6 +447,20 @@ fn now() -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mcp_tool_save_checks_baseline_inside_transaction() {
+        let store = Store::open(Path::new(":memory:")).unwrap();
+        let directory = std::env::temp_dir().canonicalize().unwrap().to_string_lossy().into_owned();
+        let project = store.create("MCP fixture".into(), vec![directory]).unwrap();
+        let original = serde_json::json!({"version":1,"requests":[],"environments":[]});
+        store.save_tool_checked(&project.id,"api",&original,Some(&serde_json::Value::Null)).unwrap();
+        let changed = serde_json::json!({"version":1,"requests":[],"environments":[],"folders":[]});
+        assert!(store.save_tool_checked(&project.id,"api",&changed,Some(&serde_json::Value::Null)).is_err());
+        assert_eq!(store.load_tool(&project.id,"api").unwrap(),Some(original.clone()));
+        store.save_tool_checked(&project.id,"api",&changed,Some(&original)).unwrap();
+        assert!(store.save_tool_checked(&project.id,"api",&original,Some(&original)).is_err());
+        assert_eq!(store.load_tool(&project.id,"api").unwrap(),Some(changed));
+    }
 
     #[test]
     fn automatically_recorded_ssh_keys_are_stable_and_host_scoped() {

@@ -15,6 +15,8 @@ export function markdownForEmail(markdown: string) {
     const alignment = element.style.textAlign;
     element.removeAttribute("style");
     if (alignment) element.style.textAlign = alignment;
+    element.style.color = "#000000";
+    element.style.backgroundColor = "transparent";
     switch (element.tagName) {
       case "H1": case "H2": case "H3": case "H4": case "H5": case "H6":
         element.style.fontSize = `${[24, 20, 18, 16, 14, 13][Number(element.tagName[1]) - 1]}px`;

@@ -100,6 +100,27 @@ function useModel(runtime: WorkspaceRuntime) {
     pending.current = job; await job;
   };
   const projectVaults = projects.map((project) => ({ id: project.id, name: project.name, projectId: project.id, items: [], revision: catalog.find((doc) => doc.id === project.id)?.revision ?? "" }));
+  useEffect(() => {
+    const reconcile = (event: Event) => {
+      const { document, previous, deleted } = (event as CustomEvent<{ document?: VaultDocument; previous?: VaultDocument; deleted?: string }>).detail;
+      if (deleted) {
+        setCatalog((old) => old.filter((doc) => doc.id !== deleted));
+        setSaved((old) => { const next = { ...old }; delete next[deleted]; return next; });
+        setDrafts((old) => {
+          const next = { ...old };
+          if (next[deleted] && JSON.stringify(next[deleted]) !== JSON.stringify(previous)) next[deleted] = { ...next[deleted], revision: "" };
+          else delete next[deleted];
+          return next;
+        });
+      } else if (document) {
+        setCatalog((old) => [...old.filter((doc) => doc.id !== document.id), { ...document, items: [] }]);
+        setSaved((old) => ({ ...old, [document.id]: document }));
+        setDrafts((old) => ({ ...old, [document.id]: !old[document.id] || JSON.stringify(old[document.id]) === JSON.stringify(previous) ? document : { ...old[document.id], revision: document.revision } }));
+      }
+    };
+    window.addEventListener("octode-mcp-vault-saved", reconcile);
+    return () => window.removeEventListener("octode-mcp-vault-saved", reconcile);
+  }, []);
   const customVaults = [...catalog, ...Object.values(drafts).filter((doc) => !catalog.some((item) => item.id === doc.id))].filter((doc) => !projects.some((project) => project.id === doc.id)).map((doc) => drafts[doc.id] ?? doc);
   return { visible, setVisible, projectVaults, customVaults, select, active, doc: drafts[active], update, create, save, discard, remove, editing: !!editing[active], edit: () => setEditing((old) => ({ ...old, [active]: true })), dirty, isDirty: (id: string) => !!drafts[id] && JSON.stringify(drafts[id]) !== JSON.stringify(saved[id]), saving, loading, error };
 }

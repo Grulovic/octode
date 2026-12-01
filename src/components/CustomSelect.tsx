@@ -64,12 +64,14 @@ function optionsFrom(children: ReactNode, disabled = false): Option[] {
 export default function CustomSelect(
   props: SelectHTMLAttributes<HTMLSelectElement> & {
     renderLabel?: (value: string, label: string) => ReactNode;
+    renderOptionLabel?: (value: string, label: string) => ReactNode;
     triggerContent?: ReactNode;
   },
 ) {
   const {
     children,
     renderLabel,
+    renderOptionLabel,
     triggerContent,
     value,
     defaultValue,
@@ -406,7 +408,7 @@ export default function CustomSelect(
                   onClick={() => choose(index)}
                 >
                   <span>
-                    {renderLabel?.(option.value, option.label) ?? option.label}
+                    {renderOptionLabel?.(option.value, option.label) ?? renderLabel?.(option.value, option.label) ?? option.label}
                   </span>
                   {option.value === selectedValue && (
                     <Check size={15} aria-hidden="true" />

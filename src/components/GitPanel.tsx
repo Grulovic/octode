@@ -282,6 +282,8 @@ export default function GitPanel({
                   : action === "delete-branch" ? `Delete local branch “${path}”? Unmerged branches will be refused.`
                   : action === "revert" ? `Apply the inverse of commit ${value.slice(0, 8)}? Changes will be staged for review; no commit is created automatically.`
                   : action === "stash-drop" ? `Drop ${path}? Its saved changes will be removed from the stash list.`
+                  : action === "stash" ? "Stash all staged, unstaged, and new untracked files? Ignored files are excluded. No commit will be created."
+                  : action === "stash-apply" ? `Apply ${path || "the latest stash"} over the current working files and keep the stash? Git will check for overlapping changes and may report conflicts.`
                   : action === "abort-revert" ? "Abort this revert and discard its result edits?"
                   : action === "pull" ? `Pull changes from ${syncDestination}?`
                   : action === "push" ? `Push ${state.branch} to ${syncDestination}?`
@@ -318,8 +320,8 @@ export default function GitPanel({
           },
         });
       } finally {
-        // A paused rebase or cherry-pick can change files even when Git exits with an error.
-        if (startingOperation || action.startsWith("continue-")) await onChanged();
+        // Git can change files even when an integration or stash apply reports conflicts.
+        if (startingOperation || action.startsWith("continue-") || action === "stash-apply") await onChanged();
       }
       if (mounted.current) {
         setMessage(result || `${action} completed`);
@@ -336,7 +338,7 @@ export default function GitPanel({
           if (tracked) setSelectedBranch({ kind: "local", name: tracked.localName });
         }
       }
-      if (!startingOperation && !action.startsWith("continue-")) await onChanged();
+      if (!startingOperation && !action.startsWith("continue-") && action !== "stash-apply") await onChanged();
     });
   const changeAll = (entries: GitEntry[], staged: boolean) =>
     task("Couldn’t update staging", async () => {
@@ -984,7 +986,7 @@ export default function GitPanel({
             <section className="git-stash-section" aria-label="Stashes">
               <div className="git-list-heading">
                 <strong>Stashes</strong>
-                <button className="secondary-button" disabled={!hasChanges || !canChangeBranch} onClick={() => void act("stash")}>
+                <button className="secondary-button" title="Stash staged, unstaged, and new untracked files; ignored files are excluded" disabled={!hasChanges || !canChangeBranch || hasConflicts} onClick={() => void act("stash")}>
                   Stash changes…
                 </button>
               </div>
@@ -999,7 +1001,7 @@ export default function GitPanel({
                       {view?.stash?.hash === stash.hash ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       <span><code>{stash.reference}</code> {stash.subject}</span>
                     </button>
-                    <button title={hasChanges ? "Commit or stash local changes first" : "Apply and keep this stash"} disabled={hasChanges || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
+                    <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply and keep this stash"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
                     <button className="danger-outline" disabled={!canChangeBranch} onClick={() => void act("stash-drop", stash.reference, stash.hash)}>Drop</button>
                   </div>
                   {view?.stash?.hash === stash.hash && <div className="git-stash-files" aria-label={`Files in ${stash.reference}`}>

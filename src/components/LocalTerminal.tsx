@@ -1,4 +1,5 @@
 import { registerSelectAll } from "../lib/selectAll";
+import { registerMcpTerminal } from "../lib/mcpState";
 import { installTerminalLinks } from "../lib/terminalLinks";
 import { HOME_TERMINAL_ID } from "../lib/terminalHome";
 import { useTerminalActivity } from "../hooks/useTerminalActivity";
@@ -26,6 +27,7 @@ export default function LocalTerminal({
   project,
   root,
   startupCommand,
+  mcpTabId,
   visible,
   onError,
   onStatusChange,
@@ -35,6 +37,7 @@ export default function LocalTerminal({
   project: Project;
   root: string;
   startupCommand?: string;
+  mcpTabId?: string;
   visible: boolean;
   onError: (error: string) => void;
   onStatusChange?: (status: string) => void;
@@ -114,6 +117,18 @@ export default function LocalTerminal({
     const input = term.onData((data) => {
       if (session && !exited) inputQueue.send(data);
     });
+    const unregisterMcp = mcpTabId ? registerMcpTerminal(mcpTabId, {
+      projectId: project.id, root, session: () => session,
+      read: (maxLines) => {
+        const buffer = term.buffer.active;
+        return Array.from({ length: Math.min(buffer.length, maxLines) }, (_, index) => buffer.getLine(Math.max(0, buffer.length - maxLines) + index)?.translateToString(true) ?? "").join("\n");
+      },
+      input: async (data) => {
+        if (!session || disposed || exited) throw new Error("Terminal is not connected.");
+        if (data.length > 64 * 1024) throw new Error("Terminal input exceeds 64 KB.");
+        inputQueue.send(data); await inputQueue.flush();
+      },
+    }) : () => {};
     const stopDrops = installTerminalFileDrop(container.current, {
       active: () => visibleRef.current && !disposed,
       onHover: setDragging,
@@ -223,10 +238,11 @@ export default function LocalTerminal({
       term.dispose();
       termRef.current = null;
       fitRef.current = null;
+      unregisterMcp();
       if (session)
         void invoke("terminal_close", { id: session }).catch(() => {});
     };
-  }, [project.id, root]);
+  }, [project.id, root, mcpTabId]);
   useEffect(() => {
     if (!visible) return;
     const frame = requestAnimationFrame(() => {

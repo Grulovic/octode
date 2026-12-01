@@ -78,6 +78,21 @@ export function useToolDocument<T extends ToolDocument>(
     return job;
   }, [project, tool]);
   const save = useCallback(() => persist(), [persist]);
+  useEffect(() => {
+    const reconcile = (event: Event) => {
+      const detail = (event as CustomEvent<{ projectId: string; tool: string; document: T }>).detail;
+      if (detail.projectId !== project.id || detail.tool !== tool || !loaded.current) return;
+      const previous = baseline.current;
+      baseline.current = detail.document;
+      current.current = dirtyDraft(current.current, previous)
+        ? acknowledgeToolSave(current.current, previous, detail.document)
+        : detail.document;
+      setSaved(detail.document); render(current.current);
+      dirtyRef.current(dirtyDraft(current.current, detail.document));
+    };
+    window.addEventListener("octode-mcp-tool-saved", reconcile);
+    return () => window.removeEventListener("octode-mcp-tool-saved", reconcile);
+  }, [project.id, tool]);
   // A layout action can update saved metadata without persisting open request drafts.
   const savePartial = useCallback((updateSaved: (saved: T) => T) => persist((_current, saved) => updateSaved(saved)), [persist]);
   const setDocument = useCallback((action: SetStateAction<T>) => {

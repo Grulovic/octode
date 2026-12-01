@@ -47,7 +47,9 @@ fn output_input(
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GCM_INTERACTIVE", "never")
         .env("GIT_OPTIONAL_LOCKS", "0")
-        .env("GIT_LITERAL_PATHSPECS", "1")
+        // Stash push has no user-supplied pathspecs. Literal mode breaks its
+        // internal cleanup of untracked directories, leaving saved files behind.
+        .env("GIT_LITERAL_PATHSPECS", if args.starts_with(&["stash", "push"]) { "0" } else { "1" })
         .stdin(if input.is_some() {
             Stdio::piped()
         } else {
@@ -1313,7 +1315,10 @@ pub fn action(root: &Path, request: Action) -> Result<String, String> {
         }
         "stash" => {
             if before.merging || before.reverting || before.entries.iter().any(|e| e.conflict) {
-                return Err("Finish the merge before stashing".into());
+                return Err("Finish the current operation and resolve conflicts before stashing".into());
+            }
+            if before.head.is_empty() {
+                return Err("Git requires an initial commit before it can stash changes. After that, staged, unstaged, and new untracked files can be stashed without committing them.".into());
             }
             run(
                 root,
@@ -1386,8 +1391,8 @@ pub fn action(root: &Path, request: Action) -> Result<String, String> {
             }
             .ok_or("This stash changed or disappeared; refresh and select it again")?;
             if request.action == "stash-apply" {
-                if !before.entries.is_empty() {
-                    return Err("Start with a clean working tree before applying a stash".into());
+                if before.entries.iter().any(|entry| entry.conflict) {
+                    return Err("Resolve existing conflicts before applying another stash".into());
                 }
                 run(root, &["stash", "apply", &stash.hash])?
             } else {
@@ -2262,6 +2267,54 @@ mod tests {
         assert!(show_stash(&repo.0, "--all").is_err());
         run(&repo.0, &["stash", "drop", "stash@{1}"]).unwrap();
         assert!(show_stash(&repo.0, &stash.hash).is_err());
+    }
+
+    #[test]
+    fn stash_saves_staged_unstaged_and_untracked_files_together() {
+        let repo = Repo::new();
+        std::fs::write(repo.0.join("tracked.txt"), "base\n").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "base"]).unwrap();
+        std::fs::write(repo.0.join("tracked.txt"), "staged\n").unwrap();
+        run(&repo.0, &["add", "tracked.txt"]).unwrap();
+        std::fs::write(repo.0.join("tracked.txt"), "staged and unstaged\n").unwrap();
+        std::fs::create_dir(repo.0.join("local")).unwrap();
+        std::fs::write(repo.0.join("local/new.txt"), "new local file\n").unwrap();
+        act(&repo.0, "stash", "", "").unwrap();
+        let saved = snapshot(&repo.0).unwrap();
+        assert!(saved.entries.is_empty(), "Remaining paths: {:?}", saved.entries.iter().map(|entry| (&entry.path, &entry.index, &entry.worktree)).collect::<Vec<_>>());
+        assert_eq!(saved.stashes.len(), 1);
+        assert!(!repo.0.join("local/new.txt").exists());
+        assert_eq!(std::fs::read_to_string(repo.0.join("tracked.txt")).unwrap(), "base\n");
+        let stash = &saved.stashes[0];
+        act(&repo.0, "stash-apply", &stash.reference, &stash.hash).unwrap();
+        assert_eq!(std::fs::read_to_string(repo.0.join("tracked.txt")).unwrap(), "staged and unstaged\n");
+        assert_eq!(std::fs::read_to_string(repo.0.join("local/new.txt")).unwrap(), "new local file\n");
+    }
+
+    #[test]
+    fn stash_apply_combines_two_stashes_and_preserves_other_local_edits() {
+        let repo = Repo::new();
+        for name in ["first.txt", "second.txt", "local.txt"] {
+            std::fs::write(repo.0.join(name), "base\n").unwrap();
+        }
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "base"]).unwrap();
+        std::fs::write(repo.0.join("first.txt"), "first stash\n").unwrap();
+        act(&repo.0, "stash", "", "").unwrap();
+        std::fs::write(repo.0.join("second.txt"), "second stash\n").unwrap();
+        act(&repo.0, "stash", "", "").unwrap();
+        let list = stashes(&repo.0).unwrap();
+        std::fs::write(repo.0.join("local.txt"), "keep local edits\n").unwrap();
+        for stash in &list {
+            act(&repo.0, "stash-apply", &stash.reference, &stash.hash).unwrap();
+        }
+        assert_eq!(std::fs::read_to_string(repo.0.join("first.txt")).unwrap(), "first stash\n");
+        assert_eq!(std::fs::read_to_string(repo.0.join("second.txt")).unwrap(), "second stash\n");
+        assert_eq!(std::fs::read_to_string(repo.0.join("local.txt")).unwrap(), "keep local edits\n");
+        assert_eq!(stashes(&repo.0).unwrap().len(), 2);
+        assert!(act(&repo.0, "stash-apply", &list[0].reference, &list[0].hash).is_err());
+        assert_eq!(std::fs::read_to_string(repo.0.join("local.txt")).unwrap(), "keep local edits\n");
     }
 
     #[test]

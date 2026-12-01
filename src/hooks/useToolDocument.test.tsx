@@ -30,6 +30,26 @@ afterEach(async () => {
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
+it("adopts an MCP save in a clean tool view and preserves concurrent local edits", async () => {
+  const original = apiDocument();
+  original.requests = [{ ...apiRequest(), name: "Original" }];
+  vi.mocked(bridge.loadTool).mockResolvedValue(original);
+  await act(async () => root.render(<Harness />));
+  // A loaded document can be equal to, but a different object from, the saved baseline.
+  await act(async () => hook.setDocument(structuredClone(original)));
+  const remote = { ...original, requests: [{ ...original.requests[0], name: "Codex saved" }] };
+  await act(async () => window.dispatchEvent(new CustomEvent("octode-mcp-tool-saved", {
+    detail: { projectId: previewProject.id, tool: "api", document: remote },
+  })));
+  expect(hook.document.requests[0].name).toBe("Codex saved");
+  expect(hook.dirty).toBe(false);
+  await act(async () => hook.setDocument({ ...remote, requests: [{ ...remote.requests[0], name: "Local draft" }] }));
+  await act(async () => window.dispatchEvent(new CustomEvent("octode-mcp-tool-saved", {
+    detail: { projectId: previewProject.id, tool: "api", document: { ...remote, requests: [{ ...remote.requests[0], name: "Another save" }] } },
+  })));
+  expect(hook.document.requests[0].name).toBe("Local draft");
+  expect(hook.dirty).toBe(true);
+});
 it("saves only the clicked snapshot and keeps edits made during Save unsaved", async () => {
   const persisted: unknown[] = [];
   let release: (value: any) => void = () => {};

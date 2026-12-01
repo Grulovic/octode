@@ -68,7 +68,23 @@ export default function MarkdownPreview({ text, scrollRef }: { text: string; scr
       return isValidElement(node) ? cloneElement(node as ReactElement<{ "data-source-line": number }>, { key, "data-source-line": start }) : node;
     });
   }, [text]);
-  return <article ref={scrollRef} className="notes-markdown" aria-label="Markdown preview" onClick={(event) => {
+  return <article ref={scrollRef} className="notes-markdown" aria-label="Markdown preview" onCopy={(event) => {
+    const selection = window.getSelection();
+    if (!event.clipboardData || !selection || selection.isCollapsed || !selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (!event.currentTarget.contains(range.commonAncestorContainer)) return;
+    const content = document.createElement("div");
+    content.append(range.cloneContents());
+    // Copy semantic formatting without WebKit carrying the dark preview theme.
+    [content, ...content.querySelectorAll<HTMLElement>("*")].forEach((element) => {
+      element.removeAttribute("class");
+      element.style.color = "#000000";
+      element.style.background = "transparent";
+    });
+    event.clipboardData.setData("text/html", content.outerHTML);
+    event.clipboardData.setData("text/plain", selection.toString());
+    event.preventDefault();
+  }} onClick={(event) => {
     const link = (event.target as HTMLElement).closest("a");
     if (!desktop || !link || link.getAttribute("href")?.startsWith("#")) return;
     event.preventDefault();

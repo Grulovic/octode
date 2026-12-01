@@ -1,4 +1,5 @@
 import { useConnectionRecovery } from "../hooks/useConnectionRecovery";
+import { registerMcpState } from "../lib/mcpState";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import SqlFilterInput from "./SqlFilterInput";
 import { changedIds } from "../lib/toolChanges";
@@ -119,6 +120,8 @@ export default function DatabaseWorkspace({
   >([]);
   const [operationBusy, setBusy] = useState(false);
   const [cellEditing, setCellEditing] = useState(false);
+  const mcpEditing = useRef(cellEditing); mcpEditing.current = cellEditing;
+  useEffect(() => registerMcpState(`database:${project.id}`, () => ({ sessionId: sessionRef.current, sshSessionId: sshRef.current, pendingRows: rowDirty.current || mcpEditing.current })), [project.id]);
   const operation = useRef<string | null>(null);
   const [servers, setServers] = useState<ServerConnection[]>([]);
   const [tables, setTables] = useState<DbTable[]>([]);

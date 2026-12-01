@@ -84,6 +84,16 @@ npm run dev
 
 Open `http://127.0.0.1:1420`, then **New project** to open the sample workspace. Preview edits stay in memory for that page session. It cannot access local folders or execute shell commands.
 
+## Codex MCP
+
+In the desktop app, open **Settings → MCP → Connect to Codex**. Install Codex CLI first if Octode reports it missing. Octode registers its bundled stdio helper using `codex mcp add` and verifies a full MCP handshake, tool discovery, and a read-only tool call. Then start a new Codex session or reload your client to load the tools. Use **Test connection** to repeat the helper check and **Refresh** to inspect registration and active connections.
+
+Setup is global to the local Codex host and covers every project in the connected Octode profile. Alongside the basic project/file/Git/Note read tools, `octode_list_actions` describes supported operations and their argument examples; `octode_invoke` executes a named operation. Available areas include live parked workspace/editor drafts, file search and saves, Git review/actions, Notes, Vault, API sending, database connections/schema/queries/reviewed row transactions, SSH/SFTP, and shared terminal tabs/input/output. Terminal launches appear in Octode; MCP SSH shells use separate connections so existing interactive shells are preserved.
+
+**Allow actions** enables edits and explicit requests, SQL, transfers and commands. **Allow secret disclosure** separately permits Vault passwords and marked secret fields in responses; stored connection credentials can be used internally without disclosing their values. Both controls default off and take effect immediately. Content in files, Notes, HTTP responses, and terminal output can itself contain secrets and is not automatically scrubbed. Git operations, deletion, database Apply and SFTP changes show an in-app review. Metadata writes refuse unsaved tool/Note/Vault/row drafts; Code writes refuse pending Code saves/conflicts. Note and tool saves compare the expected saved baseline, and Vault saves use immutable revision references. Requests that expire or lose authorization before execution cannot start another step. A started remote action may still finish after a timeout or disconnect: verify its outcome before retrying.
+
+Keep Octode running. **Disconnect** immediately revokes existing connections and removes only this profile's Codex entry. MCP setup acts immediately and does not save other Settings edits. Local MCP settings and the private, rotating connection token stay in this app profile; credentials are not written into Codex configuration. The helper does not open another window or unlock the credential store. Existing unrelated Codex MCP entries are preserved; a conflicting server name blocks connection rather than overwriting it. Check profiles use separate server names. If you move the app bundle, reconnect from its new location.
+
 ## Checks
 
 ```sh

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import MarkdownPreview from "./MarkdownPreview";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 it("renders Markdown blocks and inline formatting while keeping HTML and unsafe links inert", async () => {
@@ -23,4 +23,35 @@ it("renders Markdown blocks and inline formatting while keeping HTML and unsafe 
     expect(host.querySelector("script")).toBeNull(); expect(host.querySelector("img")).toBeNull();
     expect(host.textContent).toContain("<script>alert(1)</script>");
   } finally { await act(async () => root.unmount()); }
+});
+
+it("copies a preview selection with black text and a transparent background", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const selection = window.getSelection()!;
+  try {
+    await act(async () => root.render(<MarkdownPreview text="**Bold** and `code`" />));
+    const paragraph = host.querySelector("p")!;
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    selection.removeAllRanges(); selection.addRange(range);
+    const setData = vi.fn();
+    const event = new Event("copy", { bubbles: true, cancelable: true });
+    Object.defineProperty(event, "clipboardData", { value: { setData } });
+    paragraph.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(setData).toHaveBeenCalledWith("text/plain", "Bold and code");
+    const html = setData.mock.calls.find(([type]) => type === "text/html")![1];
+    const copied = new DOMParser().parseFromString(html, "text/html");
+    expect(copied.querySelector("strong")?.textContent).toBe("Bold");
+    copied.body.querySelectorAll<HTMLElement>("*").forEach((element) => {
+      expect(element.style.color).toBe("rgb(0, 0, 0)");
+      expect(element.style.background).toBe("transparent");
+    });
+    expect(paragraph.querySelector("strong")?.getAttribute("style")).toBeNull();
+  } finally {
+    selection.removeAllRanges();
+    await act(async () => root.unmount()); host.remove();
+  }
 });

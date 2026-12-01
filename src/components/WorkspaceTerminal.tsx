@@ -1,4 +1,5 @@
 import { loadSettings } from "../lib/settings";
+import { registerMcpTerminalLauncher } from "../lib/mcpState";
 import type { TerminalLaunch } from "./TerminalPanel";
 import {
   createContext,
@@ -72,6 +73,14 @@ export function useProjectTerminal(
       setLaunches((previous) => previous.filter((item) => item.id !== id)),
     [],
   );
+  useEffect(() => {
+    if (!project) return;
+    return registerMcpTerminalLauncher(project.id, (folder, command) => {
+      if (!project.roots.includes(folder)) throw new Error("Choose a project folder for the terminal.");
+      visit(true); setVisible(true);
+      setLaunches((previous) => [...previous, { id: ++launchId.current, root: folder, command }]);
+    });
+  }, [project]);
   return {
     value: { visible, hasOutput, active, toggle, show, launch, host },
     portal:

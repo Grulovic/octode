@@ -1,4 +1,8 @@
 mod app_data;
+mod mcp;
+mod mcp_actions;
+mod mcp_protocol;
+mod mcp_transport;
 mod notes;
 mod vaults;
 use app_data::{export_app_data, import_app_data};
@@ -460,6 +464,19 @@ fn take_restart_state(
 }
 
 pub fn run() {
+    let arguments: Vec<_> = std::env::args_os().collect();
+    if arguments.get(1).is_some_and(|argument| argument == "--octode-mcp") {
+        let result = if arguments.len() == 3 {
+            mcp_transport::stdio(std::path::Path::new(&arguments[2]))
+        } else {
+            Err("Usage: Octode --octode-mcp <profile endpoint>".into())
+        };
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(Arc::new(Terminals::default()))
@@ -478,6 +495,8 @@ pub fn run() {
             app.manage(
                 Store::open(&data_dir.join("octode.sqlite")).map_err(std::io::Error::other)?,
             );
+            app.manage(mcp::McpService::new(data_dir, &app.config().identifier));
+            app.state::<mcp::McpService>().restore(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -499,8 +518,17 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            mcp::mcp_status,
+            mcp::mcp_connect_codex,
+            mcp::mcp_disconnect_codex,
+            mcp::mcp_test_codex,
+            mcp::mcp_set_access,
+            mcp::mcp_claim_request,
+            mcp::mcp_validate_request,
+            mcp::mcp_complete_request,
             load_tool_document,
             save_tool_document,
+            mcp_save_tool_document,
             api_send,
             cancel_operation,
             ssh_fingerprint,
@@ -574,6 +602,8 @@ pub fn run() {
             vaults::save_vault,
             vaults::delete_vault,
             notes::save_note,
+            notes::mcp_save_note,
+            notes::mcp_delete_note,
             notes::delete_note,
             create_project,
             activate_project,

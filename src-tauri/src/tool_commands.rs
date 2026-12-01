@@ -22,7 +22,36 @@ pub async fn save_tool_document(
     store: State<'_, Store>,
     project_id: String,
     tool: String,
+    document: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    save_tool_inner(window, store, project_id, tool, document, None).await
+}
+#[tauri::command]
+pub async fn mcp_save_tool_document(
+    window: WebviewWindow,
+    store: State<'_, Store>,
+    project_id: String,
+    tool: String,
+    document: serde_json::Value,
+    expected_document: serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    save_tool_inner(
+        window,
+        store,
+        project_id,
+        tool,
+        document,
+        Some(expected_document),
+    )
+    .await
+}
+async fn save_tool_inner(
+    window: WebviewWindow,
+    store: State<'_, Store>,
+    project_id: String,
+    tool: String,
     mut document: serde_json::Value,
+    expected_document: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
     crate::require_project(&window, &project_id)?;
     store.get(&project_id)?;
@@ -45,6 +74,14 @@ pub async fn save_tool_document(
     let previous = store
         .load_tool(&project_id, &tool)?
         .unwrap_or(serde_json::Value::Null);
+    if expected_document
+        .as_ref()
+        .is_some_and(|expected| expected != &previous)
+    {
+        return Err(
+            "Tool settings changed since they were read. Read them again before saving.".into(),
+        );
+    }
     let secret_project = project_id.clone();
     document = tauri::async_runtime::spawn_blocking(move || {
         secrets::seal_changes(&mut document, &previous, &secret_project, &Vault)?;
@@ -52,7 +89,7 @@ pub async fn save_tool_document(
     })
     .await
     .map_err(|_| "Credential save task failed")??;
-    store.save_tool(&project_id, &tool, &document)?;
+    store.save_tool_checked(&project_id, &tool, &document, expected_document.as_ref())?;
     if store.load_tool(&project_id, &tool)?.as_ref() != Some(&document) {
         return Err(
             "Saved settings could not be verified. Keep this project open and retry.".into(),

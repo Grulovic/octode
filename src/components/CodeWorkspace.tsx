@@ -1,10 +1,12 @@
 import { createPortal } from "react-dom";
+import { registerMcpState } from "../lib/mcpState";
 import { useTabReorder, moveTab } from "../hooks/useTabReorder";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import MarkdownToolbar from "./MarkdownToolbar";
 import type { MarkdownCommand } from "../lib/markdownEditing";
 import FileIcon from "./FileIcon";
 import CustomSelect from "./CustomSelect";
+import { useRootBranches } from "../hooks/useRootBranches";
 import FileContextMenu, {
   copyPathToClipboard,
   type FileMenuAction,
@@ -36,6 +38,7 @@ import {
   canClose,
   codeModelPath,
   filename,
+  folderBranchLabel,
   language,
   rootForPath,
 } from "../lib/workspace";
@@ -223,6 +226,7 @@ export default function CodeWorkspace({
   recoveryPending.current = recoveredDrafts;
   const recoveryError = useRef(false);
   const [treeVersion, setTreeVersion] = useState(0);
+  const rootBranches = useRootBranches(project, headerVisible, treeVersion + Number(gitBusy));
   // Restoring the layout never starts a shell automatically.
   const terminalDock = useContext(WorkspaceTerminalContext);
   const terminal = terminalDock.visible;
@@ -230,6 +234,7 @@ export default function CodeWorkspace({
   const autosave = useRef<CodeAutosave | null>(null);
   const documentsRef = useRef(documents);
   documentsRef.current = documents;
+  useEffect(() => registerMcpState(`editors:${project.id}`, () => documentsRef.current.map(({ path, text, saved }) => ({ path, text, dirty: text !== saved }))), [project.id]);
   const document = documents.find((item) => item.path === active);
   const dirty = !canClose(documents);
   const pathsKey = JSON.stringify(documents.map((item) => item.path));
@@ -1000,12 +1005,14 @@ export default function CodeWorkspace({
           title={root}
           disabled={restoring || gitBusy || fileBusy}
           value={root}
+          renderLabel={(path) => filename(path)}
+          renderOptionLabel={(path) => folderBranchLabel(path, rootBranches[path])}
           onChange={(event) => {
             setRoot(event.target.value);
             setSelectedEntry({ path: event.target.value, name: filename(event.target.value), directory: true });
           }}
         >
-          {project.roots.map((path) => <option key={path} value={path}>{filename(path)}</option>)}
+          {project.roots.map((path) => <option key={path} value={path}>{folderBranchLabel(path, rootBranches[path])}</option>)}
         </CustomSelect>
       </>, breadcrumbHost)}
       <aside

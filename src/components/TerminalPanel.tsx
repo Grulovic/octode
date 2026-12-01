@@ -328,6 +328,7 @@ export default function TerminalPanel({
             fallback={<div className="loading">Preparing terminal…</div>}
           >
             <LocalTerminal
+              mcpTabId={tab.id}
               ref={(handle) => { if (handle) terminals.current.set(tab.id, handle); else terminals.current.delete(tab.id); }}
               project={project}
               root={tab.root}

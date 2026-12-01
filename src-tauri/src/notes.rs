@@ -1,5 +1,5 @@
 use crate::projects::Store;
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 
@@ -32,6 +32,9 @@ pub(crate) fn load(store: &Store) -> Result<Vec<Note>, String> {
         .collect()
 }
 fn save(store: &Store, note: Note) -> Result<Note, String> {
+    save_checked(store, note, None)
+}
+fn save_checked(store: &Store, note: Note, expected: Option<Option<Note>>) -> Result<Note, String> {
     if uuid::Uuid::parse_str(&note.id).is_err()
         || note.title.chars().count() > 200
         || note.text.len() > 2 * 1024 * 1024
@@ -42,6 +45,9 @@ fn save(store: &Store, note: Note) -> Result<Note, String> {
     }
     let mut db = store.0.lock().map_err(|error| error.to_string())?;
     let tx = db.transaction().map_err(|error| error.to_string())?;
+    if let Some(expected) = expected {
+        check_expected(&tx, &note.id, expected.as_ref())?;
+    }
     if !note.folder_id.is_empty()
         && !tx
             .query_row(
@@ -83,8 +89,14 @@ pub fn load_notes(window: WebviewWindow, store: State<'_, Store>) -> Result<Vec<
     load(&store)
 }
 fn delete(store: &Store, id: &str) -> Result<(), String> {
+    delete_checked(store, id, None)
+}
+fn delete_checked(store: &Store, id: &str, expected: Option<&Note>) -> Result<(), String> {
     let mut db = store.0.lock().map_err(|error| error.to_string())?;
     let tx = db.transaction().map_err(|error| error.to_string())?;
+    if let Some(expected) = expected {
+        check_expected(&tx, id, Some(expected))?;
+    }
     tx.execute("DELETE FROM global_notes WHERE id=?1", [id])
         .map_err(|error| error.to_string())?;
     tx.commit().map_err(|error| error.to_string())
@@ -111,9 +123,69 @@ pub fn save_note(
     }
     save(&store, note)
 }
+fn check_expected(
+    db: &rusqlite::Connection,
+    id: &str,
+    expected: Option<&Note>,
+) -> Result<(), String> {
+    let current = db.query_row("SELECT n.id,n.title,n.text,COALESCE(l.folder_id,'') FROM global_notes n LEFT JOIN global_note_locations l ON l.note_id=n.id WHERE n.id=?1", [id], |row| Ok(Note { id:row.get(0)?,title:row.get(1)?,text:row.get(2)?,folder_id:row.get(3)? })).optional().map_err(|e| e.to_string())?;
+    if current.as_ref() != expected {
+        return Err(
+            "Note changed since it was read. Read it again before saving or deleting.".into(),
+        );
+    }
+    Ok(())
+}
+#[tauri::command]
+pub fn mcp_save_note(
+    window: WebviewWindow,
+    store: State<'_, Store>,
+    note: Note,
+    expected_note: Option<Note>,
+) -> Result<Note, String> {
+    if window.label() != "main" {
+        return Err("Use the main window".into());
+    }
+    save_checked(&store, note, Some(expected_note))
+}
+#[tauri::command]
+pub fn mcp_delete_note(
+    window: WebviewWindow,
+    store: State<'_, Store>,
+    id: String,
+    expected_note: Note,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("Use the main window".into());
+    }
+    delete_checked(&store, &id, Some(&expected_note))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn mcp_note_saves_and_deletes_reject_stale_original_values() {
+        let store = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let original = Note {
+            id: uuid::Uuid::new_v4().to_string(),
+            title: "Fixture".into(),
+            text: "original".into(),
+            folder_id: String::new(),
+        };
+        save_checked(&store, original.clone(), Some(None)).unwrap();
+        assert!(save_checked(&store, original.clone(), Some(None)).is_err());
+        let updated = Note {
+            text: "updated".into(),
+            ..original.clone()
+        };
+        save_checked(&store, updated.clone(), Some(Some(original.clone()))).unwrap();
+        assert!(save_checked(&store, original.clone(), Some(Some(original.clone()))).is_err());
+        assert!(delete_checked(&store, &original.id, Some(&original)).is_err());
+        assert_eq!(load(&store).unwrap(), vec![updated.clone()]);
+        delete_checked(&store, &updated.id, Some(&updated)).unwrap();
+        assert!(load(&store).unwrap().is_empty());
+    }
     #[test]
     fn notes_persist_independently_of_projects_and_updating_preserves_other_notes() {
         let path =

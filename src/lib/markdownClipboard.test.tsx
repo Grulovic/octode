@@ -12,7 +12,11 @@ it("exports semantic email formatting without the preview theme or executable no
   expect(doc.querySelector("pre code")?.textContent).toBe("const x = 1;");
   expect(doc.querySelector("script,input,[class]")).toBeNull();
   expect(doc.querySelectorAll("a")).toHaveLength(1);
-  expect(result.html).not.toMatch(/background|var\(--oc-/);
+  expect(result.html).not.toMatch(/var\(--oc-/);
+  doc.body.querySelectorAll<HTMLElement>("*").forEach((element) => {
+    expect(element.style.color).toBe("rgb(0, 0, 0)");
+    expect(element.style.backgroundColor).toBe("transparent");
+  });
   expect(result.text).toContain("Heading\n");
   expect(result.text).toContain("☑ Done");
 });

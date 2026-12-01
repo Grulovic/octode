@@ -1,4 +1,5 @@
 import { useConnectionRecovery } from "../hooks/useConnectionRecovery";
+import { registerMcpState } from "../lib/mcpState";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import { changedIds } from "../lib/toolChanges";
 import CustomSelect from "./CustomSelect";
@@ -52,6 +53,7 @@ export default function ServersWorkspace({
   const [sessions, setSessions] = useState<Record<string, string>>({});
   const sessionsRef = useRef(sessions);
   sessionsRef.current = sessions;
+  useEffect(() => registerMcpState(`servers:${project.id}`, () => ({ sessions: sessionsRef.current })), [project.id]);
   const alive = useRef(true);
   const [tab, setTab] = useState("settings");
   const handledSearch = useRef<SearchEntry | undefined>(undefined);

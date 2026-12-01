@@ -518,6 +518,7 @@ it("shows actions for the selected local branch and keeps a failed rename editab
 });
 
 it("applies and drops individually selected stashes using immutable hashes", async () => {
+  harness.entries = [{ path: "local.txt", index: "?", worktree: "?", conflict: false }];
   const original = harness.invoke.getMockImplementation()!;
   const stashes = [{ reference: "stash@{0}", hash: "a".repeat(40), subject: "Newest changes" }, { reference: "stash@{1}", hash: "b".repeat(40), subject: "Older changes" }];
   harness.invoke.mockImplementation(async (command, args) => {
@@ -527,10 +528,37 @@ it("applies and drops individually selected stashes using immutable hashes", asy
   });
   await act(async () => root.render(<GitPanel {...props} />));
   const rows = document.querySelectorAll('.git-stash-row'); expect(rows).toHaveLength(2);
+  expect(rows[1].querySelector<HTMLButtonElement>('button[title="Apply and keep this stash"]')!.disabled).toBe(false);
   await act(async () => rows[1].querySelector<HTMLButtonElement>('button[title="Apply and keep this stash"]')!.click());
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-apply", path: "stash@{1}", value: "b".repeat(40) }) }));
   await act(async () => document.querySelectorAll('.git-stash-row')[0].querySelector<HTMLButtonElement>('.danger-outline')!.click());
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-drop", path: "stash@{0}", value: "a".repeat(40) }) }));
+});
+
+it("offers one stash for both tracked edits and new local files", async () => {
+  harness.entries = [
+    { path: "tracked.txt", index: " ", worktree: "M", conflict: false },
+    { path: "new.txt", index: "?", worktree: "?", conflict: false },
+  ];
+  await act(async () => root.render(<GitPanel {...props} />));
+  const stash = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Stash changes…")!;
+  expect(stash.disabled).toBe(false);
+  await act(async () => stash.click());
+  expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash" }) }));
+});
+
+it("refreshes open files when stash apply reports conflicts", async () => {
+  const original = harness.invoke.getMockImplementation()!;
+  harness.invoke.mockImplementation(async (command, args) => {
+    if (command === "git_snapshot") return { ...await original(command, args), stashes: [{ reference: "stash@{0}", hash: "a".repeat(40), subject: "Changes" }] };
+    if (command === "git_action") throw new Error("CONFLICT: resolve overlapping changes");
+    return original(command, args);
+  });
+  props.onChanged.mockClear();
+  await act(async () => root.render(<GitPanel {...props} />));
+  await act(async () => document.querySelector<HTMLButtonElement>('button[title="Apply and keep this stash"]')!.click());
+  expect(props.onChanged).toHaveBeenCalledTimes(1);
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain("CONFLICT");
 });
 
 it.each([

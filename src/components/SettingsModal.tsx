@@ -1,5 +1,6 @@
 import { exportAppData, importAppData, parseAppData, type ImportMode } from "../lib/appData";
 import CustomSelect from "./CustomSelect";
+import McpSettings from "./McpSettings";
 import { useRef, useState } from "react";
 import { Plus, Trash2, X, ChevronDown, ArrowDownUp } from "./DesignIcons";
 import { defaultSettings, loadSettings, saveSettings } from "../lib/settings";
@@ -7,6 +8,8 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
   const [value, setValue] = useState(loadSettings);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mcpBusy, setMcpBusy] = useState(false);
+  const blocked = busy || mcpBusy;
   const [includeCredentials, setIncludeCredentials] = useState(true);
   const [pendingImport, setPendingImport] = useState<{ raw: string; name: string; projects: number; notes: number } | null>(null);
   const [importMode, setImportMode] = useState<ImportMode>("merge");
@@ -30,7 +33,7 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
         aria-label="Settings"
         onSubmit={(event) => {
           event.preventDefault();
-          if (busy || pendingImport) return;
+          if (blocked || pendingImport) return;
           try {
             saveSettings(value);
             onClose();
@@ -41,7 +44,7 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
       >
         <div className="modal-heading">
           <h2>Settings</h2>
-          <button type="button" aria-label="Close settings" disabled={busy} onClick={onClose}>
+          <button type="button" aria-label="Close settings" disabled={blocked} onClick={onClose}>
             <X size={17} />
           </button>
         </div>
@@ -128,12 +131,13 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
           </div>)}
           </div>
         </div>
+        <McpSettings onBusyChange={setMcpBusy} />
         <h3 className="settings-section">App data</h3>
         <p className="settings-note">Back up global Notes (including open drafts), projects, saved connections, API environments, workspace state, recovery drafts, and preferences. Source files and running sessions are not included. Save tool changes before exporting.</p>
-        <label className="settings-check"><input type="checkbox" checked={includeCredentials} disabled={busy || !!pendingImport} onChange={(event) => setIncludeCredentials(event.target.checked)} /> Include saved passwords and secrets</label>
+        <label className="settings-check"><input type="checkbox" checked={includeCredentials} disabled={blocked || !!pendingImport} onChange={(event) => setIncludeCredentials(event.target.checked)} /> Include saved passwords and secrets</label>
         {includeCredentials && <p className="settings-note">Passwords are included in this readable backup, so keep it private. Older passwords may require a one-time Keychain approval per item. After migration, Octode uses one unlock per app session. Canceling access stops the export.</p>}
         <div className="settings-data-actions">
-          <button type="button" disabled={busy || !!pendingImport} onClick={async () => {
+          <button type="button" disabled={blocked || !!pendingImport} onClick={async () => {
             setBusy(true); setError(""); setMessage("Choose where to save the backup. Passwords are gathered after you choose a file.");
             try {
               const path = await exportAppData(includeCredentials);
@@ -141,7 +145,7 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
             } catch (reason) { setMessage(""); setError(String(reason)); }
             finally { setBusy(false); }
           }}>{busy && !pendingImport ? "Exporting…" : "Export app data"}</button>
-          <button type="button" disabled={busy || !!pendingImport} onClick={() => importInput.current?.click()}>Import app data</button>
+          <button type="button" disabled={blocked || !!pendingImport} onClick={() => importInput.current?.click()}>Import app data</button>
         </div>
         <p className="settings-note">Choose Merge or Replace after selecting a backup. Project folders must be available at their saved paths or relinked through Edit project.</p>
         <input ref={importInput} type="file" accept=".json,application/json" aria-label="App data file" hidden onChange={async (event) => {
@@ -191,12 +195,12 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
         <div className="modal-footer">
           <button
             type="button"
-            disabled={busy || !!pendingImport}
+            disabled={blocked || !!pendingImport}
             onClick={() => setValue({ ...defaultSettings })}
           >
             Reset defaults
           </button>
-          <button data-save-shortcut className="primary-button" disabled={busy || !!pendingImport} type="submit">
+          <button data-save-shortcut className="primary-button" disabled={blocked || !!pendingImport} type="submit">
             Save settings
           </button>
         </div>

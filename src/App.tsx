@@ -1,4 +1,6 @@
 import CustomSelect from "./components/CustomSelect";
+import McpBridge from "./components/McpBridge";
+import { registerMcpState } from "./lib/mcpState";
 import VaultWorkspace from "./components/VaultWorkspace";
 import { VaultProvider, useVaults } from "./components/VaultProvider";
 import WindowLayoutControls from "./components/WindowLayoutControls";
@@ -173,6 +175,7 @@ export default function App() {
   }, [activeKey, slots]);
   return (
     <NotesProvider runtime={runtime}><VaultProvider runtime={runtime}>
+      <McpBridge runtime={runtime} onOpenProject={open} />
       <div className="workspace-surface" ref={surface} />
       {slots.map((slot) =>
         createPortal(
@@ -355,8 +358,12 @@ function WorkspaceApp({
       flushLayout: flushSession,
       hasUnsavedSettings: () =>
         Object.values(manualDirty.current).some(Boolean),
+      hasUnsavedCode: () => dirty.current,
     });
   }, [project, flushSession, runtime]);
+  const mcpWorkspace = useRef({ project, active, tool, session });
+  mcpWorkspace.current = { project, active, tool, session };
+  useEffect(() => registerMcpState(`workspace:${project?.id ?? "home"}`, () => mcpWorkspace.current), [project?.id]);
   useEffect(() => {
     if (active)
       void listProjects()
