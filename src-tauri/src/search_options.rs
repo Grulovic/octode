@@ -90,7 +90,7 @@ pub fn search(
         cancel,
         matcher
             .as_ref()
-            .map(|_| &text_matches as &dyn Fn(&str) -> bool),
+            .map(|_| &text_matches as &(dyn Fn(&str) -> bool + Sync)),
         Some(&include),
     ))
 }
@@ -235,6 +235,47 @@ mod tests {
         assert_eq!(changes.len(), 1);
         assert_eq!(changes[0].after, "$value $value");
         assert_eq!(changes[0].count, 2);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn search_keeps_tracked_ignored_files_and_respects_the_ignore_toggle() {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        std::fs::create_dir(&root).unwrap();
+        let root = root.canonicalize().unwrap();
+        assert!(std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["init", "-q"])
+            .status()
+            .unwrap()
+            .success());
+        std::fs::write(root.join("tracked.txt"), "needle").unwrap();
+        assert!(std::process::Command::new("git")
+            .arg("-C")
+            .arg(&root)
+            .args(["add", "tracked.txt"])
+            .status()
+            .unwrap()
+            .success());
+        std::fs::write(root.join(".gitignore"), "*.txt\n").unwrap();
+        std::fs::write(root.join("ignored.txt"), "needle").unwrap();
+        let run = |respect_gitignore| {
+            search(
+                std::slice::from_ref(&root),
+                "needle",
+                search_core::Mode::Text { match_case: true },
+                &AtomicBool::new(false),
+                Some(Options {
+                    respect_gitignore,
+                    ..Default::default()
+                }),
+            )
+            .unwrap()
+        };
+        let found = run(true);
+        assert_eq!(found.matches.len(), 1);
+        assert_eq!(found.matches[0].relative, "tracked.txt");
+        assert_eq!(run(false).matches.len(), 2);
         std::fs::remove_dir_all(root).unwrap();
     }
 }

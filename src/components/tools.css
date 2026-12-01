@@ -1942,3 +1942,11 @@ fieldset.service-form-grid {
 .database-transfer-status { font-size: 12px; color: var(--oc-accent); }
 
 .database-transfer-progress { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; font-size: 12px; color: var(--oc-muted); }
+
+/* Spacer rows represent unmounted data; never inherit data-cell height or sticky styling. */
+.app-shell .data-grid .database-virtual-spacer > td {
+  padding: 0;
+  border: 0;
+  max-width: none;
+  background: transparent;
+}

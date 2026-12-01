@@ -1,3 +1,4 @@
+import { installTerminalRenderer } from "../lib/terminalRenderer";
 import { decodeTerminalOutput } from "../lib/terminalOutput";
 import { registerSelectAll } from "../lib/selectAll";
 import { registerMcpTerminal } from "../lib/mcpState";
@@ -88,6 +89,7 @@ export default function LocalTerminal({
     fitRef.current = fit;
     term.loadAddon(fit);
     term.open(container.current);
+    const stopRenderer = installTerminalRenderer(term);
     const stopSelectAll = registerSelectAll(() => {
       if (!term.textarea || document.activeElement !== term.textarea) return false;
       term.selectAll(); return true;
@@ -240,6 +242,7 @@ export default function LocalTerminal({
       stopLinks();
       stopSelectAll();
       stopTheme();
+      stopRenderer();
       term.dispose();
       termRef.current = null;
       fitRef.current = null;

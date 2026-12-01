@@ -654,3 +654,41 @@ it("does not queue a deletion for a row containing unavailable original values",
   await click("Insert row"); await click("Delete row 2");
   expect(document.querySelectorAll('tbody tr')).toHaveLength(1); expect(invoke).not.toHaveBeenCalled();
 });
+
+it("virtualizes large results while retaining offscreen selections, edits, and draft inserts", async () => {
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(450);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    return { x: 0, y: 0, top: 0, left: 0, right: 160, bottom: this.tagName === "TR" ? 36 : 40, width: 160, height: this.tagName === "TR" ? 36 : 40, toJSON() {} };
+  });
+  const scrollTo = vi.fn();
+  Object.defineProperty(HTMLElement.prototype, "scrollTo", { configurable: true, value: scrollTo });
+  try {
+    const large = { ...result, rows: Array.from({ length: 1000 }, (_, index) => [
+      { kind: "text" as const, value: String(index + 1) },
+      { kind: "text" as const, value: `row ${index + 1}` },
+      { kind: "text" as const, value: "{}" },
+    ]) };
+    await act(async () => root.render(<DatabaseDataGrid {...props} result={large} />));
+    expect(document.querySelectorAll('tbody tr[data-index]').length).toBeLessThan(50);
+    const first = document.querySelector<HTMLButtonElement>('[aria-label="Select row 1"]')!;
+    expect(first).not.toBeNull();
+    await act(async () => first.click());
+    await open();
+    await type("pending offscreen edit");
+    const host = document.querySelector<HTMLElement>(".data-grid")!;
+    await act(async () => { host.scrollTop = 18000; host.dispatchEvent(new Event("scroll")); });
+    expect(document.querySelector('[aria-label="Edit name row 1"]')).not.toBeNull();
+    expect(document.querySelectorAll('tbody tr[data-index]').length).toBeLessThan(55);
+    await act(async () => document.querySelector<HTMLTextAreaElement>('[aria-label="Edit name row 1"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    expect(props.onDirty).toHaveBeenLastCalledWith(true);
+    expect(document.querySelector('[aria-label="Selected rows"]')?.textContent).toContain("1 row selected");
+    expect(invoke).not.toHaveBeenCalled();
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent?.includes("Insert row"))!.click());
+    expect(scrollTo).toHaveBeenCalled();
+    expect(props.onDirty).toHaveBeenLastCalledWith(true);
+    expect(invoke).not.toHaveBeenCalled();
+  } finally {
+    Reflect.deleteProperty(HTMLElement.prototype, "scrollTo");
+  }
+});

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,22 @@ try {
   for (const name of modules) {
     if (!allowed.includes(name))
       throw new Error(`Unknown native test module: ${name}`);
+    if (name === "search_core") {
+      // Search uses ignore, but its standalone tests still need no Tauri or network.
+      writeFileSync(join(directory, "Cargo.toml"), `[package]
+name = "octode-search-core-tests"
+version = "0.0.0"
+edition = "2021"
+[lib]
+path = ${JSON.stringify(join(root, "src-tauri/src/search_core.rs"))}
+[dependencies]
+ignore = "0.4.35"
+`);
+      const result = spawnSync("cargo", ["test", "--offline", "--manifest-path", join(directory, "Cargo.toml")], { stdio: "inherit" });
+      if (result.error) throw result.error;
+      if (result.status !== 0) { process.exitCode = result.status ?? 1; break; }
+      continue;
+    }
     const executable = join(
       directory,
       process.platform === "win32" ? `${name}.exe` : name,

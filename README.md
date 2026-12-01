@@ -144,7 +144,7 @@ Verification covers TypeScript/Vite builds, Vitest component/workspace tests, Ru
 
 Both dependency lockfiles are checked in. After cloning, use `npm ci` and `cargo fetch --locked --manifest-path src-tauri/Cargo.toml` from a terminal with network access. Once dependencies are cached locally, Rust checks and native app builds can run offline.
 
-`npm run test:native-core` tests the production filesystem, terminal-flow, and search modules using only Node and the installed Rust compiler; it downloads nothing and does not compile Tauri. `npm run test:search-core` runs just the search tests. The regular `npm test` suite includes workspace, terminal-input, and browser-sandbox tests and needs the declared npm dependencies installed. `npm run doctor` checks development prerequisites and returns a failing exit code when something is missing.
+`npm run test:native-core` tests the production filesystem, terminal-flow, and search modules using Node and the installed Rust toolchain; it downloads nothing and does not compile Tauri. The standalone search tests also require the `ignore` crate and its dependencies in Cargo’s local cache. `npm run test:search-core` runs just the search tests. The regular `npm test` suite includes workspace, terminal-input, and browser-sandbox tests and needs the declared npm dependencies installed. `npm run doctor` checks development prerequisites and returns a failing exit code when something is missing.
 
 To populate dependency caches from a normal terminal with network access:
 

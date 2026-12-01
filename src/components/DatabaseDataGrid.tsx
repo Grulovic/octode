@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
+import { Fragment, lazy, Suspense, useCallback, useLayoutEffect, useEffect, useId, useMemo, useRef, useState } from "react";
 import { X, Check, Copy, Plus, Trash2, RotateCcw } from "./DesignIcons";
 import { confirmAction } from "./ToolLayout";
 import DatabaseDatePicker from "./DatabaseDatePicker";
@@ -65,6 +66,9 @@ export default function DatabaseDataGrid({
   selectionKey?: string;
 }) {
   const editorId = useId();
+  const scrollHost = useRef<HTMLDivElement>(null);
+  const [focusedRow, setFocusedRow] = useState<number | null>(null);
+  const [headerHeight, setHeaderHeight] = useState(40);
   const gridTable = useRef<HTMLTableElement>(null);
   const [columnWidths, setColumnWidths] = useState<number[] | null>(null);
   const columnsKey = JSON.stringify(
@@ -197,18 +201,15 @@ export default function DatabaseDataGrid({
     setPlan(null);
     setError("");
   };
-  const inserts = changes.filter((item) => item.kind === "insert");
-  useEffect(() => {
-    if (inserts.length) gridTable.current?.querySelector('tbody tr:last-child')?.scrollIntoView?.({ block: "nearest" });
-  }, [inserts.length]);
+  const inserts = useMemo(() => changes.filter((item) => item.kind === "insert"), [changes]);
   const rowKey = (row: number) => row < result.rows.length ? `row:${row}` : inserts[row - result.rows.length].key;
-  const changesByKey = new Map(changes.map((item) => [item.key, item]));
+  const changesByKey = useMemo(() => new Map(changes.map((item) => [item.key, item])), [changes]);
   const pendingRow = (row: number) => changesByKey.get(rowKey(row));
   const originalRow = (row: number) => Object.fromEntries(result.columns.flatMap((column, index) => {
     const cell = result.rows[row]?.[index];
     return cell && (cell.kind === "text" || cell.kind === "null") ? [[column.name, cell.kind === "null" ? null : cell.value]] : [];
   }));
-  const displayRows = [...result.rows, ...inserts.map(() => result.columns.map(() => ({ kind: "text" as const, value: "" })))].map((row, index) => {
+  const displayRows = useMemo(() => [...result.rows, ...inserts.map(() => result.columns.map(() => ({ kind: "text" as const, value: "" })))].map((row, index) => {
     const pending = pendingRow(index);
     return row.map((cell, column) => {
       const name = result.columns[column].name;
@@ -216,7 +217,57 @@ export default function DatabaseDataGrid({
       const value = pending.values[name];
       return value === null ? { kind: "null" as const, value: "" } : { kind: "text" as const, value };
     });
+  }), [result, inserts, changesByKey]);
+  const virtualized = displayRows.length > 100;
+  const rowIdentity = useCallback((index: number) => index < result.rows.length
+    ? `row:${index}` : inserts[index - result.rows.length].key, [result.rows.length, inserts]);
+  const rowVirtualizer = useVirtualizer<HTMLDivElement, HTMLTableRowElement>({
+    count: displayRows.length,
+    getScrollElement: () => scrollHost.current,
+    estimateSize: () => 36,
+    getItemKey: rowIdentity,
+    overscan: 8,
+    enabled: virtualized,
+    initialRect: { width: 800, height: 450 },
+    scrollMargin: headerHeight,
+    scrollPaddingStart: headerHeight,
+    rangeExtractor: (range) => [...new Set([
+      ...defaultRangeExtractor(range),
+      ...(edit ? [edit.row] : []),
+      ...(focusedRow !== null && focusedRow < displayRows.length ? [focusedRow] : []),
+    ])].sort((a, b) => a - b),
   });
+  useLayoutEffect(() => {
+    // Keep intrinsic column widths from jumping as different rows enter the viewport.
+    if (virtualized && !columnWidths) setColumnWidths(measuredWidths());
+  }, [virtualized, columnsKey, columnWidths]);
+  useLayoutEffect(() => {
+    const header = gridTable.current?.tHead;
+    if (!header) return;
+    const measure = () => setHeaderHeight(header.getBoundingClientRect().height || 40);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    setFocusedRow(null);
+    if (scrollHost.current) scrollHost.current.scrollTop = 0;
+    rowVirtualizer.measure();
+  }, [result, selectionKey]);
+  useEffect(() => {
+    if (!inserts.length) return;
+    if (virtualized) rowVirtualizer.scrollToIndex(displayRows.length - 1, { align: "end" });
+    else gridTable.current?.querySelector('tbody tr:last-child')?.scrollIntoView?.({ block: "nearest" });
+  }, [inserts.length]);
+  const virtualRows = virtualized ? rowVirtualizer.getVirtualItems() : [];
+  const renderedRows = virtualized ? virtualRows.map((item, index) => ({
+    index: item.index,
+    gap: item.start - (index ? virtualRows[index - 1].end : headerHeight),
+  })) : displayRows.map((_, index) => ({ index, gap: 0 }));
+  const bottomGap = virtualized && virtualRows.length
+    ? rowVirtualizer.getTotalSize() + headerHeight - virtualRows.at(-1)!.end : 0;
   const canWrite = !!session && !!table && !!metadata?.editable;
   const rowCanDelete = (row: number) => {
     const original = originalRow(row);
@@ -423,9 +474,18 @@ export default function DatabaseDataGrid({
             )}
           </div>
         )}
-        <div className="data-grid">
+        <div className="data-grid" ref={scrollHost}
+          onFocusCapture={(event) => {
+            const row = (event.target as Element).closest<HTMLTableRowElement>("tr[data-index]");
+            setFocusedRow(row ? Number(row.dataset.index) : null);
+          }}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusedRow(null);
+          }}
+        >
           <table
             ref={gridTable}
+            aria-rowcount={displayRows.length + 1}
             className={columnWidths ? "database-sized-columns" : undefined}
             style={
               columnWidths
@@ -541,9 +601,14 @@ export default function DatabaseDataGrid({
               </tr>
             </thead>
             <tbody>
-              {displayRows.map((row, rowIndex) => (
+              {renderedRows.map(({ index: rowIndex, gap }) => {
+                const row = displayRows[rowIndex];
+                return <Fragment key={rowKey(rowIndex)}>
+                {gap > 0 && <tr aria-hidden="true" className="database-virtual-spacer"><td colSpan={result.columns.length + (canWrite ? 2 : 1)} style={{ height: gap }} /></tr>}
                 <tr
-                  key={rowKey(rowIndex)}
+                  data-index={rowIndex}
+                  aria-rowindex={rowIndex + 2}
+                  ref={virtualized ? rowVirtualizer.measureElement : undefined}
                   className={`${selected.has(rowIndex) ? "selected" : ""} ${pendingRow(rowIndex) ? `database-row-${pendingRow(rowIndex)!.kind}` : ""}`}
                   aria-selected={selected.has(rowIndex)}
                 >
@@ -697,7 +762,9 @@ export default function DatabaseDataGrid({
                     disabled={disabled || busy || !!edit || (rowIndex < result.rows.length && !rowCanDelete(rowIndex))}
                     onClick={() => deleteRow(rowIndex)}>{pendingRow(rowIndex)?.kind === "delete" ? <RotateCcw size={14} /> : <Trash2 size={14} />}</button>{pendingRow(rowIndex)?.kind === "update-cells" && <button aria-label={`Revert row ${rowIndex + 1}`} title="Discard this row’s queued edits" disabled={disabled || busy || !!edit} onClick={() => { setChanges((previous) => previous.filter((item) => item.key !== rowKey(rowIndex))); setPlan(null); }}><RotateCcw size={14} /></button>}</td>}
                 </tr>
-              ))}
+                </Fragment>;
+              })}
+              {bottomGap > 0 && <tr aria-hidden="true" className="database-virtual-spacer"><td colSpan={result.columns.length + (canWrite ? 2 : 1)} style={{ height: bottomGap }} /></tr>}
             </tbody>
           </table>
           {!displayRows.length && (

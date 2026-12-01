@@ -1,3 +1,4 @@
+import { installTerminalRenderer } from "../lib/terminalRenderer";
 import { decodeTerminalOutput } from "../lib/terminalOutput";
 import { registerSelectAll } from "../lib/selectAll";
 import { installTerminalLinks } from "../lib/terminalLinks";
@@ -83,6 +84,7 @@ export default function RemoteTerminal({
     fitRef.current = fit;
     terminal.loadAddon(fit);
     terminal.open(host.current);
+    const stopRenderer = installTerminalRenderer(terminal);
     const stopSelectAll = registerSelectAll(() => {
       if (!terminal.textarea || document.activeElement !== terminal.textarea) return false;
       terminal.selectAll(); return true;
@@ -175,6 +177,7 @@ export default function RemoteTerminal({
       stopLinks();
       stopSelectAll();
       stopTheme();
+      stopRenderer();
       terminal.dispose();
       termRef.current = null;
       fitRef.current = null;

@@ -1,10 +1,14 @@
-//! Bounded, cancellable search without runtime or desktop dependencies.
-//! Run its tests independently with `rustc --test src-tauri/src/search_core.rs`.
+//! Bounded, cancellable project search using a two-worker ignore directory walker.
+//! Run independently of Tauri with `npm run test:search-core`.
 
+use ignore::{WalkBuilder, WalkState};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    Mutex,
+};
 
 const IGNORED: &[&str] = &[
     ".git",
@@ -58,13 +62,13 @@ pub struct Results {
 pub fn search(roots: &[PathBuf], query: &str, mode: Mode, cancel: &AtomicBool) -> Results {
     search_filtered(roots, query, mode, cancel, None, None)
 }
-type IncludePath<'a> = dyn Fn(&Path, bool) -> bool + 'a;
+type IncludePath<'a> = dyn Fn(&Path, bool) -> bool + Sync + 'a;
 pub fn search_filtered(
     roots: &[PathBuf],
     query: &str,
     mode: Mode,
     cancel: &AtomicBool,
-    text_match: Option<&dyn Fn(&str) -> bool>,
+    text_match: Option<&(dyn Fn(&str) -> bool + Sync)>,
     include: Option<&IncludePath<'_>>,
 ) -> Results {
     let mut results = Results::default();
@@ -73,73 +77,73 @@ pub fn search_filtered(
         return results;
     }
     let normalized = query.to_lowercase();
-    let mut visited = 0;
-    let mut seen = std::collections::HashSet::new();
+    let visited = AtomicUsize::new(0);
+    let stopped = AtomicBool::new(false);
+    let state = Mutex::new((results, std::collections::HashSet::new()));
     for root in roots {
-        let mut directories = vec![(root.clone(), 0_u8)];
-        while let Some((directory, depth)) = directories.pop() {
-            if cancel.load(Ordering::Relaxed) {
-                results.cancelled = true;
-                return results;
-            }
-            let entries = match fs::read_dir(&directory) {
-                Ok(entries) => entries,
-                Err(error) => {
-                    results.skipped += 1;
-                    if results.warnings.len() < 5 {
-                        results
-                            .warnings
-                            .push(format!("{}: {error}", directory.display()));
-                    }
-                    continue;
-                }
-            };
-            for entry in entries {
-                if cancel.load(Ordering::Relaxed) {
-                    results.cancelled = true;
-                    return results;
+        if stopped.load(Ordering::Relaxed) || cancel.load(Ordering::Relaxed) {
+            break;
+        }
+        let mut walker = WalkBuilder::new(root);
+        // Git filtering is supplied by search_options, preserving tracked-but-ignored files.
+        // Hidden source files remain searchable; symlinks are never followed.
+        walker
+            .standard_filters(false)
+            .follow_links(false)
+            .max_depth(Some(33))
+            .threads(2)
+            .filter_entry(|entry| {
+                !(entry.depth() > 0
+                    && entry.file_type().is_some_and(|kind| kind.is_dir())
+                    && IGNORED.iter().any(|name| entry.file_name() == *name))
+            });
+        walker.build_parallel().run(|| {
+            Box::new(|entry| {
+                if stopped.load(Ordering::Relaxed) || cancel.load(Ordering::Relaxed) {
+                    return WalkState::Quit;
                 }
                 let entry = match entry {
                     Ok(entry) => entry,
-                    Err(_) => {
-                        results.skipped += 1;
-                        continue;
+                    Err(error) => {
+                        let mut state = state.lock().unwrap();
+                        state.0.skipped += 1;
+                        if state.0.warnings.len() < 5 {
+                            state.0.warnings.push(error.to_string());
+                        }
+                        return WalkState::Continue;
                     }
                 };
-                visited += 1;
-                if visited > MAX_FILES {
-                    results.truncated = true;
-                    return results;
+                if entry.depth() == 0 {
+                    return WalkState::Continue;
                 }
-                let kind = match entry.file_type() {
-                    Ok(kind) => kind,
-                    Err(_) => {
-                        results.skipped += 1;
-                        continue;
-                    }
-                };
+                if visited.fetch_add(1, Ordering::Relaxed) >= MAX_FILES {
+                    state.lock().unwrap().0.truncated = true;
+                    stopped.store(true, Ordering::Relaxed);
+                    return WalkState::Quit;
+                }
                 let path = entry.path();
-                if include.is_some_and(|include| !include(&path, kind.is_dir())) {
-                    continue;
+                let Some(kind) = entry.file_type() else {
+                    return WalkState::Continue;
+                };
+                if include.is_some_and(|include| !include(path, kind.is_dir())) {
+                    return if kind.is_dir() {
+                        WalkState::Skip
+                    } else {
+                        WalkState::Continue
+                    };
                 }
                 if kind.is_dir() {
-                    if IGNORED.iter().any(|name| entry.file_name() == *name) {
-                        continue;
+                    if entry.depth() >= 33 {
+                        state.lock().unwrap().0.skipped += 1;
                     }
-                    if depth >= 32 {
-                        results.skipped += 1;
-                        continue;
-                    }
-                    directories.push((path, depth + 1));
-                    continue;
+                    return WalkState::Continue;
                 }
-                // Do not follow symlinks into folders outside the project or into cycles.
-                if !kind.is_file() || !seen.insert(path.clone()) {
-                    continue;
+                if !kind.is_file() || !state.lock().unwrap().1.insert(path.to_path_buf()) {
+                    return WalkState::Continue;
                 }
                 let relative = path
                     .strip_prefix(root)
-                    .unwrap_or(&path)
+                    .unwrap_or(path)
                     .to_string_lossy()
                     .replace('\\', "/");
                 match mode {
@@ -149,22 +153,29 @@ pub fn search_filtered(
                             .split_whitespace()
                             .all(|part| candidate.contains(part))
                         {
-                            results.files.push(FileMatch {
-                                path: path.to_string_lossy().into_owned(),
-                                relative,
-                                root: root.to_string_lossy().into_owned(),
-                            });
+                            let mut state = state.lock().unwrap();
+                            if state.0.files.len() < MAX_RESULTS {
+                                state.0.files.push(FileMatch {
+                                    path: path.to_string_lossy().into_owned(),
+                                    relative,
+                                    root: root.to_string_lossy().into_owned(),
+                                });
+                            }
+                            if state.0.files.len() >= MAX_RESULTS {
+                                state.0.truncated = true;
+                                stopped.store(true, Ordering::Relaxed);
+                                return WalkState::Quit;
+                            }
                         }
                     }
                     Mode::Text { match_case } => {
-                        let Some(text) = read_text(&path) else {
-                            results.skipped += 1;
-                            continue;
+                        let Some(text) = read_text(path) else {
+                            state.lock().unwrap().0.skipped += 1;
+                            return WalkState::Continue;
                         };
                         for (line, content) in text.lines().enumerate() {
-                            if cancel.load(Ordering::Relaxed) {
-                                results.cancelled = true;
-                                return results;
+                            if stopped.load(Ordering::Relaxed) || cancel.load(Ordering::Relaxed) {
+                                return WalkState::Quit;
                             }
                             let found = if let Some(matcher) = text_match {
                                 matcher(content)
@@ -174,27 +185,36 @@ pub fn search_filtered(
                                 content.to_lowercase().contains(&normalized)
                             };
                             if found {
-                                results.matches.push(TextMatch {
-                                    path: path.to_string_lossy().into_owned(),
-                                    relative: relative.clone(),
-                                    line: line + 1,
-                                    preview: excerpt(content, query, match_case),
-                                });
-                                if results.matches.len() >= MAX_RESULTS {
-                                    results.truncated = true;
-                                    return results;
+                                let mut state = state.lock().unwrap();
+                                if state.0.matches.len() < MAX_RESULTS {
+                                    state.0.matches.push(TextMatch {
+                                        path: path.to_string_lossy().into_owned(),
+                                        relative: relative.clone(),
+                                        line: line + 1,
+                                        preview: excerpt(content, query, match_case),
+                                    });
+                                }
+                                if state.0.matches.len() >= MAX_RESULTS {
+                                    state.0.truncated = true;
+                                    stopped.store(true, Ordering::Relaxed);
+                                    return WalkState::Quit;
                                 }
                             }
                         }
                     }
                 }
-                if results.files.len() >= MAX_RESULTS {
-                    results.truncated = true;
-                    return results;
-                }
-            }
-        }
+                WalkState::Continue
+            })
+        });
     }
+    results = state.into_inner().unwrap().0;
+    results.cancelled = cancel.load(Ordering::Relaxed);
+    // Parallel discovery order must not make ordinary result ordering jump around.
+    results.matches.sort_by(|a, b| {
+        a.relative
+            .cmp(&b.relative)
+            .then_with(|| a.line.cmp(&b.line))
+    });
     results.files.sort_by(|a, b| {
         a.relative
             .len()
@@ -387,5 +407,35 @@ mod tests {
         );
         assert_eq!(found.files.len(), 1);
         assert!(!found.truncated);
+    }
+    #[test]
+    fn parallel_roots_keep_hidden_files_deduplicate_and_bound_combined_results() {
+        let fixture = Fixture::new();
+        fs::write(fixture.0.join(".env"), "needle").unwrap();
+        for index in 0..250 {
+            fs::write(fixture.0.join(format!("match-{index}.txt")), "needle").unwrap();
+        }
+        let found = search(
+            &[fixture.0.clone(), fixture.0.join("app")],
+            "needle",
+            Mode::Text { match_case: true },
+            &AtomicBool::new(false),
+        );
+        assert_eq!(found.matches.len(), MAX_RESULTS);
+        assert!(found.truncated);
+        let found = search(
+            &[fixture.0.clone(), fixture.0.join("app")],
+            "controller",
+            Mode::Files,
+            &AtomicBool::new(false),
+        );
+        assert_eq!(found.files.len(), 1);
+        let found = search(
+            std::slice::from_ref(&fixture.0),
+            ".env",
+            Mode::Files,
+            &AtomicBool::new(false),
+        );
+        assert_eq!(found.files.len(), 1);
     }
 }
