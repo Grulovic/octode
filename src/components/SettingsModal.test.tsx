@@ -7,7 +7,7 @@ vi.mock("../lib/appData", async (original) => ({ ...await original<typeof import
 import SettingsModal from "./SettingsModal";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root;
-let beforeReplace: ReturnType<typeof vi.fn>;
+let beforeReplace: ReturnType<typeof vi.fn<() => Promise<void>>>;
 const raw = JSON.stringify({ format: "octode-app-data", version: 1, projects: [], notes: [{ id: "fixture", title: "Fixture", text: "dummy" }], preferences: {} });
 const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === text)!;
 const click = async (text: string) => act(async () => button(text).click());

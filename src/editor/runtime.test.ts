@@ -3,6 +3,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 let monaco: typeof import("./runtime").monaco;
 beforeAll(async () => {
+  // jsdom has no CSS.escape; these tests use Monaco's safe generated class names.
+  vi.stubGlobal("CSS", { escape: (value: string) => value });
   Object.defineProperty(document, "queryCommandSupported", {
     configurable: true,
     value: () => false,

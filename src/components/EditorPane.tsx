@@ -5,7 +5,7 @@ import { nextTextCase, registerCaseEditor } from "../lib/textCase";
 import "../editor/appearance";
 import { useEffect, useRef } from "react";
 import { monaco } from "../editor/runtime";
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 import { loadSettings } from "../lib/settings";
 import { language } from "../lib/workspace";
 import { retainEditorModel } from "../lib/retainedEditorModels";

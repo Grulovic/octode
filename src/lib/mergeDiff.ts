@@ -1,4 +1,4 @@
-import { DefaultLinesDiffComputer } from "monaco-editor/esm/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js";
+import { DefaultLinesDiffComputer } from "monaco-editor/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js";
 export interface MergeChange { sourceStart: number; sourceEnd: number; resultStart: number; resultEnd: number }
 export interface MergeRegion {
   resultStart: number; resultEnd: number;

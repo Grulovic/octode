@@ -1,4 +1,4 @@
-declare module "monaco-editor/esm/vs/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js" {
+declare module "monaco-editor/editor/common/diff/defaultLinesDiffComputer/defaultLinesDiffComputer.js" {
   interface LineRange { startLineNumber: number; endLineNumberExclusive: number }
   interface TextRange { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
   export class DefaultLinesDiffComputer {

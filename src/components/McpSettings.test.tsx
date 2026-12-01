@@ -9,7 +9,7 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 const disconnected = { enabled: false, codexAvailable: true, registered: false, otherRegistration: false, activeClients: 0, serverName: "octode", error: null, allowActions: false, allowSecrets: false };
 const configured = { ...disconnected, enabled: true, registered: true };
 let root: Root;
-let busy: ReturnType<typeof vi.fn>;
+let busy: ReturnType<typeof vi.fn<(busy: boolean) => void>>;
 const button = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((item) => item.textContent === text)!;
 const click = async (text: string) => act(async () => button(text).click());
 const render = async () => act(async () => root.render(<McpSettings onBusyChange={busy} />));

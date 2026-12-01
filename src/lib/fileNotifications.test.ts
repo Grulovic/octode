@@ -10,7 +10,7 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: mocks.listen }));
 import { directoryChanged, openFilesChanged, watchProjectFiles, type FileChanges } from "./fileNotifications";
 const project = { id: "notifications", name: "Notifications", roots: ["/repo"], updatedAt: 0 };
 const stops: (() => void)[] = [];
-const settle = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
+const settle = async () => { await vi.dynamicImportSettled(); };
 const event = (paths: string[], extra: Partial<FileChanges> = {}): FileChanges => ({ paths, rescan: false, gitChanged: true, branchChanged: false, ...extra });
 const setup = () => {
   vi.useFakeTimers();

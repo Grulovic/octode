@@ -1,25 +1,25 @@
 import { registerSelectAll } from "../lib/selectAll";
-import "monaco-editor/esm/vs/base/browser/ui/codicons/codicon/codicon.css";
+import "monaco-editor/features/codicon/register";
 // Load syntax grammars and editing controls without language-service or suggestion engines.
-import * as monaco from "monaco-editor/esm/vs/editor/editor.api";
-import "monaco-editor/esm/vs/editor/contrib/find/browser/findController.js";
-import "monaco-editor/esm/vs/editor/contrib/folding/browser/folding.js";
-import "monaco-editor/esm/vs/editor/contrib/bracketMatching/browser/bracketMatching.js";
-import "monaco-editor/esm/vs/editor/contrib/wordHighlighter/browser/wordHighlighter.js";
-import "monaco-editor/esm/vs/editor/contrib/contextmenu/browser/contextmenu.js";
-import "monaco-editor/esm/vs/editor/contrib/lineSelection/browser/lineSelection.js";
-import "monaco-editor/esm/vs/editor/contrib/clipboard/browser/clipboard.js";
-import "monaco-editor/esm/vs/editor/contrib/cursorUndo/browser/cursorUndo.js";
-import "monaco-editor/esm/vs/editor/contrib/links/browser/links.js";
-import "monaco-editor/esm/vs/editor/contrib/comment/browser/comment.js";
-import "monaco-editor/esm/vs/editor/contrib/linesOperations/browser/linesOperations.js";
-import "monaco-editor/esm/vs/editor/contrib/multicursor/browser/multicursor.js";
-import "monaco-editor/esm/vs/editor/contrib/indentation/browser/indentation.js";
-import "monaco-editor/esm/vs/editor/contrib/wordOperations/browser/wordOperations.js";
+import * as monaco from "monaco-editor/editor";
+import "monaco-editor/features/find/register";
+import "monaco-editor/features/folding/register";
+import "monaco-editor/features/bracketMatching/register";
+import "monaco-editor/features/wordHighlighter/register";
+import "monaco-editor/features/contextmenu/register";
+import "monaco-editor/features/lineSelection/register";
+import "monaco-editor/features/clipboard/register";
+import "monaco-editor/features/cursorUndo/register";
+import "monaco-editor/features/links/register";
+import "monaco-editor/features/comment/register";
+import "monaco-editor/features/linesOperations/register";
+import "monaco-editor/features/multicursor/register";
+import "monaco-editor/features/indentation/register";
+import "monaco-editor/features/wordOperations/register";
 import {
   conf as phpConf,
   language as phpGrammar,
-} from "monaco-editor/esm/vs/basic-languages/php/php";
+} from "monaco-editor/languages/definitions/php/php.js";
 monaco.languages.register({
   id: "php",
   extensions: [".php", ".phtml"],
@@ -45,18 +45,18 @@ monaco.languages.setMonarchTokensProvider("php", {
     ],
   },
 });
-import "monaco-editor/esm/vs/basic-languages/javascript/javascript.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/typescript/typescript.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/html/html.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/css/css.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/scss/scss.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/less/less.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/markdown/markdown.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/yaml/yaml.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/sql/sql.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/shell/shell.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/rust/rust.contribution.js";
-import "monaco-editor/esm/vs/basic-languages/ini/ini.contribution.js";
+import "monaco-editor/languages/definitions/javascript/register";
+import "monaco-editor/languages/definitions/typescript/register";
+import "monaco-editor/languages/definitions/html/register";
+import "monaco-editor/languages/definitions/css/register";
+import "monaco-editor/languages/definitions/scss/register";
+import "monaco-editor/languages/definitions/less/register";
+import "monaco-editor/languages/definitions/markdown/register";
+import "monaco-editor/languages/definitions/yaml/register";
+import "monaco-editor/languages/definitions/sql/register";
+import "monaco-editor/languages/definitions/shell/register";
+import "monaco-editor/languages/definitions/rust/register";
+import "monaco-editor/languages/definitions/ini/register";
 
 monaco.languages.register({
   id: "dotenv",

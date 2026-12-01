@@ -2,7 +2,7 @@ import { monoFont } from "../theme/palette";
 import "../editor/appearance";
 import { useEffect, useRef, type RefObject } from "react";
 import { monaco } from "../editor/runtime";
-import EditorWorker from "monaco-editor/esm/vs/editor/editor.worker?worker";
+import EditorWorker from "monaco-editor/editor/editor.worker?worker";
 Object.assign(self, {
   MonacoEnvironment: {
     getWorker() {
