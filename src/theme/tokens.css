@@ -20,6 +20,7 @@
   /* accent & states */
   --oc-accent: #80cbc4;
   --oc-accent-ink: #131518;
+  --oc-on-accent: #131518;
   --oc-accent-tint: rgba(128, 203, 196, 0.12);
   --oc-focus-ring: 0 0 0 3px rgba(128, 203, 196, 0.25);
   --oc-unsaved: #ff9e60;                 /* unsaved changes only */
@@ -108,6 +109,7 @@
   --oc-disabled: #8792a2;
   --oc-accent: #246e68;
   --oc-accent-ink: #131518;
+  --oc-on-accent: #ffffff;
   --oc-accent-tint: rgba(36, 110, 104, 0.10);
   --oc-focus-ring: 0 0 0 3px rgba(36, 110, 104, 0.25);
   --oc-unsaved: #a54c16;

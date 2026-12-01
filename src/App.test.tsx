@@ -106,7 +106,7 @@ describe("browser sandbox workflows", () => {
     expect(document.documentElement.style.getPropertyValue("--oc-selection")).toBe(selection);
   });
 
-  it("opens visible projects with plain number keys while preserving search and dialog typing", async () => {
+  it("opens visible projects with plain number keys while preserving search and settings typing", async () => {
     await act(async () => root.unmount());
     vi.spyOn(bridge, "listProjects").mockResolvedValue([bridge.previewProject]);
     root = createRoot(document.getElementById("root")!);
@@ -129,10 +129,10 @@ describe("browser sandbox workflows", () => {
     await key(window, "1", { isComposing: true });
     expect(document.querySelector(".dashboard")).not.toBeNull();
     await key(window, ",", { metaKey: true });
-    await waitFor(() => document.querySelector('[aria-modal="true"]'));
+    await waitFor(() => document.querySelector('.settings-workspace'));
     await key(window, "1");
     expect(document.querySelector(".dashboard")).not.toBeNull();
-    await click('[aria-label="Close settings"]');
+    await click('[aria-label="Workspace home"]');
     await key(window, "1");
     await waitFor(() => document.querySelector(".tree-root"));
     expect(document.querySelector(".dashboard")).toBeNull();
@@ -427,7 +427,7 @@ describe("browser sandbox workflows", () => {
     await click('[aria-label="Settings"]');
     await type('[aria-label="Terminal launch command"]', "codex --resume");
     expect(localStorage.getItem("octode-editor-settings")).toBeNull();
-    await click('[aria-label="Settings"][role="dialog"] button[type="submit"]');
+    await click('[aria-label="Settings"][role="region"] button[type="submit"]');
     expect(document.querySelectorAll(".local-terminal-session")).toHaveLength(
       2,
     );
@@ -1385,7 +1385,7 @@ describe("browser sandbox workflows", () => {
       document.querySelector('[aria-label="Editor font size"]'),
     );
     expect(
-      document.querySelector('[aria-label="Settings"][role="dialog"]')
+      document.querySelector('[aria-label="Settings"][role="region"]')
         ?.textContent,
     ).toContain(
       "Code autosaves. Server, Database, and API settings require Save",
@@ -1393,13 +1393,13 @@ describe("browser sandbox workflows", () => {
     const savedSettings = localStorage.getItem("octode-editor-settings");
     await type('[aria-label="Editor font size"]', "18");
     expect(localStorage.getItem("octode-editor-settings")).toBe(savedSettings);
-    await click('.modal-footer button[type="submit"]');
+    await click('.settings-heading-actions button[type="submit"]');
     expect(
       JSON.parse(localStorage.getItem("octode-editor-settings")!).fontSize,
     ).toBe(18);
     await click('[aria-label="Settings"]');
     await type('[aria-label="Editor font size"]', "19");
-    await click('[aria-label="Close settings"]');
+    await click('[aria-label="Code"]');
     expect(
       JSON.parse(localStorage.getItem("octode-editor-settings")!).fontSize,
     ).toBe(18);
@@ -2630,14 +2630,14 @@ describe("browser sandbox workflows", () => {
   });
 });
 
-it("Cmd+2 opens the terminal even while a settings dialog is open", async () => {
+it("Cmd+2 opens the shared terminal over the Settings page", async () => {
   await enterCode();
   await click('[aria-label="Settings"]');
-  expect(document.querySelector('[aria-label="Settings"][role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="Settings"][role="region"]')).not.toBeNull();
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", {key:"2",metaKey:true,bubbles:true,cancelable:true})));
   await waitFor(() => document.querySelector(".local-terminal-session"));
   expect(document.querySelector<HTMLElement>(".workspace-terminal-dock")?.style.display).toBe("flex");
-  expect(document.querySelector('[aria-label="Settings"][role="dialog"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="Settings"][role="region"]')).not.toBeNull();
 });
 
 it("opens global notes with Cmd+6 from Projects and preserves saved notes and drafts across sections", async () => {
@@ -2808,16 +2808,12 @@ it("Replace import refuses unsaved Notes and parked API drafts before applying t
   await act(async () => replace.click());
   expect(apply).not.toHaveBeenCalled();
   expect(document.querySelector('.settings-modal [role="alert"]')?.textContent).toContain("Save or discard unsaved Notes");
+  await click('[aria-label="Notes"]');
   expect(document.querySelector<HTMLInputElement>('[aria-label="Note title"]')?.value).toBe("Unsaved replacement guard");
-  await click('[aria-label="Close settings"]');
   await click('.notes-main .primary-button');
   await click('[aria-label="Code"]');
   await click('[aria-label="Settings"]');
-  const nextInput = document.querySelector<HTMLInputElement>('[aria-label="App data file"]')!;
-  Object.defineProperty(nextInput, "files", { configurable: true, value: [{ name: "replacement.json", size: raw.length, text: async () => raw }] });
-  await act(async () => nextInput.dispatchEvent(new Event("change", { bubbles: true })));
-  await click('[role="combobox"][aria-label="Import mode"]');
-  await click('[role="option"][data-index="1"]');
+  // The reviewed import stays local when navigating away and back.
   const nextReplace = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Import and replace")!;
   await act(async () => nextReplace.click());
   expect(apply).not.toHaveBeenCalled(); // API stays dirty even while Code is visible.
@@ -2853,4 +2849,41 @@ it("sorts API requests and folders by mouse drag and automatically persists the 
     expect(lastSaved().folders.map((item) => item.id)).toEqual(["two", "one"]);
     expect([...document.querySelectorAll('.request-folder:not(.root-requests)')].map((item) => item.getAttribute("data-request-folder"))).toEqual(["two", "one"]);
   } finally { if (previous) Object.defineProperty(document, "elementFromPoint", previous); else Reflect.deleteProperty(document, "elementFromPoint"); }
+});
+
+
+it("navigates out of Settings by rail and shortcuts while retaining unsaved preferences", async () => {
+  await enterCode();
+  const open = async () => {
+    await click('.rail [aria-label="Settings"]');
+    await waitFor(() => document.querySelector('.settings-workspace'));
+  };
+  const press = async (key: string) => act(async () => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key, metaKey: true, bubbles: true, cancelable: true }));
+  });
+  const settingsPage = () => document.querySelector<HTMLElement>('.settings-workspace')!;
+  await open();
+  expect(settingsPage().getAttribute("role")).toBe("region");
+  expect(document.querySelector('[aria-label="Close settings"]')).toBeNull();
+  expect(document.querySelector('.rail [aria-label="Settings"]')?.classList.contains("active")).toBe(true);
+  expect(document.querySelector('.rail [aria-label="Code"]')?.classList.contains("active")).toBe(false);
+  expect(document.querySelector<HTMLElement>('.code-container')?.style.display).toBe("none");
+  await type('[aria-label="Editor font size"]', "19");
+  await press("1");
+  expect(settingsPage().style.display).toBe("none");
+  expect(document.querySelector('.rail [aria-label="Code"]')?.classList.contains("active")).toBe(true);
+  expect(localStorage.getItem("octode-editor-settings")).toBeNull();
+  await open();
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Editor font size"]')?.value).toBe("19");
+  await click('.rail [aria-label="API"]');
+  expect(settingsPage().style.display).toBe("none");
+  expect(document.querySelector('.rail [aria-label="API"]')?.classList.contains("active")).toBe(true);
+  await open();
+  await press("6");
+  expect(settingsPage().style.display).toBe("none");
+  expect(document.querySelector('.rail [aria-label="Notes"]')?.classList.contains("active")).toBe(true);
+  await open();
+  await press("s");
+  expect(settingsPage().style.display).not.toBe("none");
+  expect(JSON.parse(localStorage.getItem("octode-editor-settings")!).fontSize).toBe(19);
 });

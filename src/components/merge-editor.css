@@ -14,7 +14,7 @@
 .merge-code-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .merge-transfer-gutter { position: relative; overflow: hidden; background: var(--oc-panel); border-inline: 1px solid var(--oc-border); }
 .merge-transfer-gutter > button { position: absolute; left: 1px; display: flex; align-items: center; justify-content: center; width: 22px; height: 21px; padding: 0; border-radius: 3px; background: var(--oc-selection); color: var(--oc-accent); }
-.merge-transfer-gutter > button:hover:not(:disabled) { background: var(--oc-accent); color: var(--oc-accent-ink); }
+.merge-transfer-gutter > button:hover:not(:disabled) { background: var(--oc-accent); color: var(--oc-on-accent); }
 .merge-transfer-gutter > button:disabled { opacity: .35; }
 .merge-previous-icon { transform: rotate(180deg); }
 .merge-workbench .merge-line-added { background: rgb(155 199 124 / 19%); }

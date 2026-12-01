@@ -1,10 +1,23 @@
 import { exportAppData, importAppData, parseAppData, type ImportMode } from "../lib/appData";
 import CustomSelect from "./CustomSelect";
 import McpSettings from "./McpSettings";
+import "./settings.css";
 import { useRef, useState } from "react";
-import { Plus, Trash2, X, ChevronDown, ArrowDownUp } from "./DesignIcons";
+import { Plus, Trash2, ChevronDown, ArrowDownUp, Settings2, Code2, TerminalSquare, Sparkles, Database } from "./DesignIcons";
+import { useSaveShortcut } from "../lib/saveShortcut";
 import { defaultSettings, loadSettings, saveSettings } from "../lib/settings";
-export default function SettingsModal({ onClose, beforeReplace }: { onClose: () => void; beforeReplace: () => Promise<void> }) {
+const sections = [
+  { id: "appearance", title: "Appearance", detail: "Choose how Octode looks.", icon: Settings2 },
+  { id: "editor", title: "Editor", detail: "Adjust text and editing preferences.", icon: Code2 },
+  { id: "terminal", title: "Terminal", detail: "Manage launch and saved commands.", icon: TerminalSquare },
+  { id: "integrations", title: "Integrations", detail: "Connect Octode to Codex.", icon: Sparkles },
+  { id: "data", title: "App data", detail: "Back up or restore your workspace.", icon: Database },
+] as const;
+type SettingsSection = (typeof sections)[number]["id"];
+
+export default function SettingsModal({ visible = true, beforeReplace }: { visible?: boolean; beforeReplace: () => Promise<void> }) {
+  const [section, setSection] = useState<SettingsSection>("appearance");
+  const content = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(loadSettings);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -15,6 +28,17 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
   const [importMode, setImportMode] = useState<ImportMode>("merge");
   const [message, setMessage] = useState("");
   const importInput = useRef<HTMLInputElement>(null);
+  const save = () => {
+    if (blocked || pendingImport) return;
+    try {
+      saveSettings(value);
+      setError("");
+      setMessage("Settings saved.");
+    } catch (reason) {
+      setError(String(reason));
+    }
+  };
+  useSaveShortcut(visible && !blocked && !pendingImport, save);
   const moveCommand = (index: number, direction: -1 | 1) => {
     setValue((previous) => {
       const next = index + direction;
@@ -25,31 +49,45 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
     });
   };
   return (
-    <div className="modal-backdrop">
       <form
-        className="modal settings-modal"
-        role="dialog"
-        aria-modal="true"
+        className="settings-workspace settings-modal"
+        role="region"
+        style={visible ? undefined : { display: "none" }}
         aria-label="Settings"
         onSubmit={(event) => {
           event.preventDefault();
-          if (blocked || pendingImport) return;
-          try {
-            saveSettings(value);
-            onClose();
-          } catch (reason) {
-            setError(String(reason));
-          }
+          save();
         }}
       >
-        <div className="modal-heading">
-          <h2>Settings</h2>
-          <button type="button" aria-label="Close settings" disabled={blocked} onClick={onClose}>
-            <X size={17} />
-          </button>
+        <div className="modal-heading settings-heading">
+          <div><h2>Settings</h2><span>Make Octode your own</span></div>
+          <div className="settings-heading-actions">
+            <button
+              type="button"
+              disabled={blocked || !!pendingImport}
+              onClick={() => setValue({ ...defaultSettings })}
+            >
+              Reset defaults
+            </button>
+            <button data-save-shortcut className="primary-button" disabled={blocked || !!pendingImport} type="submit">
+              Save settings
+            </button>
+          </div>
         </div>
-        <div className="settings-body">{!pendingImport && <>
-        <h3 className="settings-section">Appearance</h3>
+        <div className="settings-layout">
+          <nav className="settings-sidebar" aria-label="Settings sections">
+            <span className="settings-sidebar-label">Preferences</span>
+            {sections.map(({ id, title, icon: Icon }) => <button
+              key={id} type="button" aria-current={section === id ? "page" : undefined}
+              disabled={blocked || !!pendingImport}
+              onClick={() => { setSection(id); setError(""); setMessage(""); content.current?.scrollTo?.(0, 0); }}
+            ><Icon size={16} /><span>{title}</span></button>)}
+            <p>Changes to preferences apply when you save.</p>
+          </nav>
+        <div className="settings-body" ref={content}>
+        {!pendingImport && <div className="settings-page-heading"><h3>{sections.find((item) => item.id === section)!.title}</h3><p>{sections.find((item) => item.id === section)!.detail}</p></div>}
+        {!pendingImport && <>
+        <section className="settings-content-section" aria-label="Appearance preferences" hidden={section !== "appearance"}>
         <label>
           Theme
           <CustomSelect
@@ -61,7 +99,8 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
             <option value="light">Light</option>
           </CustomSelect>
         </label>
-        <h3 className="settings-section">Editor</h3>
+        </section>
+        <section className="settings-content-section" aria-label="Editor preferences" hidden={section !== "editor"}>
         <label>
           Font size
           <input
@@ -110,7 +149,8 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
           />
           Wrap long lines
         </label>
-        <h3 className="settings-section">Terminal</h3>
+        </section>
+        <section className="settings-content-section" aria-label="Terminal preferences" hidden={section !== "terminal"}>
         <label>
           <span className="settings-command-label">Launch command<small>Runs when you press {navigator.platform.toLowerCase().includes("mac") ? "⌘2" : "Ctrl+2"} twice</small></span>
           <input
@@ -144,8 +184,11 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
           </div>)}
           </div>
         </div>
-        <McpSettings onBusyChange={setMcpBusy} />
-        <h3 className="settings-section">App data</h3>
+        </section>
+        <section className="settings-content-section" aria-label="Integration preferences" hidden={section !== "integrations"}>
+          <McpSettings onBusyChange={setMcpBusy} />
+        </section>
+        <section className="settings-content-section" aria-label="App data preferences" hidden={section !== "data"}>
         <p className="settings-note">Back up global Notes (including open drafts), projects, saved connections, API environments, workspace state, recovery drafts, and preferences. Source files and running sessions are not included. Save tool changes before exporting.</p>
         <label className="settings-check"><input type="checkbox" checked={includeCredentials} disabled={blocked || !!pendingImport} onChange={(event) => setIncludeCredentials(event.target.checked)} /> Include saved passwords and secrets</label>
         {includeCredentials && <p className="settings-note">Passwords are included in this readable backup, so keep it private. Older passwords may require a one-time Keychain approval per item. After migration, Octode uses one unlock per app session. Canceling access stops the export.</p>}
@@ -174,7 +217,7 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
           } catch (reason) { setError(String(reason)); }
           finally { setBusy(false); }
         }} />
-        </>}
+        </section></>}
         {pendingImport && <div className="settings-note" role="group" aria-label="Review app data import">
           <strong>{pendingImport.name}</strong>
           <p>{pendingImport.projects} projects and {pendingImport.notes} notes in this backup.</p>
@@ -205,19 +248,7 @@ export default function SettingsModal({ onClose, beforeReplace }: { onClose: () 
         </p>
         {error && <p role="alert">{error}</p>}
         </div>
-        <div className="modal-footer">
-          <button
-            type="button"
-            disabled={blocked || !!pendingImport}
-            onClick={() => setValue({ ...defaultSettings })}
-          >
-            Reset defaults
-          </button>
-          <button data-save-shortcut className="primary-button" disabled={blocked || !!pendingImport} type="submit">
-            Save settings
-          </button>
         </div>
       </form>
-    </div>
   );
 }

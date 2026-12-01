@@ -290,6 +290,15 @@ function WorkspaceApp({
   const [creating, setCreating] = useState(false);
   const [editingProject, setEditingProject] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  const [settingsVisited, setSettingsVisited] = useState(false);
+  const openSettings = () => {
+    notes.setVisible(false); vault.setVisible(false);
+    setSettingsVisited(true);
+    setSettings(true);
+  };
+  useEffect(() => {
+    if (notes.visible || vault.visible) setSettings(false);
+  }, [notes.visible, vault.visible]);
   const [palette, setPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [name, setName] = useState("");
@@ -484,7 +493,7 @@ function WorkspaceApp({
         const target = event.target instanceof Element ? event.target : null;
         if (
           event.defaultPrevented || event.repeat || event.isComposing ||
-          notes.visible || vault.visible || terminal.value.visible ||
+          settings || notes.visible || vault.visible || terminal.value.visible ||
           document.querySelector('[aria-modal="true"]') ||
           target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]') ||
           !/^[1-9]$/.test(event.key)
@@ -507,17 +516,18 @@ function WorkspaceApp({
       }
       if (event.key === ",") {
         event.preventDefault();
-        setSettings(true);
+        openSettings();
         return;
       }
       if (!project) {
-        if (event.key === "0") { event.preventDefault(); notes.setVisible(false); vault.setVisible(false); }
+        if (event.key === "0") { event.preventDefault(); setSettings(false); notes.setVisible(false); vault.setVisible(false); }
         return;
       }
       const destination = tools.find(
         (item) => item.number === Number(event.key),
       );
       if (destination) {
+        setSettings(false);
         notes.setVisible(false); vault.setVisible(false);
         event.preventDefault();
         setTool(destination.id);
@@ -534,19 +544,21 @@ function WorkspaceApp({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, active, projects, query, notes.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
+  }, [project, active, projects, query, settings, notes.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
 
   useEffect(() => {
     if (tool === "api" || tool === "servers" || tool === "database")
       setVisited((previous) => ({ ...previous, [tool]: true }));
   }, [tool]);
   const navigate = (next: Tool) => {
+    setSettings(false);
     notes.setVisible(false); vault.setVisible(false);
     setTool(next);
     updateSession({ tool: next });
     if (next === "code") setCodeVisited(true);
   };
   const leaveProject = async () => {
+    setSettings(false);
     notes.setVisible(false); vault.setVisible(false);
     // Switching parks the live workspace. Nothing is discarded or disconnected.
     if (codeAutosave.current) await codeAutosave.current();
@@ -557,6 +569,7 @@ function WorkspaceApp({
     onProjects();
   };
   const showProjects = () => {
+    setSettings(false);
     notes.setVisible(false); vault.setVisible(false);
     if (project) void leaveProject().catch((reason) => setError(String(reason)));
     else {
@@ -590,6 +603,7 @@ function WorkspaceApp({
     }
   };
   const openProject = async (next: Project) => {
+    setSettings(false);
     try {
       if (project && next.id !== project.id) {
         if (codeAutosave.current) await codeAutosave.current();
@@ -667,7 +681,7 @@ function WorkspaceApp({
               <button
                 className="projects-navigation"
                 aria-label="Back to projects"
-                aria-current={!project && !notes.visible && !vault.visible ? "page" : undefined}
+                aria-current={!project && !settings && !notes.visible && !vault.visible ? "page" : undefined}
                 onClick={showProjects}
               >
                 <Grid2X2 size={14} />
@@ -701,7 +715,7 @@ function WorkspaceApp({
                     )}
                   </CustomSelect>
                   <span className="project-nav-controls" ref={setBreadcrumbHost} />
-                  {(notes.visible || vault.visible || tool !== "home") && (
+                  {(settings || notes.visible || vault.visible || tool !== "home") && (
                     <>
                       <span
                         className="project-nav-separator"
@@ -710,12 +724,13 @@ function WorkspaceApp({
                         /
                       </span>
                       <span className="project-nav-tool" aria-current="page">
-                        {vault.visible ? "Vault" : notes.visible ? "Notes" : tools.find((item) => item.id === tool)?.title}
+                        {settings ? "Settings" : vault.visible ? "Vault" : notes.visible ? "Notes" : tools.find((item) => item.id === tool)?.title}
                       </span>
                     </>
                   )}
                 </>
               )}
+              {!project && settings && <span className="project-nav-tool" aria-current="page">/ Settings</span>}
               {!project && vault.visible && <span className="project-nav-tool" aria-current="page">/ Vault</span>}
               {!project && notes.visible && <span className="project-nav-tool" aria-current="page">/ Notes</span>}
             </nav>
@@ -751,7 +766,7 @@ function WorkspaceApp({
                       : undefined
                   }
                   title={`${item.title} (${modifier}${item.number})`}
-                  className={`rail-button ${tool === item.id && project && !notes.visible && !vault.visible ? "active" : ""}`}
+                  className={`rail-button ${tool === item.id && project && !notes.visible && !vault.visible && !settings ? "active" : ""}`}
                   onClick={() => navigate(item.id)}
                 >
                   <span className="rail-icon-box">
@@ -767,30 +782,32 @@ function WorkspaceApp({
                     )}
                   </span>
                 </button>
+                {item.id === "code" && (
+                  <button
+                    className={`rail-button ${terminal.value.visible ? "terminal-open" : ""}`}
+                    disabled={!terminalProject}
+                    aria-label="Local terminal"
+                    title={`Local terminal (${modifier}2)`}
+                    onClick={terminal.value.toggle}
+                  >
+                    <span className="rail-icon-box">
+                      <TerminalSquare size={20} />
+                      {terminal.value.hasOutput && <span className="rail-unsaved-dot" role="img" aria-label="New terminal output" title="New terminal output" />}
+                    </span>
+                  </button>
+                )}
               </Fragment>
             ))}
             <div className="rail-bottom">
-              <button className={`rail-button ${vault.visible ? "active" : ""}`} aria-label="Vault" title="Vault" onClick={() => vault.setVisible(true)}><span className="rail-icon-box"><LockKeyhole size={20}/>{vault.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved vault"/>}</span></button>
-              <button className={`rail-button ${notes.visible ? "active" : ""}`} aria-label="Notes" title={`Notes (${modifier}6)`} onClick={() => notes.setVisible(true)}>
+              <button className={`rail-button ${vault.visible && !settings ? "active" : ""}`} aria-label="Vault" title="Vault" onClick={() => { setSettings(false); vault.setVisible(true); }}><span className="rail-icon-box"><LockKeyhole size={20}/>{vault.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved vault"/>}</span></button>
+              <button className={`rail-button ${notes.visible && !settings ? "active" : ""}`} aria-label="Notes" title={`Notes (${modifier}6)`} onClick={() => { setSettings(false); notes.setVisible(true); }}>
                 <span className="rail-icon-box"><FileText size={20} />{notes.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved notes" />}</span>
               </button>
               <button
-                className={`rail-button ${terminal.value.visible ? "terminal-open" : ""}`}
-                disabled={!terminalProject}
-                aria-label="Local terminal"
-                title={`Local terminal (${modifier}2)`}
-                onClick={terminal.value.toggle}
-              >
-                <span className="rail-icon-box">
-                  <TerminalSquare size={20} />
-                  {terminal.value.hasOutput && <span className="rail-unsaved-dot" role="img" aria-label="New terminal output" title="New terminal output" />}
-                </span>
-              </button>
-              <button
-                className="rail-button"
+                className={`rail-button ${settings ? "active" : ""}`}
                 title="Settings (Cmd/Ctrl+,)"
                 aria-label="Settings"
-                onClick={() => setSettings(true)}
+                onClick={openSettings}
               >
                 <Settings2 size={18} />
               </button>
@@ -804,13 +821,14 @@ function WorkspaceApp({
               </button>
               <button
                 className={
-                  (!project || tool === "home") && !notes.visible && !vault.visible
+                  (!project || tool === "home") && !notes.visible && !vault.visible && !settings
                     ? "rail-button active"
                     : "rail-button"
                 }
                 title="Workspace home"
                 aria-label="Workspace home"
                 onClick={() => {
+                  setSettings(false);
                   notes.setVisible(false); vault.setVisible(false);
                   if (project)
                     void leaveProject().catch((reason) =>
@@ -824,7 +842,7 @@ function WorkspaceApp({
           </nav>
           <main
             className={
-              vault.visible ? "main-workspace vault-open" : notes.visible ? "main-workspace notes-open" : project && tool !== "home" ? "main-workspace" : terminal.value.visible ? "main-workspace main-home terminal-home-open" : "main-home"
+              settings ? "main-workspace settings-open" : vault.visible ? "main-workspace vault-open" : notes.visible ? "main-workspace notes-open" : project && tool !== "home" ? "main-workspace" : terminal.value.visible ? "main-workspace main-home terminal-home-open" : "main-home"
             }
           >
             {activeError && (
@@ -846,7 +864,7 @@ function WorkspaceApp({
               </div>
             )}
             {!project ? (
-              <div className="dashboard">
+              <div className="dashboard" style={settings ? { display: "none" } : undefined}>
                 <div className="section-toolbar">
                   <div className="section-label">
                     Projects <span className="count">{projects.length}</span>
@@ -937,7 +955,7 @@ function WorkspaceApp({
                 {codeVisited && (
                   <div
                     className="code-container"
-                    style={{ display: tool === "code" ? "flex" : "none" }}
+                    style={{ display: !settings && tool === "code" ? "flex" : "none" }}
                   >
                     <Suspense
                       fallback={
@@ -947,7 +965,7 @@ function WorkspaceApp({
                       <CodeWorkspace
                         project={project}
                         breadcrumbHost={breadcrumbHost}
-                        headerVisible={active}
+                        headerVisible={active && !settings}
                         onHeaderError={setError}
                         onShowCode={() => navigate("code")}
                         filesRequest={codeFilesRequest}
@@ -956,7 +974,7 @@ function WorkspaceApp({
                         onSessionChange={updateSession}
                         onDirtyChange={onDirtyChange}
                         onAutosaveReady={onAutosaveReady}
-                        visible={active && tool === "code" && !notes.visible && !vault.visible}
+                        visible={active && tool === "code" && !notes.visible && !vault.visible && !settings}
                         onError={codeError}
                       />
                     </Suspense>
@@ -965,7 +983,7 @@ function WorkspaceApp({
                 {visited.api && (
                   <div
                     className="code-container"
-                    style={{ display: tool === "api" ? "flex" : "none" }}
+                    style={{ display: !settings && tool === "api" ? "flex" : "none" }}
                   >
                     <Suspense
                       fallback={<div className="loading">Opening API…</div>}
@@ -973,7 +991,7 @@ function WorkspaceApp({
                       <ApiWorkspace
                         searchTarget={searchTarget}
                         project={project}
-                        visible={active && tool === "api" && !notes.visible && !vault.visible}
+                        visible={active && tool === "api" && !notes.visible && !vault.visible && !settings}
                         onError={apiError}
                         onDirty={apiDirty}
                       />
@@ -983,7 +1001,7 @@ function WorkspaceApp({
                 {visited.servers && (
                   <div
                     className="code-container"
-                    style={{ display: tool === "servers" ? "flex" : "none" }}
+                    style={{ display: !settings && tool === "servers" ? "flex" : "none" }}
                   >
                     <Suspense
                       fallback={<div className="loading">Opening Servers…</div>}
@@ -991,7 +1009,7 @@ function WorkspaceApp({
                       <ServersWorkspace
                         searchTarget={searchTarget}
                         project={project}
-                        visible={active && tool === "servers" && !notes.visible && !vault.visible}
+                        visible={active && tool === "servers" && !notes.visible && !vault.visible && !settings}
                         onError={serverError}
                         onDirty={serversDirty}
                       />
@@ -1001,7 +1019,7 @@ function WorkspaceApp({
                 {visited.database && (
                   <div
                     className="code-container"
-                    style={{ display: tool === "database" ? "flex" : "none" }}
+                    style={{ display: !settings && tool === "database" ? "flex" : "none" }}
                   >
                     <Suspense
                       fallback={
@@ -1011,7 +1029,7 @@ function WorkspaceApp({
                       <DatabaseWorkspace
                         searchTarget={searchTarget}
                         project={project}
-                        visible={active && tool === "database" && !notes.visible && !vault.visible}
+                        visible={active && tool === "database" && !notes.visible && !vault.visible && !settings}
                         onError={databaseError}
                         onDirty={databaseDirty}
                       />
@@ -1022,6 +1040,15 @@ function WorkspaceApp({
             )}
             {active && vault.visible && <VaultWorkspace />}
             {active && notes.visible && <NotesWorkspace />}
+            {settingsVisited && (
+              <Suspense fallback={null}>
+                <SettingsModal visible={settings && active} beforeReplace={async () => {
+                  if (!(await runtime.saveAllCode(true)) || !(await waitForPendingToolSaves())) throw new Error("A save failed. Resolve it before replacing app data.");
+                  if (runtime.hasUnsavedSettings()) throw new Error("Save or discard unsaved Notes, Vault, Server, Database, and API settings and pending database row edits in every open project before replacing app data.");
+                  await runtime.flushAllLayouts();
+                }} />
+              </Suspense>
+            )}
             {terminalProject && <TerminalDock />}
           </main>
         </div>
@@ -1053,22 +1080,13 @@ function WorkspaceApp({
               <RotateCcw size={12} />
               {restarting ? "Restarting…" : "Restart"}
             </button>
-            {!desktop && "Browser preview"}<span className="section-status">{vault.visible ? `Vault · ${vault.saving ? "saving…" : vault.dirty ? "unsaved changes" : "saved"}` : notes.visible ? `Notes · ${notes.saving ? "saving…" : notes.dirty ? "unsaved changes" : "saved"}` : project ? `${tools.find((item) => item.id === tool)?.title ?? "Code"} · ${tool !== "home" && unsaved[tool] ? "unsaved changes" : "saved"}` : "Projects"}</span>
+            {!desktop && "Browser preview"}<span className="section-status">{settings ? "Settings" : vault.visible ? `Vault · ${vault.saving ? "saving…" : vault.dirty ? "unsaved changes" : "saved"}` : notes.visible ? `Notes · ${notes.saving ? "saving…" : notes.dirty ? "unsaved changes" : "saved"}` : project ? `${tools.find((item) => item.id === tool)?.title ?? "Code"} · ${tool !== "home" && unsaved[tool] ? "unsaved changes" : "saved"}` : "Projects"}</span>
           </span>
           <span>
             Octode <span className="muted">/</span> a calmer place to build
           </span>
           <span>v0.1.0</span>
         </footer>
-        {settings && (
-          <Suspense fallback={null}>
-            <SettingsModal onClose={() => setSettings(false)} beforeReplace={async () => {
-              if (!(await runtime.saveAllCode(true)) || !(await waitForPendingToolSaves())) throw new Error("A save failed. Resolve it before replacing app data.");
-              if (runtime.hasUnsavedSettings()) throw new Error("Save or discard unsaved Notes, Vault, Server, Database, and API settings and pending database row edits in every open project before replacing app data.");
-              await runtime.flushAllLayouts();
-            }} />
-          </Suspense>
-        )}
         {palette && (
           <div className="modal-backdrop" onClick={() => setPalette(false)}>
             <section
@@ -1089,7 +1107,7 @@ function WorkspaceApp({
                 onChange={(event) => setCommandQuery(event.target.value)}
               />
               {[
-                { label: "Open Vault", disabled: false, run: () => vault.setVisible(true) },
+                { label: "Open Vault", disabled: false, run: () => { setSettings(false); vault.setVisible(true); } },
                 ...tools.map((item) => ({
                   label: `Open ${item.title}`,
                   disabled: !project,
@@ -1112,7 +1130,7 @@ function WorkspaceApp({
                 {
                   label: "Settings",
                   disabled: false,
-                  run: () => setSettings(true),
+                  run: openSettings,
                 },
                 {
                   label: "Keyboard shortcuts",

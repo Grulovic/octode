@@ -22,7 +22,7 @@ beforeEach(async () => {
   beforeReplace = vi.fn().mockResolvedValue(undefined);
   document.body.innerHTML = '<div id="root"></div>';
   root = createRoot(document.getElementById("root")!);
-  await act(async () => root.render(<SettingsModal onClose={() => {}} beforeReplace={beforeReplace} />));
+  await act(async () => root.render(<SettingsModal beforeReplace={beforeReplace} />));
 });
 afterEach(async () => act(async () => root.unmount()));
 it("includes passwords by default and permits excluding them", async () => {
@@ -90,7 +90,7 @@ it("reorders and sorts commands locally, then saves their dropdown order", async
     { id: "a", name: null, command: "echo a" },
     { id: "b", name: "Beta", command: "echo b" },
   ] });
-  await act(async () => root.render(<SettingsModal key="ordered" onClose={() => {}} beforeReplace={beforeReplace} />));
+  await act(async () => root.render(<SettingsModal key="ordered" beforeReplace={beforeReplace} />));
   const action = (label: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
   const order = () => [...document.querySelectorAll<HTMLInputElement>('.settings-command-list input[aria-label$=" text"]')].map((input) => input.value);
   expect(action("Move command 1 up").disabled).toBe(true);
@@ -122,4 +122,30 @@ it("keeps the theme local until Save and restores Dark with Reset defaults", asy
   expect(loadSettings().theme).toBe("light");
   await click("Save settings");
   expect(loadSettings().theme).toBe("dark");
+});
+
+it("switches settings sections without saving or losing preference drafts", async () => {
+  const { loadSettings } = await import("../lib/settings");
+  const panel = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label} preferences"]`)!;
+  expect(panel("Appearance").hidden).toBe(false);
+  expect(panel("Editor").hidden).toBe(true);
+  await click("Editor");
+  expect(panel("Appearance").hidden).toBe(true);
+  expect(panel("Editor").hidden).toBe(false);
+  const input = document.querySelector<HTMLInputElement>('[aria-label="Editor font size"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "18");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await click("Terminal");
+  await click("App data");
+  expect(panel("App data").hidden).toBe(false);
+  expect(backup.export).not.toHaveBeenCalled();
+  expect(backup.import).not.toHaveBeenCalled();
+  expect(loadSettings().fontSize).toBe(13);
+  await click("Editor");
+  expect(input.value).toBe("18");
+  expect(document.querySelector('[aria-current="page"]')?.textContent).toBe("Editor");
+  await click("Save settings");
+  expect(loadSettings().fontSize).toBe(18);
 });

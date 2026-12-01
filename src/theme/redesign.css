@@ -79,7 +79,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .edit-project-button { position: static; width: var(--oc-control); height: var(--oc-control); flex: none; opacity: 1; }
 .app-shell .project-open-button { white-space: nowrap; }
 .app-shell .primary-button, .app-shell .secondary-button { min-height: var(--oc-control); height: var(--oc-control); border-radius: var(--oc-radius-control); padding: 0 var(--oc-space-5); gap: var(--oc-space-3); font: var(--oc-text-control); }
-.app-shell .primary-button { background: var(--oc-accent); border: 1px solid var(--oc-accent); color: var(--oc-accent-ink); font-weight: 600; }
+.app-shell .primary-button { background: var(--oc-accent); border: 1px solid var(--oc-accent); color: var(--oc-on-accent); font-weight: 600; }
 .app-shell .secondary-button { border: 1px solid var(--oc-border-strong); background: var(--oc-surface); color: var(--oc-text); }
 .app-shell .secondary-button:hover:not(:disabled) { background: var(--oc-raised); }
 .app-shell button:disabled { opacity: 1; color: var(--oc-disabled); cursor: default; }
@@ -198,7 +198,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .database-cell-values > div:first-child dd { background: var(--oc-diff-del); border-color: var(--oc-error-border); }
 .app-shell .database-cell-values > div:last-child dd { background: var(--oc-diff-add); border-color: var(--oc-border-strong); }
 .app-shell .database-date-popup { background: var(--oc-raised); border-color: var(--oc-border-strong); border-radius: var(--oc-radius-menu); box-shadow: var(--oc-shadow-menu); }
-.app-shell .database-date-popup button[aria-pressed='true'] { background: var(--oc-accent); color: var(--oc-accent-ink); }
+.app-shell .database-date-popup button[aria-pressed='true'] { background: var(--oc-accent); color: var(--oc-on-accent); }
 .app-shell .database-error, .app-shell .row-error { color: var(--oc-error-text); }
 .app-shell .error-banner { color: var(--oc-error-text); background: var(--oc-error-tint); border-bottom: 1px solid var(--oc-error-border); font-size: 12px; }
 .app-shell .explorer-tabs { height: var(--code-tabs-height); min-height: var(--code-tabs-height); }
@@ -264,9 +264,9 @@ body .custom-select-menu, body .file-context-menu, body .database-date-popup { c
 body .custom-select-option { min-height: var(--oc-control); padding: var(--oc-space-3) var(--oc-space-4); font-size: 12px; border-radius: var(--oc-radius-tag); }
 body .custom-select-option.highlighted, body .file-context-menu button:hover { background: var(--oc-selection); }
 body .file-context-menu button { min-height: var(--oc-control); font: var(--oc-text-control); }
-body .database-date-popup button[aria-pressed='true'] { background: var(--oc-accent); color: var(--oc-accent-ink); }
+body .database-date-popup button[aria-pressed='true'] { background: var(--oc-accent); color: var(--oc-on-accent); }
 body .database-date-popup input { font: var(--oc-text-data); border-radius: var(--oc-radius-control); border: 1px solid var(--oc-border-strong); color: var(--oc-text); background: var(--oc-bg); }
-body .database-date-popup .primary-button { background: var(--oc-accent); color: var(--oc-accent-ink); }
+body .database-date-popup .primary-button { background: var(--oc-accent); color: var(--oc-on-accent); }
 body .database-date-popup :is(.primary-button,.secondary-button) { height: var(--oc-control); padding: 0 var(--oc-space-5); border-radius: var(--oc-radius-control); }
 body .database-date-popup :focus-visible { outline: 1px solid var(--oc-accent); box-shadow: var(--oc-focus-ring); }
 .app-shell .connection-header-buttons > button:not(.primary-button) { display: inline-flex; align-items: center; justify-content: center; width: var(--oc-control); height: var(--oc-control); color: var(--oc-muted); }
@@ -534,7 +534,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .git-push-modal > footer { flex-shrink: 0; gap: 8px; padding: 12px 18px; border-color: var(--oc-border-strong); background: var(--oc-raised); }
 .app-shell .git-push-modal > footer button { height: 32px; min-height: 32px; padding: 0 14px; border-radius: 6px; font: 500 12.5px/18px var(--oc-font-ui); }
 .app-shell .git-push-modal > footer .secondary-button { border: 1px solid var(--oc-border-strong); background: var(--oc-surface); color: var(--oc-text); }
-.app-shell .git-push-modal > footer .primary-button { border: 1px solid var(--oc-accent); background: var(--oc-accent); color: var(--oc-accent-ink); font-weight: 600; }
+.app-shell .git-push-modal > footer .primary-button { border: 1px solid var(--oc-accent); background: var(--oc-accent); color: var(--oc-on-accent); font-weight: 600; }
 
 /* The global search field is part of the dialog header, without an inset focus ring. */
 .app-shell .search-everywhere .quick-open-input > input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
@@ -638,3 +638,19 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
   background: var(--oc-syn-string); border-color: var(--oc-syn-string);
 }
 :root[data-theme='light'] .workspace-terminal-host [data-connected='true'] .terminal-state-dot { background: var(--oc-syn-string); }
+/* Stronger project cues on pale surfaces; the saved solid project pill stays intact. */
+:root[data-theme='light'] .app-shell .project-nav-controls .project-nav-folder {
+  background: color-mix(in srgb, var(--oc-accent) 12%, var(--oc-panel));
+  border-color: color-mix(in srgb, var(--oc-accent) 35%, transparent);
+}
+:root[data-theme='light'] .app-shell .project-nav-controls .project-nav-folder:is(:hover:not(:disabled),[aria-expanded='true']) {
+  background: color-mix(in srgb, var(--oc-accent) 18%, var(--oc-panel));
+  border-color: color-mix(in srgb, var(--oc-accent) 55%, transparent);
+}
+:root[data-theme='light'] .app-shell .project-nav-controls .git-branch-menu-trigger {
+  background: color-mix(in srgb, var(--oc-accent) 10%, var(--oc-panel));
+}
+:root[data-theme='light'] .app-shell .rail-button:is(:hover:not(:disabled),:focus-visible) {
+  color: var(--oc-accent);
+  background: var(--oc-selection);
+}
