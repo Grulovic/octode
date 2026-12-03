@@ -74,7 +74,8 @@ export default function DatabaseDataGrid({
   const columnsKey = JSON.stringify(
     result.columns.map((column) => column.name),
   );
-  useEffect(() => {
+  // Reset before the sizing layout effect; a passive reset can erase its initial measurement.
+  useLayoutEffect(() => {
     setColumnWidths(null);
   }, [columnsKey]);
   const columnDrag = useRef<{

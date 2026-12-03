@@ -670,14 +670,23 @@ it("virtualizes large results while retaining offscreen selections, edits, and d
       { kind: "text" as const, value: "{}" },
     ]) };
     await act(async () => root.render(<DatabaseDataGrid {...props} result={large} />));
+    const table = document.querySelector<HTMLTableElement>(".data-grid table")!;
+    expect(table.classList.contains("database-sized-columns")).toBe(true);
+    const widths = [...table.querySelectorAll("col")].map(column => column.style.width);
+    expect(widths).toHaveLength(5);
     expect(document.querySelectorAll('tbody tr[data-index]').length).toBeLessThan(50);
+    const host = document.querySelector<HTMLElement>(".data-grid")!;
+    await act(async () => { host.scrollTop = 18000; host.dispatchEvent(new Event("scroll")); });
+    expect([...table.querySelectorAll("col")].map(column => column.style.width)).toEqual(widths);
+    await act(async () => { host.scrollTop = 0; host.dispatchEvent(new Event("scroll")); });
     const first = document.querySelector<HTMLButtonElement>('[aria-label="Select row 1"]')!;
     expect(first).not.toBeNull();
     await act(async () => first.click());
     await open();
     await type("pending offscreen edit");
-    const host = document.querySelector<HTMLElement>(".data-grid")!;
+    const editingWidths = [...table.querySelectorAll("col")].map(column => column.style.width);
     await act(async () => { host.scrollTop = 18000; host.dispatchEvent(new Event("scroll")); });
+    expect([...table.querySelectorAll("col")].map(column => column.style.width)).toEqual(editingWidths);
     expect(document.querySelector('[aria-label="Edit name row 1"]')).not.toBeNull();
     expect(document.querySelectorAll('tbody tr[data-index]').length).toBeLessThan(55);
     await act(async () => document.querySelector<HTMLTextAreaElement>('[aria-label="Edit name row 1"]')!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));

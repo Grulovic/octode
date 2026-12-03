@@ -598,6 +598,8 @@ export default function DatabaseWorkspace({
       mainClassName={
         screen === "workspace" && tab === "tables" && !tableInfo
           ? "database-table-main"
+          : screen === "workspace" && tab === "console"
+            ? "database-console-main"
           : ""
       }
       showToolbar={screen === "connections"}
@@ -1106,7 +1108,7 @@ export default function DatabaseWorkspace({
             </div>
           )}
           {screen === "workspace" && tab === "console" && (
-            <div className="service-content">
+            <div className="service-content database-console-content">
               <div className="sftp-toolbar">
                 <input
                   aria-label="Query name"

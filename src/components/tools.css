@@ -597,13 +597,32 @@ fieldset.service-form-grid {
   font-size: 10px;
 }
 .sql-editor-surface {
-  height: 240px;
   min-height: 160px;
   position: relative;
   border: 1px solid var(--oc-border-strong);
   border-radius: 6px;
   margin: 12px 0;
   overflow: hidden;
+}
+.database-console-main > :not(.database-console-content) {
+  flex-shrink: 0;
+}
+.database-console-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 360px;
+}
+.database-console-content > :not(.sql-editor-surface):not(.sql-input) {
+  flex-shrink: 0;
+}
+.database-console-content > .sql-editor-surface,
+.database-console-content > .sql-input {
+  flex: 1 0 160px;
+  height: auto;
+}
+.database-console-main > .database-results {
+  max-height: 45%;
+  overflow: auto;
 }
 .query-history {
   font-size: 11px;
