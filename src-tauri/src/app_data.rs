@@ -27,6 +27,8 @@ pub struct AppData {
     note_folders: Vec<crate::notes::NoteFolder>,
     #[serde(default)]
     vaults: Vec<crate::vaults::VaultDocument>,
+    #[serde(default)]
+    stickies: Option<Value>,
 }
 #[cfg(test)]
 fn reveal(value: &mut Value, project: &str, vault: &impl Secrets) -> Result<(), String> {
@@ -173,6 +175,7 @@ impl Store {
             }
         }
         Ok(AppData {
+            stickies: crate::stickies::read(&tx)?,
             vaults,
             notes: read_notes("global_notes")?,
             note_folders: crate::notes::read_folders(&tx)?,
@@ -205,6 +208,9 @@ impl Store {
                 .any(|note| note.title.chars().count() > 200 || note.text.len() > 2 * 1024 * 1024)
         {
             return Err("Invalid notes in app data".into());
+        }
+        if let Some(board) = &data.stickies {
+            crate::stickies::validate(board)?;
         }
         crate::notes::validate_folders(&data.note_folders)?;
         if data.notes.iter().any(|note| {
@@ -328,6 +334,49 @@ impl Store {
                 .map_err(|e| e.to_string())?;
             tx.execute("DELETE FROM global_notes", [])
                 .map_err(|e| e.to_string())?;
+        }
+        if mode == ImportMode::Replace {
+            tx.execute("DELETE FROM global_stickies", [])
+                .map_err(|e| e.to_string())?;
+        }
+        if let Some(mut incoming) = data.stickies.take() {
+            let mut merged = if mode == ImportMode::Merge {
+                crate::stickies::read(&tx)?
+                    .unwrap_or_else(|| serde_json::json!({"notes":[],"tags":[]}))
+            } else {
+                serde_json::json!({"notes":[],"tags":[]})
+            };
+            let mut tags = BTreeMap::new();
+            for tag in incoming["tags"].as_array_mut().ok_or("Invalid tags")? {
+                let old = tag["id"].as_str().ok_or("Invalid tag")?.to_string();
+                if ["todo", "testing", "review", "closed"].contains(&old.as_str()) {
+                    tags.insert(old.clone(), old.clone());
+                    if !merged["tags"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .any(|t| t["id"] == old)
+                    {
+                        merged["tags"].as_array_mut().unwrap().push(tag.clone());
+                    }
+                } else {
+                    let id = uuid::Uuid::new_v4().to_string();
+                    tags.insert(old, id.clone());
+                    tag["id"] = id.into();
+                    merged["tags"].as_array_mut().unwrap().push(tag.clone());
+                }
+            }
+            for note in incoming["notes"].as_array_mut().ok_or("Invalid notes")? {
+                note["id"] = uuid::Uuid::new_v4().to_string().into();
+                for item in note["items"].as_array_mut().ok_or("Invalid items")? {
+                    item["id"] = uuid::Uuid::new_v4().to_string().into();
+                    item["tagId"] = tags[item["tagId"].as_str().ok_or("Invalid item tag")?]
+                        .clone()
+                        .into();
+                }
+                merged["notes"].as_array_mut().unwrap().push(note.clone());
+            }
+            crate::stickies::write(&tx, &merged)?;
         }
         let folder_ids: BTreeMap<_, _> = data
             .note_folders
@@ -534,6 +583,7 @@ mod tests {
             )
             .unwrap();
         let invalid = AppData {
+            stickies: None,
             format: "wrong".into(),
             version: 1,
             projects: vec![],
@@ -739,6 +789,7 @@ mod tests {
     fn rejects_bad_import_without_creating_projects() {
         let store = Store::open(std::path::Path::new(":memory:")).unwrap();
         let data = AppData {
+            stickies: None,
             notes: vec![],
             note_folders: vec![],
             vaults: vec![],
@@ -837,5 +888,37 @@ mod tests {
         let invalid: AppData = serde_json::from_value(serde_json::json!({"format":"octode-app-data","version":1,"projects":[],"notes":[{"id":"x","title":"x","text":"x".repeat(2*1024*1024+1)}]})).unwrap();
         assert!(target.import_app(invalid, &vault).is_err());
         assert_eq!(crate::notes::load(&target).unwrap().len(), 2);
+    }
+    #[test]
+    fn stickies_backup_merge_remaps_ids_and_replace_is_backward_compatible() {
+        let source = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let target = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let vault = crate::secrets::tests::Memory::default();
+        let board = crate::stickies::tests::fixture();
+        crate::stickies::write(&source.0.lock().unwrap(), &board).unwrap();
+        crate::stickies::write(&target.0.lock().unwrap(), &board).unwrap();
+        target
+            .import_app(source.export_app(&vault, true).unwrap(), &vault)
+            .unwrap();
+        let merged = crate::stickies::read(&target.0.lock().unwrap())
+            .unwrap()
+            .unwrap();
+        assert_eq!(merged["notes"].as_array().unwrap().len(), 2);
+        assert_eq!(merged["tags"].as_array().unwrap().len(), 6);
+        assert_ne!(merged["notes"][0]["id"], merged["notes"][1]["id"]);
+        assert_ne!(
+            merged["notes"][0]["items"][1]["tagId"],
+            merged["notes"][1]["items"][1]["tagId"]
+        );
+        let legacy: AppData = serde_json::from_value(
+            serde_json::json!({"format":"octode-app-data","version":1,"projects":[]}),
+        )
+        .unwrap();
+        target
+            .import_app_mode(legacy, &vault, ImportMode::Replace)
+            .unwrap();
+        assert!(crate::stickies::read(&target.0.lock().unwrap())
+            .unwrap()
+            .is_none());
     }
 }

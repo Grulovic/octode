@@ -127,7 +127,7 @@ export default function TerminalPanel({
       panelRef.current?.focus({ preventScroll: true });
   }, [visible, tabs.length]);
   const handledLaunch = useRef<number | null>(null);
-  const launchCommand = (root: string, command: string) => {
+  const launchCommand = (root: string, command: string, title?: string) => {
     if (!project.roots.includes(root))
       onError(
         "Choose an available project folder before launching the terminal command.",
@@ -139,6 +139,7 @@ export default function TerminalPanel({
         number: nextTabNumber.current++,
         generation: 0,
         startupCommand: command,
+        title,
       };
       setTabs((previous) => [...previous, tab]);
       setActive(tab.id);
@@ -272,16 +273,19 @@ export default function TerminalPanel({
         >
           {project.roots.map((root) => <option key={root} value={root}>{filename(root)}</option>)}
         </CustomSelect>)}
-        <CustomSelect
+        {[false, true].map((newTerminal) => <CustomSelect
+          key={String(newTerminal)}
           className="terminal-add terminal-folder-menu terminal-command-menu"
-          aria-label="Run saved command"
-          title={!settings.terminalCommands.length ? "Add commands in Settings → Terminal" : "Run a saved command in the current terminal"}
-          disabled={!current || (desktop && statuses[active] !== "Connected")}
+          aria-label={newTerminal ? "Run saved command in new terminal" : "Run saved command"}
+          title={!settings.terminalCommands.length ? "Add commands in Settings → Terminal" : newTerminal ? "Run a saved command in a new terminal" : "Run a saved command in the current terminal"}
+          disabled={!newTerminal && (!current || (desktop && statuses[active] !== "Connected"))}
           value=""
-          triggerContent={<Play size={14} />}
+          triggerContent={<Play size={14} fill={newTerminal ? "#fff" : "none"} stroke={newTerminal ? "#fff" : "currentColor"} />}
           onChange={(event) => {
             const command = settings.terminalCommands.find((item) => item.id === event.target.value);
-            if (command && current) terminals.current.get(current.id)?.runCommand(command.command);
+            if (!command) return;
+            if (newTerminal) launchCommand(initialRoot, command.command, command.name || command.command);
+            else if (current) terminals.current.get(current.id)?.runCommand(command.command);
           }}
           renderLabel={(id, label) => {
             const command = settings.terminalCommands.find((item) => item.id === id);
@@ -289,7 +293,7 @@ export default function TerminalPanel({
           }}
         >
           {settings.terminalCommands.length ? settings.terminalCommands.map((command) => <option key={command.id} value={command.id}>{command.name || command.command}</option>) : <option disabled value="">Add commands in Settings → Terminal</option>}
-        </CustomSelect>
+        </CustomSelect>)}
         <div className="terminal-toolbar-actions">
           <button
             title="Restart current terminal"

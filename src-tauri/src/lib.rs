@@ -4,6 +4,7 @@ mod mcp_actions;
 mod mcp_protocol;
 mod mcp_transport;
 mod notes;
+mod stickies;
 mod vaults;
 use app_data::{export_app_data, import_app_data};
 mod exports;
@@ -20,14 +21,14 @@ mod search_options;
 mod symbol_search;
 mod transfer;
 use dev_commands::*;
+mod credential_vault;
 mod database;
 mod http_client;
 mod operations;
 mod secrets;
-mod credential_vault;
+mod server_logs;
 mod service_commands;
 mod ssh;
-mod server_logs;
 mod tool_commands;
 use service_commands::*;
 use tool_commands::*;
@@ -371,7 +372,13 @@ async fn terminal_create(
     let terminals = terminals.inner().clone();
     let owner = window.label().to_owned();
     tauri::async_runtime::spawn_blocking(move || {
-        terminals.create(&owner, &root, request.rows, request.cols, Output::new(output))
+        terminals.create(
+            &owner,
+            &root,
+            request.rows,
+            request.cols,
+            Output::new(output),
+        )
     })
     .await
     .map_err(|error| error.to_string())?
@@ -438,8 +445,12 @@ fn restart_app(
     window
         .state::<Arc<Terminals>>()
         .close_window(window.label());
-    window.state::<file_watch::FileWatches>().close_window(window.label());
-                window.state::<database::PreparedImports>().close_window(window.label());
+    window
+        .state::<file_watch::FileWatches>()
+        .close_window(window.label());
+    window
+        .state::<database::PreparedImports>()
+        .close_window(window.label());
     window.state::<ssh::Servers>().close_window(window.label());
     window
         .state::<database::Databases>()
@@ -468,7 +479,10 @@ fn take_restart_state(
 
 pub fn run() {
     let arguments: Vec<_> = std::env::args_os().collect();
-    if arguments.get(1).is_some_and(|argument| argument == "--octode-mcp") {
+    if arguments
+        .get(1)
+        .is_some_and(|argument| argument == "--octode-mcp")
+    {
         let result = if arguments.len() == 3 {
             mcp_transport::stdio(std::path::Path::new(&arguments[2]))
         } else {
@@ -508,8 +522,12 @@ pub fn run() {
                 window
                     .state::<Arc<Terminals>>()
                     .close_window(window.label());
-                window.state::<file_watch::FileWatches>().close_window(window.label());
-                window.state::<database::PreparedImports>().close_window(window.label());
+                window
+                    .state::<file_watch::FileWatches>()
+                    .close_window(window.label());
+                window
+                    .state::<database::PreparedImports>()
+                    .close_window(window.label());
                 window.state::<ssh::Servers>().close_window(window.label());
                 window
                     .state::<database::Databases>()
@@ -603,6 +621,8 @@ pub fn run() {
             load_workspace_state,
             save_workspace_state,
             list_projects,
+            stickies::load_stickies,
+            stickies::save_stickies,
             notes::load_notes,
             notes::load_note_folders,
             notes::save_notes_workspace,

@@ -101,3 +101,32 @@ it("names the active database connection when reviewing row changes without exec
   expect(native.confirm.mock.calls[0][0]).toContain("Table: main.users");
   expect(commands()).toEqual([]);
 });
+
+it("exposes global live Stickies even when filtering a project", async () => {
+  const board = { notes: [], tags: [] };
+  cleanup.push(registerMcpState("stickies", () => ({ board, dirty: true })));
+  const result = await runMcpOperation(request("live_state", { projectId: "project" }), createWorkspaceRuntime(), vi.fn());
+  expect(result).toMatchObject({ stickies: { board, dirty: true } });
+  expect(commands()).toEqual([]);
+});
+it("saves Stickies through the baseline-checked command and notifies the live board", async () => {
+  const board = { notes: [], tags: [] };
+  const changed = vi.fn(); window.addEventListener("octode-mcp-stickies-saved", changed);
+  try {
+    await expect(runMcpOperation(request("save_stickies", { board }), createWorkspaceRuntime(), vi.fn())).rejects.toThrow("expected board");
+    await runMcpOperation(request("save_stickies", { board, expected: null }), createWorkspaceRuntime(), vi.fn());
+    expect(commands()).toEqual([["save_stickies", { board, expected: null }]]);
+    expect((changed.mock.calls[0][0] as CustomEvent).detail).toEqual({ board, previous: null });
+  } finally { window.removeEventListener("octode-mcp-stickies-saved", changed); }
+});
+it("blocks Stickies deletion on Cancel and all writes while drafts are open", async () => {
+  const previous = { notes: [{ id: "note", title: "Keep", color: "yellow", items: [] }], tags: [] };
+  const board = { notes: [], tags: [] };
+  native.confirm.mockResolvedValue(false);
+  await expect(runMcpOperation(request("save_stickies", { board, expected: previous }), createWorkspaceRuntime(), vi.fn())).rejects.toThrow("declined");
+  expect(commands()).toEqual([]);
+  const runtime = createWorkspaceRuntime();
+  runtime.register("drafts", { saveCode: async () => true, flushLayout: async () => {}, hasUnsavedSettings: () => true });
+  await expect(runMcpOperation(request("save_stickies", { board, expected: previous }), runtime, vi.fn())).rejects.toThrow("drafts");
+  expect(commands()).toEqual([]);
+});

@@ -143,7 +143,7 @@ impl McpService {
                 let service = app.state::<McpService>();
                 let runtime = service.runtime.lock().map_err(|e| e.to_string())?;
                 Ok(
-                    json!({"profile":app.config().identifier,"allowActions":runtime.settings.allow_actions,"allowSecrets":runtime.settings.allow_secrets,"domains":["workspace","code","git","notes","vault","api","database","servers","terminal"]}),
+                    json!({"profile":app.config().identifier,"allowActions":runtime.settings.allow_actions,"allowSecrets":runtime.settings.allow_secrets,"domains":["workspace","code","git","stickies","notes","vault","api","database","servers","terminal"]}),
                 )
             }
             _ => call(&app.state::<Store>(), &app.config().identifier, name, args),

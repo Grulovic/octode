@@ -1,3 +1,4 @@
+import type { StickyBoard } from "./stickies";
 import { mcpReviewMessage } from "./mcpReview";
 import { Channel } from "@tauri-apps/api/core";
 import { invoke as nativeInvoke, listProjects } from "./bridge";
@@ -17,7 +18,7 @@ const sessionContexts = new Map<string, { projectId: string; connection: string 
 const ownedSsh = new Set<string>();
 const sshShells = new Set<string>();
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
-const metadataWrites = new Set(["save_tool_document", "save_note", "delete_note", "save_vault", "delete_vault"]);
+const metadataWrites = new Set(["save_stickies", "save_tool_document", "save_note", "delete_note", "save_vault", "delete_vault"]);
 const codeWrites = new Set(["save_file", "file_action", "git_action"]);
 
 export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRuntime, openProject: (project: Project) => void): Promise<unknown> {
@@ -26,7 +27,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
   const string = (key: string) => { const value = args[key]; if (typeof value !== "string" || !value) throw new Error(`Missing ${key}`); return value; };
   const check = () => {
     if (Date.now() > request.expiresAt) throw new Error("MCP request expired before execution. Nothing was started.");
-    if (metadataWrites.has(action) && runtime.hasUnsavedSettings()) throw new Error("Save or discard open tool, Note, Vault and row drafts before changing saved metadata through MCP.");
+    if (metadataWrites.has(action) && runtime.hasUnsavedSettings()) throw new Error("Save or discard open Stickies, tool, Note, Vault and row drafts before changing saved metadata through MCP.");
     if (codeWrites.has(action) && runtime.hasUnsavedCode()) throw new Error("Wait for Code autosave or resolve failed saves/conflicts before changing files through MCP.");
     if (action.startsWith("database_") && !["database_connected", "database_metadata", "database_row_plan"].includes(action)) {
       const states = readMcpState();
@@ -57,7 +58,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
   let result: unknown;
   if (action === "live_state") {
     const projectId = typeof args.projectId === "string" ? args.projectId : undefined;
-    result = { workspaces: readMcpState(projectId), notes: notesForBackup(), vaultDrafts: vaultsForBackup([], true), tools: projectId ? Object.fromEntries((["api", "servers", "database"] as const).map((tool) => [tool, searchDocument(projectId, tool) ?? null])) : null, terminals: mcpTerminals().filter((item) => !projectId || item.projectId === projectId) };
+    result = { stickies: readMcpState().stickies ?? null, workspaces: readMcpState(projectId), notes: notesForBackup(), vaultDrafts: vaultsForBackup([], true), tools: projectId ? Object.fromEntries((["api", "servers", "database"] as const).map((tool) => [tool, searchDocument(projectId, tool) ?? null])) : null, terminals: mcpTerminals().filter((item) => !projectId || item.projectId === projectId) };
   } else if (action === "open_project") {
     const project = (await listProjects()).find((item) => item.id === string("projectId"));
     if (!project) throw new Error("Project not found");
@@ -128,6 +129,14 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
   } else if (action === "ssh_write") {
     if (!sshShells.has(string("id"))) throw new Error("Only MCP-opened SSH shells accept MCP input");
     result = await invoke(action, args);
+  } else if (action === "save_stickies") {
+    if (!Object.hasOwn(args, "expected")) throw new Error("Read load_stickies and supply the exact expected board, or null when none is saved");
+    const previous = args.expected as StickyBoard | null, next = args.board as StickyBoard;
+    if (!next || !Array.isArray(next.notes) || !Array.isArray(next.tags)) throw new Error("Supply a complete Stickies board");
+    const deleted = previous?.notes.some(note => !next.notes.some(n => n.id === note.id) || note.items.some(item => !next.notes.some(n => n.items.some(i => i.id === item.id)))) || previous?.tags.some(tag => !next.tags.some(t => t.id === tag.id));
+    if (deleted) await review("Codex is asking to delete Stickies notes, list items or custom tags from the board. This cannot be undone. Allow this board update?");
+    result = await invoke("save_stickies", args);
+    emit("octode-mcp-stickies-saved", { board: next, previous });
   } else if (action === "save_note" || action === "delete_note") {
     if (!Object.hasOwn(args, "expectedNote")) throw new Error("Read the saved Note and supply expectedNote, or null for a new Note");
     if (action === "delete_note") await review(`Codex is asking to permanently delete Note “${(args.expectedNote as Note | undefined)?.title || string("id")}”.\n\nThis cannot be undone. Choose Allow action to delete it, or Cancel to keep it.`);

@@ -53,7 +53,7 @@ impl Store {
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])
                 .map_err(|e| e.to_string())?;
         }
-        db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; BEGIN; CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, roots TEXT NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ssh_host_keys (host TEXT NOT NULL, port INTEGER NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(host,port)); CREATE TABLE IF NOT EXISTS workspace_state (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS tool_documents (project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, tool TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(project_id,tool)); CREATE TABLE IF NOT EXISTS code_drafts (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, document TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_vaults (id TEXT PRIMARY KEY, name TEXT NOT NULL, project_id TEXT NOT NULL, revision TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, text TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_note_folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, parent_id TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_note_locations (note_id TEXT PRIMARY KEY REFERENCES global_notes(id) ON DELETE CASCADE, folder_id TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_note_order (note_id TEXT PRIMARY KEY REFERENCES global_notes(id) ON DELETE CASCADE, position INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS project_colors (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, color TEXT NOT NULL); PRAGMA user_version=5; COMMIT;").map_err(|e| e.to_string())?;
+        db.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; BEGIN; CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT NOT NULL, roots TEXT NOT NULL, updated_at INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS ssh_host_keys (host TEXT NOT NULL, port INTEGER NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(host,port)); CREATE TABLE IF NOT EXISTS workspace_state (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, state TEXT NOT NULL); CREATE TABLE IF NOT EXISTS tool_documents (project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, tool TEXT NOT NULL, document TEXT NOT NULL, PRIMARY KEY(project_id,tool)); CREATE TABLE IF NOT EXISTS code_drafts (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, document TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_vaults (id TEXT PRIMARY KEY, name TEXT NOT NULL, project_id TEXT NOT NULL, revision TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_stickies (id INTEGER PRIMARY KEY CHECK(id=1), document TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_notes (id TEXT PRIMARY KEY, title TEXT NOT NULL, text TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_note_folders (id TEXT PRIMARY KEY, name TEXT NOT NULL, parent_id TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_note_locations (note_id TEXT PRIMARY KEY REFERENCES global_notes(id) ON DELETE CASCADE, folder_id TEXT NOT NULL); CREATE TABLE IF NOT EXISTS global_note_order (note_id TEXT PRIMARY KEY REFERENCES global_notes(id) ON DELETE CASCADE, position INTEGER NOT NULL); CREATE TABLE IF NOT EXISTS project_colors (project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, color TEXT NOT NULL); PRAGMA user_version=5; COMMIT;").map_err(|e| e.to_string())?;
         Ok(Self(Mutex::new(db)))
     }
 
@@ -130,13 +130,11 @@ impl Store {
 
     pub fn set_color(&self, id: &str, color: String) -> Result<Project, String> {
         let color = color.to_ascii_lowercase();
-        if ![
-            "#80cbc4", "#68caff", "#bd9df2", "#e6a1cb", "#ff787d", "#fb9551", "#e7d175", "#98d792",
-            "#51c5c5", "#b0bec5",
-        ]
-        .contains(&color.as_str())
+        if color.len() != 7
+            || !color.starts_with('#')
+            || !color[1..].bytes().all(|b| b.is_ascii_hexdigit())
         {
-            return Err("Choose one of the ten project colors".into());
+            return Err("Choose a valid hexadecimal project color".into());
         }
         self.0.lock().map_err(|error| error.to_string())?.execute(
             "INSERT INTO project_colors(project_id,color) VALUES (?1,?2) ON CONFLICT(project_id) DO UPDATE SET color=excluded.color", params![id, color]
@@ -394,9 +392,25 @@ impl Store {
         let mut db = self.0.lock().map_err(|e| e.to_string())?;
         let tx = db.transaction().map_err(|e| e.to_string())?;
         if let Some(expected) = expected {
-            let previous: Option<String> = tx.query_row("SELECT document FROM tool_documents WHERE project_id=?1 AND tool=?2", params![project,tool], |row| row.get(0)).optional().map_err(|e| e.to_string())?;
-            let previous = previous.map(|raw| serde_json::from_str::<serde_json::Value>(&raw).map_err(|e| e.to_string())).transpose()?.unwrap_or(serde_json::Value::Null);
-            if &previous != expected { return Err("Tool settings changed while saving. Read them again before retrying.".into()); }
+            let previous: Option<String> = tx
+                .query_row(
+                    "SELECT document FROM tool_documents WHERE project_id=?1 AND tool=?2",
+                    params![project, tool],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(|e| e.to_string())?;
+            let previous = previous
+                .map(|raw| {
+                    serde_json::from_str::<serde_json::Value>(&raw).map_err(|e| e.to_string())
+                })
+                .transpose()?
+                .unwrap_or(serde_json::Value::Null);
+            if &previous != expected {
+                return Err(
+                    "Tool settings changed while saving. Read them again before retrying.".into(),
+                );
+            }
         }
         tx.execute("INSERT INTO tool_documents(project_id,tool,document) VALUES (?1,?2,?3) ON CONFLICT(project_id,tool) DO UPDATE SET document=excluded.document",params![project,tool,raw]).map_err(|e|e.to_string())?;
         tx.commit().map_err(|e| e.to_string())?;
@@ -450,16 +464,36 @@ mod tests {
     #[test]
     fn mcp_tool_save_checks_baseline_inside_transaction() {
         let store = Store::open(Path::new(":memory:")).unwrap();
-        let directory = std::env::temp_dir().canonicalize().unwrap().to_string_lossy().into_owned();
+        let directory = std::env::temp_dir()
+            .canonicalize()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         let project = store.create("MCP fixture".into(), vec![directory]).unwrap();
         let original = serde_json::json!({"version":1,"requests":[],"environments":[]});
-        store.save_tool_checked(&project.id,"api",&original,Some(&serde_json::Value::Null)).unwrap();
+        store
+            .save_tool_checked(
+                &project.id,
+                "api",
+                &original,
+                Some(&serde_json::Value::Null),
+            )
+            .unwrap();
         let changed = serde_json::json!({"version":1,"requests":[],"environments":[],"folders":[]});
-        assert!(store.save_tool_checked(&project.id,"api",&changed,Some(&serde_json::Value::Null)).is_err());
-        assert_eq!(store.load_tool(&project.id,"api").unwrap(),Some(original.clone()));
-        store.save_tool_checked(&project.id,"api",&changed,Some(&original)).unwrap();
-        assert!(store.save_tool_checked(&project.id,"api",&original,Some(&original)).is_err());
-        assert_eq!(store.load_tool(&project.id,"api").unwrap(),Some(changed));
+        assert!(store
+            .save_tool_checked(&project.id, "api", &changed, Some(&serde_json::Value::Null))
+            .is_err());
+        assert_eq!(
+            store.load_tool(&project.id, "api").unwrap(),
+            Some(original.clone())
+        );
+        store
+            .save_tool_checked(&project.id, "api", &changed, Some(&original))
+            .unwrap();
+        assert!(store
+            .save_tool_checked(&project.id, "api", &original, Some(&original))
+            .is_err());
+        assert_eq!(store.load_tool(&project.id, "api").unwrap(), Some(changed));
     }
 
     #[test]
@@ -496,10 +530,12 @@ mod tests {
         store.set_color(&project.id, "#68caff".into()).unwrap();
         assert_eq!(store.get(&project.id).unwrap().color, "#68caff");
         assert!(store.set_color(&project.id, "red;bad".into()).is_err());
+        store.set_color(&project.id, "#123ABC".into()).unwrap();
+        assert_eq!(store.get(&project.id).unwrap().color, "#123abc");
         let updated = store
             .update(&project.id, "Renamed".into(), project.roots)
             .unwrap();
-        assert_eq!(updated.color, "#68caff");
+        assert_eq!(updated.color, "#123abc");
     }
     #[test]
     fn tool_documents_are_scoped_by_project_and_tool() {

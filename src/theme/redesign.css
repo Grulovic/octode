@@ -658,3 +658,8 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
   color: var(--oc-accent);
   background: var(--oc-selection);
 }
+
+.app-shell .project-custom-color { position:relative; display:inline-flex; flex:0 0 26px; align-items:center; justify-content:center; width:26px; height:26px; border-radius:50%; background:conic-gradient(#e6a1cb,#bd9df2,#68caff,#98d792,#e7d175,#fb9551,#ff787d,#e6a1cb); cursor:pointer; }
+.app-shell .project-custom-color > svg { pointer-events:none; color:#131518; }
+.app-shell .project-custom-color input[type=color] { position:absolute; inset:0; width:100%; height:100%; min-height:0; padding:0; opacity:0; cursor:pointer; }
+.app-shell .project-custom-color:is(:focus-within,[data-selected=true]) { outline:2px solid var(--project-color,var(--oc-accent)); outline-offset:3px; }

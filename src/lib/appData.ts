@@ -1,3 +1,4 @@
+import { waitForPendingToolSaves } from "./toolSaves";
 import { vaultsForBackup, type VaultDocument } from "./vaults";
 import { notesForBackup, type Note } from "./notes";
 import { desktop, invoke } from "./bridge";
@@ -27,6 +28,7 @@ export function parseAppData(raw: string): Backup {
 export async function exportAppData(includeCredentials = true) {
   if (!desktop) throw new Error("Open the desktop app to export app data.");
   return exportText(async () => {
+    if (!(await waitForPendingToolSaves())) throw new Error("A pending save failed. Retry it before exporting app data.");
     const data = await invoke<Omit<Backup, "preferences">>("export_app_data", { includeCredentials });
     return JSON.stringify({ ...data, vaults: vaultsForBackup(data.vaults ?? [], includeCredentials), ...notesForBackup(), preferences: appPreferences() }, null, 2);
   }, `octode-app-data-${new Date().toISOString().slice(0, 10)}.json`, "Export app data");

@@ -20,3 +20,13 @@ it("keeps saved selector colors and gives every light accent readable text contr
     if (color !== "#b0bec5") expect(Math.max(...channels) - Math.min(...channels)).toBeGreaterThan(80);
   }
 });
+
+it("preserves custom hex colors and derives a readable light accent", () => {
+  expect(projectColor('#123ABC')).toBe('#123abc');
+  expect(projectColor('red;bad')).toBe(projectColors[0][1]);
+  for (const color of ['#ffffff', '#000000', '#123abc', '#feee22']) {
+    const accent = lightProjectAccent(color);
+    expect((luminance('#f1f3f5') + .05) / (luminance(accent) + .05)).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(projectAccentTokens('#123abc')['--oc-accent-ink']).toBe('#eceef2');
+});

@@ -1,3 +1,4 @@
+import type { Editor } from "@tiptap/core";
 // @vitest-environment jsdom
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -42,6 +43,11 @@ const addApiItem = async (kind: "request" | "folder") => {
   await click(`[role="option"][data-index="${kind === "request" ? 1 : 2}"]`);
 };
 const type = async (selector: string, value: string) => {
+  const rich = selector.includes("[contenteditable]") ? await waitFor(() => document.querySelector<HTMLElement & { editor: Editor }>(selector)) : null;
+  if (rich?.getAttribute("contenteditable") === "true") {
+    await act(async () => { rich.editor.commands.setContent({ type: "doc", content: [{ type: "paragraph", content: value ? [{ type: "text", text: value }] : [] }] }); });
+    return;
+  }
   const input = await waitFor(() =>
     document.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector),
   );
@@ -1072,7 +1078,7 @@ describe("browser sandbox workflows", () => {
       document.querySelector('[aria-label="Edit environment"]'),
     ).toBeNull();
   });
-  it("shows saved project colors on cards and breadcrumbs and offers ten edit choices", async () => {
+  it("shows saved project colors on cards and breadcrumbs and offers ten preset colors and a custom picker", async () => {
     await act(async () => root.unmount());
     vi.spyOn(bridge, "listProjects").mockResolvedValue([
       { ...bridge.previewProject, color: "#68caff" },
@@ -1093,6 +1099,9 @@ describe("browser sandbox workflows", () => {
         .querySelector('[aria-label="Blue"]')
         ?.getAttribute("aria-pressed"),
     ).toBe("true");
+    expect(document.querySelector('.project-colors > :last-child input[type=color]')?.getAttribute('aria-label')).toBe('Custom project color');
+    await type('[aria-label="Custom project color"]', '#123abc');
+    expect((document.querySelector('.project-custom-color') as HTMLElement).style.background).toBe('rgb(18, 58, 188)');
     await click('[aria-label="Close"]');
     await click(".project-card");
     await waitFor(() => document.querySelector(".tree-root"));
@@ -2807,7 +2816,7 @@ it("Replace import refuses unsaved Notes and parked API drafts before applying t
   const replace = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Import and replace")!;
   await act(async () => replace.click());
   expect(apply).not.toHaveBeenCalled();
-  expect(document.querySelector('.settings-modal [role="alert"]')?.textContent).toContain("Save or discard unsaved Notes");
+  expect(document.querySelector('.settings-modal [role="alert"]')?.textContent).toContain("Save or discard unsaved Stickies, Notes");
   await click('[aria-label="Notes"]');
   expect(document.querySelector<HTMLInputElement>('[aria-label="Note title"]')?.value).toBe("Unsaved replacement guard");
   await click('.notes-main .primary-button');
@@ -2886,4 +2895,100 @@ it("navigates out of Settings by rail and shortcuts while retaining unsaved pref
   await press("s");
   expect(settingsPage().style.display).not.toBe("none");
   expect(JSON.parse(localStorage.getItem("octode-editor-settings")!).fontSize).toBe(19);
+});
+
+it("opens Stickies and Vault with Cmd/Ctrl+7/8 in rail order from home, projects and Settings", async () => {
+  expect(Array.from(document.querySelectorAll('.rail-bottom > button')).slice(0, 3).map(button => button.getAttribute("aria-label"))).toEqual(["Notes", "Stickies", "Vault"]);
+  for (const modifiers of [{ metaKey: true }, { ctrlKey: true }]) {
+    await click('[aria-label="Notes"]');
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "7", ...modifiers, bubbles: true, cancelable: true })));
+    expect(document.querySelector('.stickies-workspace')).not.toBeNull();
+    expect(document.querySelector('.rail [aria-label="Stickies"]')?.classList.contains("active")).toBe(true);
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "8", ...modifiers, bubbles: true, cancelable: true })));
+    expect(document.querySelector('.main-workspace')?.classList.contains("vault-open")).toBe(true);
+    expect(document.querySelector('.rail [aria-label="Vault"]')?.classList.contains("active")).toBe(true);
+  }
+  await enterCode();
+  await click('.rail [aria-label="Settings"]');
+  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "7", metaKey: true, bubbles: true, cancelable: true })));
+  expect(document.querySelector('.main-workspace')?.classList.contains("stickies-open")).toBe(true);
+  expect(document.querySelector('.rail [aria-label="Stickies"]')?.classList.contains("active")).toBe(true);
+  await click('.rail [aria-label="Settings"]');
+  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "8", metaKey: true, bubbles: true, cancelable: true })));
+  expect(document.querySelector('.main-workspace')?.classList.contains("vault-open")).toBe(true);
+});
+
+it("switches Stickies to a persistent compact list while retaining edits, tags, ordering and board widths", async () => {
+  await click('[aria-label="Stickies"]');
+  await click('.stickies-actions button');
+  await type('.sticky-heading input', 'First');
+  await type('.sticky-row [contenteditable]', 'Keep my task');
+  const editor = document.querySelector('.sticky-row [contenteditable]');
+  await click('.stickies-actions button[aria-pressed]');
+  expect(document.querySelector('.stickies-list-view')).not.toBeNull();
+  expect(document.querySelector('.sticky-row [contenteditable]')).toBe(editor);
+  await click('.sticky-tag');
+  await click('[role="option"][data-index="1"]');
+  await click('.stickies-actions button');
+  await type('.sticky-card:last-child .sticky-heading input', 'Second');
+  await act(async () => document.querySelector('[aria-label="Move Second"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
+  expect(Array.from(document.querySelectorAll('.stickies-list-tabs [role="tab"] > span:nth-child(2)')).map(tab => tab.textContent)).toEqual(['Second', 'First']);
+  expect(document.querySelectorAll('.sticky-card:not([hidden])')).toHaveLength(1);
+  await click('.stickies-list-tabs [role="tab"]:last-child');
+  expect(document.querySelector<HTMLElement>('.sticky-card:not([hidden]) [contenteditable]')?.textContent).toBe('Keep my task');
+  await act(async () => document.querySelector('[aria-label="Resize First"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+  await click('[aria-label="Notes"]');
+  await click('[aria-label="Stickies"]');
+  expect(document.querySelector('.stickies-list-view')).not.toBeNull();
+  expect(localStorage.getItem('octode-stickies-list-width')).toBe('820');
+  await click('.stickies-actions button[aria-pressed]');
+  expect(document.querySelector('.stickies-list-view')).toBeNull();
+  expect(document.querySelector<HTMLElement>('.sticky-card:last-child [contenteditable]')?.textContent).toBe('Keep my task');
+  expect(document.querySelector('.sticky-card:last-child .sticky-tag')?.textContent).toContain('Testing');
+  expect((document.querySelector('.sticky-card:last-child') as HTMLElement).style.getPropertyValue('--sticky-width')).toBe('370px');
+});
+
+it("keeps Stickies global, autosaves lists, supports nesting and hides closed items", async () => {
+  await click('[aria-label="Stickies"]');
+  await click('.stickies-toolbar .stickies-actions button');
+  await type('.sticky-heading input', 'Release checklist');
+  await type('.sticky-row [contenteditable]', 'Ship it');
+  await click('.sticky-add-item');
+  const rows = document.querySelectorAll('.sticky-row');
+  await act(async () => rows[1].querySelector('[contenteditable]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })));
+  expect((rows[1].querySelector('.sticky-item-main') as HTMLElement).style.paddingLeft).toBe('18px');
+  await click('.sticky-row .sticky-tag');
+  await click('[role="option"][data-index="3"]');
+  // A closed parent stays visible as context for its open child.
+  expect(document.querySelectorAll('.sticky-row')).toHaveLength(2);
+  await click('.sticky-row:nth-child(2) .sticky-tag');
+  await click('[role="option"][data-index="3"]');
+  expect(document.querySelectorAll('.sticky-row')).toHaveLength(0);
+  await click('.sticky-footer input');
+  expect(document.querySelectorAll('.sticky-row')).toHaveLength(2);
+  await click('.stickies-actions button:nth-child(2)');
+  await click('.stickies-tags-dialog > button');
+  await type('.stickies-tag-editor:last-of-type input:not([type=color])', 'Blocked');
+  await click('[aria-label="Close tag editor"]');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
+  const saved = JSON.parse(localStorage.getItem('octode-preview-stickies')!);
+  expect(saved.notes[0].title).toBe('Release checklist');
+  expect(saved.notes[0].items[1].depth).toBe(1);
+  expect(saved.tags.at(-1).name).toBe('Blocked');
+  await click('[aria-label="Notes"]');
+  await click('[aria-label="Stickies"]');
+  expect(document.querySelector('.sticky-heading h3')!.textContent).toBe('Release checklist');
+  await act(async () => document.querySelector('[aria-label="Resize Release checklist"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })));
+  expect((document.querySelector('.sticky-card') as HTMLElement).style.getPropertyValue('--sticky-width')).toBe('390px');
+  await click('[aria-label="Edit note"]');
+  expect(document.querySelector('.sticky-colors')).not.toBeNull();
+  await click('[aria-label="Finish editing note"]');
+  expect(document.querySelector('.sticky-colors')).toBeNull();
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
+  expect(JSON.parse(localStorage.getItem('octode-preview-stickies')!).notes[0].width).toBe(390);
+  await click('[aria-label="Notes"]');
+  await click('[aria-label="Stickies"]');
+  expect((document.querySelector('.sticky-card') as HTMLElement).style.getPropertyValue('--sticky-width')).toBe('390px');
+  for (let i = 0; i < 3; i++) await act(async () => document.querySelector('[aria-label="Resize Release checklist"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
+  expect((document.querySelector('.sticky-card') as HTMLElement).style.getPropertyValue('--sticky-width')).toBe('370px');
 });

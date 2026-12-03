@@ -1,3 +1,4 @@
+import StickiesWorkspace, { StickiesProvider, useStickies } from "./components/StickiesWorkspace";
 import CustomSelect from "./components/CustomSelect";
 import McpBridge from "./components/McpBridge";
 import { registerMcpState } from "./lib/mcpState";
@@ -6,7 +7,7 @@ import { VaultProvider, useVaults } from "./components/VaultProvider";
 import WindowLayoutControls from "./components/WindowLayoutControls";
 import { homeTerminalProject } from "./lib/terminalHome";
 import NotesWorkspace, { NotesProvider, useNotes } from "./components/NotesWorkspace";
-import { LockKeyhole, FileText } from "lucide-react";
+import { LockKeyhole, FileText, StickyNote } from "lucide-react";
 import {
   createWorkspaceRuntime,
   type WorkspaceRuntime,
@@ -174,7 +175,7 @@ export default function App() {
     surface.current.replaceChildren(host);
   }, [activeKey, slots]);
   return (
-    <NotesProvider runtime={runtime}><VaultProvider runtime={runtime}>
+    <NotesProvider runtime={runtime}><VaultProvider runtime={runtime}><StickiesProvider runtime={runtime}>
       <McpBridge runtime={runtime} onOpenProject={open} />
       <div className="workspace-surface" ref={surface} />
       {slots.map((slot) =>
@@ -193,7 +194,7 @@ export default function App() {
           slot.key,
         ),
       )}
-    </VaultProvider></NotesProvider>
+    </StickiesProvider></VaultProvider></NotesProvider>
   );
 }
 function WorkspaceApp({
@@ -215,6 +216,7 @@ function WorkspaceApp({
   onProjectRemoved: (id: string) => void;
   runtime: WorkspaceRuntime;
 }) {
+  const stickies = useStickies();
   const notes = useNotes();
   const vault = useVaults();
   const [projects, setProjects] = useState<Project[]>([]);
@@ -292,13 +294,13 @@ function WorkspaceApp({
   const [settings, setSettings] = useState(false);
   const [settingsVisited, setSettingsVisited] = useState(false);
   const openSettings = () => {
-    notes.setVisible(false); vault.setVisible(false);
+    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     setSettingsVisited(true);
     setSettings(true);
   };
   useEffect(() => {
-    if (notes.visible || vault.visible) setSettings(false);
-  }, [notes.visible, vault.visible]);
+    if (notes.visible || stickies.visible || vault.visible) setSettings(false);
+  }, [notes.visible, stickies.visible, vault.visible]);
   const [palette, setPalette] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [name, setName] = useState("");
@@ -433,7 +435,7 @@ function WorkspaceApp({
               const { confirm } = await import("@tauri-apps/plugin-dialog");
               if (
                 !(await confirm(
-                  "Discard unsaved Vault, notes, Server, Database, or API settings and pending database row edits in open projects, and close Octode? Code recovery drafts are kept when backup succeeds.",
+                  "Discard unsaved Stickies, Vault, notes, Server, Database, or API settings and pending database row edits in open projects, and close Octode? Code recovery drafts are kept when backup succeeds.",
                   { title: "Unsaved changes", kind: "warning" },
                 ))
               )
@@ -493,7 +495,7 @@ function WorkspaceApp({
         const target = event.target instanceof Element ? event.target : null;
         if (
           event.defaultPrevented || event.repeat || event.isComposing ||
-          settings || notes.visible || vault.visible || terminal.value.visible ||
+          settings || notes.visible || stickies.visible || vault.visible || terminal.value.visible ||
           document.querySelector('[aria-modal="true"]') ||
           target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"]') ||
           !/^[1-9]$/.test(event.key)
@@ -519,8 +521,17 @@ function WorkspaceApp({
         openSettings();
         return;
       }
+      if ((event.key === "7" || event.key === "8") && !event.altKey && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.dispatchEvent(new Event("octode-dismiss-popovers"));
+        setSettings(false);
+        if (event.key === "7") stickies.setVisible(true);
+        else vault.setVisible(true);
+        return;
+      }
       if (!project) {
-        if (event.key === "0") { event.preventDefault(); setSettings(false); notes.setVisible(false); vault.setVisible(false); }
+        if (event.key === "0") { event.preventDefault(); setSettings(false); notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false); }
         return;
       }
       const destination = tools.find(
@@ -528,7 +539,7 @@ function WorkspaceApp({
       );
       if (destination) {
         setSettings(false);
-        notes.setVisible(false); vault.setVisible(false);
+        notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
         event.preventDefault();
         setTool(destination.id);
         updateSession({ tool: destination.id });
@@ -544,7 +555,7 @@ function WorkspaceApp({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, active, projects, query, settings, notes.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
+  }, [project, active, projects, query, settings, notes.visible, stickies.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
 
   useEffect(() => {
     if (tool === "api" || tool === "servers" || tool === "database")
@@ -552,14 +563,14 @@ function WorkspaceApp({
   }, [tool]);
   const navigate = (next: Tool) => {
     setSettings(false);
-    notes.setVisible(false); vault.setVisible(false);
+    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     setTool(next);
     updateSession({ tool: next });
     if (next === "code") setCodeVisited(true);
   };
   const leaveProject = async () => {
     setSettings(false);
-    notes.setVisible(false); vault.setVisible(false);
+    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     // Switching parks the live workspace. Nothing is discarded or disconnected.
     if (codeAutosave.current) await codeAutosave.current();
     await flushSession();
@@ -570,7 +581,7 @@ function WorkspaceApp({
   };
   const showProjects = () => {
     setSettings(false);
-    notes.setVisible(false); vault.setVisible(false);
+    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     if (project) void leaveProject().catch((reason) => setError(String(reason)));
     else {
       setEverywhere(false);
@@ -589,7 +600,7 @@ function WorkspaceApp({
         hasUnsavedSettings: runtime.hasUnsavedSettings,
         confirmDiscard: async () =>
           (await import("./components/ToolLayout")).confirmAction(
-            "Discard unsaved Vault, notes, Server, Database, or API settings and pending database row edits in open projects, and restart Octode?",
+            "Discard unsaved Stickies, Vault, notes, Server, Database, or API settings and pending database row edits in open projects, and restart Octode?",
           ),
         flushLayout: runtime.flushAllLayouts,
       });
@@ -611,7 +622,7 @@ function WorkspaceApp({
       }
       if (desktop) await invoke("activate_project", { projectId: next.id });
       localStorage.setItem("octode-active-project", next.id);
-      notes.setVisible(false); vault.setVisible(false);
+      notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
       setEverywhere(false);
       window.dispatchEvent(new Event("octode-dismiss-popovers"));
       onOpenProject(next);
@@ -681,7 +692,7 @@ function WorkspaceApp({
               <button
                 className="projects-navigation"
                 aria-label="Back to projects"
-                aria-current={!project && !settings && !notes.visible && !vault.visible ? "page" : undefined}
+                aria-current={!project && !settings && !notes.visible && !stickies.visible && !vault.visible ? "page" : undefined}
                 onClick={showProjects}
               >
                 <Grid2X2 size={14} />
@@ -715,7 +726,7 @@ function WorkspaceApp({
                     )}
                   </CustomSelect>
                   <span className="project-nav-controls" ref={setBreadcrumbHost} />
-                  {(settings || notes.visible || vault.visible || tool !== "home") && (
+                  {(settings || notes.visible || stickies.visible || vault.visible || tool !== "home") && (
                     <>
                       <span
                         className="project-nav-separator"
@@ -724,13 +735,14 @@ function WorkspaceApp({
                         /
                       </span>
                       <span className="project-nav-tool" aria-current="page">
-                        {settings ? "Settings" : vault.visible ? "Vault" : notes.visible ? "Notes" : tools.find((item) => item.id === tool)?.title}
+                        {settings ? "Settings" : stickies.visible ? "Stickies" : vault.visible ? "Vault" : notes.visible ? "Notes" : tools.find((item) => item.id === tool)?.title}
                       </span>
                     </>
                   )}
                 </>
               )}
               {!project && settings && <span className="project-nav-tool" aria-current="page">/ Settings</span>}
+              {!project && stickies.visible && <span className="project-nav-tool" aria-current="page">/ Stickies</span>}
               {!project && vault.visible && <span className="project-nav-tool" aria-current="page">/ Vault</span>}
               {!project && notes.visible && <span className="project-nav-tool" aria-current="page">/ Notes</span>}
             </nav>
@@ -766,7 +778,7 @@ function WorkspaceApp({
                       : undefined
                   }
                   title={`${item.title} (${modifier}${item.number})`}
-                  className={`rail-button ${tool === item.id && project && !notes.visible && !vault.visible && !settings ? "active" : ""}`}
+                  className={`rail-button ${tool === item.id && project && !notes.visible && !stickies.visible && !vault.visible && !settings ? "active" : ""}`}
                   onClick={() => navigate(item.id)}
                 >
                   <span className="rail-icon-box">
@@ -799,10 +811,11 @@ function WorkspaceApp({
               </Fragment>
             ))}
             <div className="rail-bottom">
-              <button className={`rail-button ${vault.visible && !settings ? "active" : ""}`} aria-label="Vault" title="Vault" onClick={() => { setSettings(false); vault.setVisible(true); }}><span className="rail-icon-box"><LockKeyhole size={20}/>{vault.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved vault"/>}</span></button>
               <button className={`rail-button ${notes.visible && !settings ? "active" : ""}`} aria-label="Notes" title={`Notes (${modifier}6)`} onClick={() => { setSettings(false); notes.setVisible(true); }}>
                 <span className="rail-icon-box"><FileText size={20} />{notes.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved notes" />}</span>
               </button>
+              <button className={`rail-button ${stickies.visible && !settings ? "active" : ""}`} aria-label="Stickies" title={`Stickies (${modifier}7)`} onClick={() => { setSettings(false); stickies.setVisible(true); }}><span className="rail-icon-box"><StickyNote size={20}/></span></button>
+              <button className={`rail-button ${vault.visible && !settings ? "active" : ""}`} aria-label="Vault" title={`Vault (${modifier}8)`} onClick={() => { setSettings(false); vault.setVisible(true); }}><span className="rail-icon-box"><LockKeyhole size={20}/>{vault.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved vault"/>}</span></button>
               <button
                 className={`rail-button ${settings ? "active" : ""}`}
                 title="Settings (Cmd/Ctrl+,)"
@@ -821,7 +834,7 @@ function WorkspaceApp({
               </button>
               <button
                 className={
-                  (!project || tool === "home") && !notes.visible && !vault.visible && !settings
+                  (!project || tool === "home") && !notes.visible && !stickies.visible && !vault.visible && !settings
                     ? "rail-button active"
                     : "rail-button"
                 }
@@ -829,7 +842,7 @@ function WorkspaceApp({
                 aria-label="Workspace home"
                 onClick={() => {
                   setSettings(false);
-                  notes.setVisible(false); vault.setVisible(false);
+                  notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
                   if (project)
                     void leaveProject().catch((reason) =>
                       setError(String(reason)),
@@ -842,7 +855,7 @@ function WorkspaceApp({
           </nav>
           <main
             className={
-              settings ? "main-workspace settings-open" : vault.visible ? "main-workspace vault-open" : notes.visible ? "main-workspace notes-open" : project && tool !== "home" ? "main-workspace" : terminal.value.visible ? "main-workspace main-home terminal-home-open" : "main-home"
+              settings ? "main-workspace settings-open" : stickies.visible ? "main-workspace stickies-open" : vault.visible ? "main-workspace vault-open" : notes.visible ? "main-workspace notes-open" : project && tool !== "home" ? "main-workspace" : terminal.value.visible ? "main-workspace main-home terminal-home-open" : "main-home"
             }
           >
             {activeError && (
@@ -974,7 +987,7 @@ function WorkspaceApp({
                         onSessionChange={updateSession}
                         onDirtyChange={onDirtyChange}
                         onAutosaveReady={onAutosaveReady}
-                        visible={active && tool === "code" && !notes.visible && !vault.visible && !settings}
+                        visible={active && tool === "code" && !notes.visible && !stickies.visible && !vault.visible && !settings}
                         onError={codeError}
                       />
                     </Suspense>
@@ -991,7 +1004,7 @@ function WorkspaceApp({
                       <ApiWorkspace
                         searchTarget={searchTarget}
                         project={project}
-                        visible={active && tool === "api" && !notes.visible && !vault.visible && !settings}
+                        visible={active && tool === "api" && !notes.visible && !stickies.visible && !vault.visible && !settings}
                         onError={apiError}
                         onDirty={apiDirty}
                       />
@@ -1013,7 +1026,7 @@ function WorkspaceApp({
                         }}
                         searchTarget={searchTarget}
                         project={project}
-                        visible={active && tool === "servers" && !notes.visible && !vault.visible && !settings}
+                        visible={active && tool === "servers" && !notes.visible && !stickies.visible && !vault.visible && !settings}
                         onError={serverError}
                         onDirty={serversDirty}
                       />
@@ -1033,7 +1046,7 @@ function WorkspaceApp({
                       <DatabaseWorkspace
                         searchTarget={searchTarget}
                         project={project}
-                        visible={active && tool === "database" && !notes.visible && !vault.visible && !settings}
+                        visible={active && tool === "database" && !notes.visible && !stickies.visible && !vault.visible && !settings}
                         onError={databaseError}
                         onDirty={databaseDirty}
                       />
@@ -1042,13 +1055,14 @@ function WorkspaceApp({
                 )}
               </>
             )}
+            {active && stickies.visible && <StickiesWorkspace />}
             {active && vault.visible && <VaultWorkspace />}
             {active && notes.visible && <NotesWorkspace />}
             {settingsVisited && (
               <Suspense fallback={null}>
                 <SettingsModal visible={settings && active} beforeReplace={async () => {
                   if (!(await runtime.saveAllCode(true)) || !(await waitForPendingToolSaves())) throw new Error("A save failed. Resolve it before replacing app data.");
-                  if (runtime.hasUnsavedSettings()) throw new Error("Save or discard unsaved Notes, Vault, Server, Database, and API settings and pending database row edits in every open project before replacing app data.");
+                  if (runtime.hasUnsavedSettings()) throw new Error("Save or discard unsaved Stickies, Notes, Vault, Server, Database, and API settings and pending database row edits in every open project before replacing app data.");
                   await runtime.flushAllLayouts();
                 }} />
               </Suspense>
@@ -1084,7 +1098,7 @@ function WorkspaceApp({
               <RotateCcw size={12} />
               {restarting ? "Restarting…" : "Restart"}
             </button>
-            {!desktop && "Browser preview"}<span className="section-status">{settings ? "Settings" : vault.visible ? `Vault · ${vault.saving ? "saving…" : vault.dirty ? "unsaved changes" : "saved"}` : notes.visible ? `Notes · ${notes.saving ? "saving…" : notes.dirty ? "unsaved changes" : "saved"}` : project ? `${tools.find((item) => item.id === tool)?.title ?? "Code"} · ${tool !== "home" && unsaved[tool] ? "unsaved changes" : "saved"}` : "Projects"}</span>
+            {!desktop && "Browser preview"}<span className="section-status">{settings ? "Settings" : stickies.visible ? "Stickies" : vault.visible ? `Vault · ${vault.saving ? "saving…" : vault.dirty ? "unsaved changes" : "saved"}` : notes.visible ? `Notes · ${notes.saving ? "saving…" : notes.dirty ? "unsaved changes" : "saved"}` : project ? `${tools.find((item) => item.id === tool)?.title ?? "Code"} · ${tool !== "home" && unsaved[tool] ? "unsaved changes" : "saved"}` : "Projects"}</span>
           </span>
           <span>
             Octode <span className="muted">/</span> a calmer place to build
@@ -1111,6 +1125,7 @@ function WorkspaceApp({
                 onChange={(event) => setCommandQuery(event.target.value)}
               />
               {[
+                { label: "Open Stickies", disabled: false, run: () => { setSettings(false); stickies.setVisible(true); } },
                 { label: "Open Vault", disabled: false, run: () => { setSettings(false); vault.setVisible(true); } },
                 ...tools.map((item) => ({
                   label: `Open ${item.title}`,
@@ -1212,6 +1227,10 @@ function WorkspaceApp({
                     onClick={() => setColor(value)}
                   />
                 ))}
+                <label className="project-custom-color" title="Custom project color" data-selected={!projectColors.some(([, value]) => value === color)} style={!projectColors.some(([, value]) => value === color) ? { background: color, "--project-color": color } as React.CSSProperties : undefined}>
+                  <input type="color" aria-label="Custom project color" value={color} onChange={event => setColor(event.target.value)} />
+                  <Plus size={13}/>
+                </label>
               </div>
               </div><div className="project-folder-field"><span className="field-label">Folders {roots.length > 0 && <span className="muted">{roots.length}</span>}</span>
               <div className="root-list">
@@ -1324,7 +1343,7 @@ function WorkspaceApp({
 
               <div className="shortcut-columns">
                 {[
-                  {title: "Sections", items: [["Projects", "0"], ["Code", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"]]},
+                  {title: "Sections", items: [["Projects", "0"], ["Code", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"], ["Stickies", "7"], ["Vault", "8"]]},
                   {title: "Git", items: [["Update project", "T"], ["Commit", "K"], ["Commit and push", "Alt K"], ["Push", "Shift K"]]},
                   {title: "Edit & search", items: [["Save current section", "S"], ["New note in Notes", "N"], ["Cycle selected text case", "Option Shift U"], ["Find in file", "F"], ["Quick open file", "P"], ["Search project", "Shift F"], ["Search all sections", "Shift Shift"], ["Close active tab", "W"], ["New tab in focused terminal", "T"], ["Run terminal launch command", "2 2"]]},
                 ].map((group) => <section className="shortcut-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([title, key]) => (

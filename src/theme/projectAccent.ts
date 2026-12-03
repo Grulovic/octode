@@ -1,4 +1,4 @@
-import { projectColor, lightProjectAccent } from "../lib/projectColors";
+import { projectColor, lightProjectAccent, colorLuminance } from "../lib/projectColors";
 import { colors, lightColors } from "./palette";
 
 function mix(accent: string, background: string, weight: number) {
@@ -16,7 +16,7 @@ export function projectAccentTokens(color?: string, theme: "dark" | "light" = "d
   const accent = theme === "light" ? lightProjectAccent(color) : projectColor(color);
   return {
     "--oc-accent": accent,
-    "--oc-accent-ink": colors.accentInk,
+    "--oc-accent-ink": colorLuminance(projectColor(color)) < .3 ? "#eceef2" : colors.accentInk,
     "--oc-accent-tint": `${accent}1f`,
     "--oc-focus-ring": `0 0 0 3px ${accent}40`,
     "--oc-selection": mix(accent, palette.panel, theme === "light" ? 0.18 : 0.14),

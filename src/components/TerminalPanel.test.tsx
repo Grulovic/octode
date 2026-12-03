@@ -412,6 +412,45 @@ it("uses command text as the dropdown title when its optional name is blank", as
   }
 });
 
+it("launches saved commands in named new terminals using the active Code folder, even with no sessions", async () => {
+  const { saveSettings, loadSettings } = await import("../lib/settings");
+  localStorage.clear();
+  saveSettings({ ...loadSettings(), terminalCommands: [{ id: "pwd", name: null, command: "pwd" }, { id: "dev", name: "Dev server", command: "npm run dev" }] });
+  const host = document.createElement("div"), root = createRoot(host);
+  document.body.append(host);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const project = { id: "p", name: "P", roots: ["/api", "/frontend"], updatedAt: 0 };
+  const render = (folder: string) => root.render(<TerminalPanel project={project} initialRoot={folder} visible onError={() => {}} onHide={() => {}} />);
+  const tabs = () => [...host.querySelectorAll<HTMLElement>(".local-terminal-tabs > div")];
+  const chooseCommand = async (label: string) => {
+    await act(async () => host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Run saved command in new terminal"]')!.click());
+    const options = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+    expect(options.map((option) => option.textContent)).toEqual(["pwd", "Dev servernpm run dev"]);
+    await act(async () => options.find((option) => option.textContent === label)!.click());
+  };
+  try {
+    await act(async () => render("/api"));
+    await act(async () => render("/frontend"));
+    await chooseCommand("Dev servernpm run dev");
+    expect(tabs()).toHaveLength(2);
+    expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("api 1");
+    expect(tabs()[1].classList.contains("selected")).toBe(true);
+    expect(tabs()[1].querySelector(".terminal-tab-label")?.textContent).toBe("Dev server");
+    expect(tabs()[1].querySelector("button")?.title).toBe("Dev server\n/frontend");
+    expect(host.querySelectorAll(".local-terminal-session")[1].textContent).toContain("npm run dev");
+    for (const number of [1, 2]) await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="Close terminal ${number}"]`)!.click());
+    expect(tabs()).toHaveLength(0);
+    await chooseCommand("pwd");
+    expect(tabs()).toHaveLength(1);
+    expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("pwd");
+    expect(host.querySelector(".local-terminal-session")?.textContent).toContain("pwd");
+  } finally {
+    confirm.mockRestore();
+    await act(async () => root.unmount());
+    host.remove(); localStorage.clear();
+  }
+});
+
 it("keeps terminal numbers attached to their sessions after dragging and closing tabs", async () => {
   const host = document.createElement("div"); document.body.append(host);
   const root = createRoot(host);
