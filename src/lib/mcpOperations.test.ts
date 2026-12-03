@@ -91,3 +91,13 @@ it("returns readable bounded log output and passes cursors through MCP", async (
   expect(result).toEqual({ text: "ERROR fixture", cursor, reset: true, skipped: false });
   expect(commands()).toEqual([["ssh_log_read", { id: "session", path: "/app/log", cursor }]]);
 });
+
+it("names the active database connection when reviewing row changes without executing on Cancel", async () => {
+  cleanup.push(registerMcpState("database:project", () => ({ sessionId: "session", connectionId: "fixture-db", pendingRows: false })));
+  cleanup.push(registerSearchDocument("project", "database", () => ({ version: 1, connections: [{ id: "fixture-db", name: "Fixture SQLite", engine: "sqlite", file: "/tmp/fixture.sqlite" }], queries: [] }) as unknown as import("../toolTypes").DatabaseDocument));
+  native.confirm.mockResolvedValue(false);
+  await expect(runMcpOperation(request("database_apply_rows", { id: "session", request: { schema: "main", table: "users", changes: [{ kind: "delete", original: { id: "3" } }] } }), createWorkspaceRuntime(), vi.fn())).rejects.toThrow("declined");
+  expect(native.confirm).toHaveBeenCalledWith(expect.stringContaining("Connection: Fixture SQLite (/tmp/fixture.sqlite)"), "Allow action");
+  expect(native.confirm.mock.calls[0][0]).toContain("Table: main.users");
+  expect(commands()).toEqual([]);
+});

@@ -83,7 +83,7 @@ it("keeps command edits local until Save and supports adding, editing, and delet
   expect(loadSettings().terminalCommands).toEqual([]);
 });
 
-it("reorders and sorts commands locally, then saves their dropdown order", async () => {
+it("reorders commands with the left handle and keeps the order local until Save", async () => {
   const { loadSettings, saveSettings } = await import("../lib/settings");
   saveSettings({ ...loadSettings(), terminalCommands: [
     { id: "z", name: "Zebra", command: "echo z" },
@@ -91,20 +91,32 @@ it("reorders and sorts commands locally, then saves their dropdown order", async
     { id: "b", name: "Beta", command: "echo b" },
   ] });
   await act(async () => root.render(<SettingsModal key="ordered" beforeReplace={beforeReplace} />));
-  const action = (label: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+  const handle = () => document.querySelector<HTMLButtonElement>('[aria-label="Reorder command 1"]')!;
   const order = () => [...document.querySelectorAll<HTMLInputElement>('.settings-command-list input[aria-label$=" text"]')].map((input) => input.value);
-  expect(action("Move command 1 up").disabled).toBe(true);
-  expect(action("Move command 3 down").disabled).toBe(true);
-  await act(async () => action("Move command 1 down").click());
-  expect(order()).toEqual(["echo a", "echo z", "echo b"]);
-  expect(loadSettings().terminalCommands.map((item) => item.id)).toEqual(["z", "a", "b"]);
-  await act(async () => action("Move command 3 up").click());
-  await click("Save settings");
-  expect(loadSettings().terminalCommands.map((item) => item.id)).toEqual(["a", "b", "z"]);
-  await act(async () => action("Sort commands alphabetically").click());
-  expect(order()).toEqual(["echo b", "echo a", "echo z"]);
-  await click("Save settings");
-  expect(loadSettings().terminalCommands.map((item) => item.id)).toEqual(["b", "a", "z"]);
+  expect(document.querySelector('[aria-label="Sort commands alphabetically"]')).toBeNull();
+  handle().setPointerCapture = vi.fn();
+  const target = document.querySelector<HTMLElement>('[data-command-id="b"]')!;
+  const original = document.elementFromPoint;
+  document.elementFromPoint = vi.fn().mockReturnValue(target);
+  const pointer = (type: string) => {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: 50, clientY: 100 });
+    Object.defineProperty(event, "pointerId", { value: 1 });
+    return event;
+  };
+  try {
+    await act(async () => handle().dispatchEvent(pointer("pointerdown")));
+    await act(async () => handle().dispatchEvent(pointer("pointermove")));
+    expect(target.classList.contains("is-drop-target")).toBe(true);
+    expect(order()).toEqual(["echo z", "echo a", "echo b"]);
+    await act(async () => handle().dispatchEvent(pointer("pointerup")));
+    expect(order()).toEqual(["echo a", "echo b", "echo z"]);
+    expect(loadSettings().terminalCommands.map(item => item.id)).toEqual(["z", "a", "b"]);
+    await click("Save settings");
+    expect(loadSettings().terminalCommands.map(item => item.id)).toEqual(["a", "b", "z"]);
+    await act(async () => handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
+    expect(order()).toEqual(["echo b", "echo a", "echo z"]);
+    expect(loadSettings().terminalCommands.map(item => item.id)).toEqual(["a", "b", "z"]);
+  } finally { document.elementFromPoint = original; }
 });
 
 it("keeps the theme local until Save and restores Dark with Reset defaults", async () => {

@@ -3,7 +3,8 @@ import CustomSelect from "./CustomSelect";
 import McpSettings from "./McpSettings";
 import "./settings.css";
 import { useRef, useState } from "react";
-import { Plus, Trash2, ChevronDown, ArrowDownUp, Settings2, Code2, TerminalSquare, Sparkles, Database } from "./DesignIcons";
+import { GripVertical } from "lucide-react";
+import { Plus, Trash2, Settings2, Code2, TerminalSquare, Sparkles, Database } from "./DesignIcons";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import { defaultSettings, loadSettings, saveSettings } from "../lib/settings";
 const sections = [
@@ -39,14 +40,23 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
     }
   };
   useSaveShortcut(visible && !blocked && !pendingImport, save);
-  const moveCommand = (index: number, direction: -1 | 1) => {
+  const [draggingCommand, setDraggingCommand] = useState<string | null>(null);
+  const [dropCommand, setDropCommand] = useState<string | null>(null);
+  const drag = useRef<{ id: string; target: string } | null>(null);
+  const moveCommand = (id: string, target: string) => {
     setValue((previous) => {
-      const next = index + direction;
-      if (next < 0 || next >= previous.terminalCommands.length) return previous;
+      const from = previous.terminalCommands.findIndex((item) => item.id === id);
+      const to = previous.terminalCommands.findIndex((item) => item.id === target);
+      if (from < 0 || to < 0 || from === to) return previous;
       const terminalCommands = [...previous.terminalCommands];
-      [terminalCommands[index], terminalCommands[next]] = [terminalCommands[next], terminalCommands[index]];
+      terminalCommands.splice(to, 0, ...terminalCommands.splice(from, 1));
       return { ...previous, terminalCommands };
     });
+  };
+  const endDrag = () => {
+    drag.current = null;
+    setDraggingCommand(null);
+    setDropCommand(null);
   };
   return (
       <form
@@ -166,19 +176,48 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
         </label>
         <div className="settings-saved-commands" role="group" aria-label="Saved terminal commands">
           <div className="settings-command-heading"><strong>Saved commands</strong><div className="settings-command-actions">
-            <button type="button" aria-label="Sort commands alphabetically" title="Sort by name or command (A–Z)" disabled={value.terminalCommands.length < 2} onClick={() => setValue((previous) => ({ ...previous, terminalCommands: [...previous.terminalCommands].sort((a, b) => (a.name?.trim() || a.command).localeCompare(b.name?.trim() || b.command, undefined, { numeric: true, sensitivity: "base" })) }))}><ArrowDownUp size={14} /></button>
+
             <button type="button" disabled={value.terminalCommands.length >= 100} onClick={() => setValue({ ...value, terminalCommands: [...value.terminalCommands, { id: crypto.randomUUID(), name: "", command: "" }] })}><Plus size={14} />Add command</button>
           </div></div>
-          <p className="settings-note">Run in the current terminal tab. Save settings to keep edits and order.</p>
+          <p className="settings-note">Run in the current terminal tab. Drag the left handle to reorder. Save settings to keep edits and order.</p>
           {!value.terminalCommands.length && <p className="settings-note">No saved commands yet.</p>}
-          {!!value.terminalCommands.length && <div className="settings-command-columns" aria-hidden="true"><span>Name (optional)</span><span>Command</span></div>}
+          {!!value.terminalCommands.length && <div className="settings-command-columns" aria-hidden="true"><span /><span>Name (optional)</span><span>Command</span></div>}
           <div className="settings-command-list">
-          {value.terminalCommands.map((command, index) => <div className="settings-saved-command" key={command.id}>
+          {value.terminalCommands.map((command, index) => <div className={`settings-saved-command${draggingCommand === command.id ? " is-dragging" : ""}${dropCommand === command.id && dropCommand !== draggingCommand ? " is-drop-target" : ""}`} data-command-id={command.id} key={command.id}>
+            <button type="button" className="settings-command-handle" aria-label={`Reorder command ${index + 1}`} title="Drag to reorder · Arrow Up/Down to move"
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                drag.current = { id: command.id, target: command.id };
+                setDraggingCommand(command.id);
+              }}
+              onPointerMove={(event) => {
+                if (!drag.current) return;
+                const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-command-id]");
+                if (row?.dataset.commandId) {
+                  drag.current.target = row.dataset.commandId;
+                  setDropCommand(row.dataset.commandId);
+                }
+                const viewport = content.current;
+                if (viewport) {
+                  const bounds = viewport.getBoundingClientRect();
+                  if (event.clientY > bounds.bottom - 36) viewport.scrollTop += 12;
+                  else if (event.clientY < bounds.top + 36) viewport.scrollTop -= 12;
+                }
+              }}
+              onPointerUp={() => { if (drag.current) moveCommand(drag.current.id, drag.current.target); endDrag(); }}
+              onPointerCancel={endDrag} onLostPointerCapture={endDrag}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") { endDrag(); return; }
+                if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+                event.preventDefault();
+                const target = value.terminalCommands[index + (event.key === "ArrowUp" ? -1 : 1)];
+                if (target) moveCommand(command.id, target.id);
+              }}
+            ><GripVertical size={14} /></button>
             <input aria-label={`Command ${index + 1} name`} title="Name (optional)" type="text" maxLength={100} placeholder="Optional name" value={command.name ?? ""} onChange={(event) => setValue({ ...value, terminalCommands: value.terminalCommands.map((item) => item.id === command.id ? { ...item, name: event.target.value } : item) })} />
             <input aria-label={`Command ${index + 1} text`} title={command.command || "Command"} type="text" maxLength={4096} placeholder="npm run dev" spellCheck={false} autoCorrect="off" autoCapitalize="off" value={command.command} onChange={(event) => setValue({ ...value, terminalCommands: value.terminalCommands.map((item) => item.id === command.id ? { ...item, command: event.target.value } : item) })} />
             <div className="settings-command-row-actions">
-              <button type="button" aria-label={`Move command ${index + 1} up`} title="Move up" disabled={index === 0} onClick={() => moveCommand(index, -1)}><ChevronDown className="settings-command-up" size={12} /></button>
-              <button type="button" aria-label={`Move command ${index + 1} down`} title="Move down" disabled={index === value.terminalCommands.length - 1} onClick={() => moveCommand(index, 1)}><ChevronDown size={12} /></button>
               <button type="button" className="settings-command-delete" aria-label={`Delete command ${index + 1}`} title="Delete command" onClick={() => setValue({ ...value, terminalCommands: value.terminalCommands.filter((item) => item.id !== command.id) })}><Trash2 size={13} /></button>
             </div>
           </div>)}

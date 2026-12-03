@@ -171,6 +171,7 @@ it("defaults to All, scopes before the result limit, preserves queries and suppo
       ),
     ).toEqual(["All", "project-a", "project-b", "Deep search"]);
     await type("Room");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 280)); });
     expect(rows()).toHaveLength(100);
     expect(
       document.querySelector("#everywhere-results")?.textContent,
@@ -198,6 +199,8 @@ it("defaults to All, scopes before the result limit, preserves queries and suppo
     await key("ArrowRight");
     expect(active()).toBe("All");
     await type("Special");
+    expect(rows()).toHaveLength(0);
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 280)); });
     expect(rows()).toHaveLength(1);
     await act(async () =>
       document.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2].click(),
@@ -207,6 +210,7 @@ it("defaults to All, scopes before the result limit, preserves queries and suppo
       document.querySelector(".quick-open-input input"),
     );
     await type("Room");
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 280)); });
     await key("Enter");
     expect(open).toHaveBeenCalledWith(room);
     expect(close).toHaveBeenCalledOnce();

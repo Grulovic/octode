@@ -25,6 +25,12 @@ export default function SearchEverywhere({
 }) {
   const [sections, setSections] = useState<SearchEntry[]>([]);
   const [query, setQuery] = useState("");
+  const [matchingQuery, setMatchingQuery] = useState("");
+  useEffect(() => {
+    if (!query) { setMatchingQuery(""); return; }
+    const timer = setTimeout(() => setMatchingQuery(query), 250);
+    return () => clearTimeout(timer);
+  }, [query]);
   const [scope, setScope] = useState("");
   const scopes = ["", ...project.roots, DEEP_SEARCH];
   const deep = scope === DEEP_SEARCH;
@@ -121,13 +127,13 @@ export default function SearchEverywhere({
           label: filename(match.path),
           kind: "file",
         }))
-      : matchingEntries(
+      : query !== matchingQuery ? [] : matchingEntries(
         [...(index?.entries ?? []), ...sections].filter(
           (entry) => !scope || (!entry.target && entry.root === scope),
         ),
-        query,
+        matchingQuery,
       ),
-    [index, sections, query, scope, deep, deepResults, project.roots],
+    [index, sections, query, matchingQuery, scope, deep, deepResults, project.roots],
   );
   useLayoutEffect(() => {
     const container = list.current;
@@ -305,7 +311,7 @@ export default function SearchEverywhere({
           </button>
         </div>
         <div className="search-everywhere-summary" role="status">
-          {deep ? (deepLoading ? "Searching file contents…" : "File contents · All project folders · Saved files") : loading
+          {deep ? (deepLoading ? "Searching file contents…" : "File contents · All project folders · Saved files") : query !== matchingQuery ? "Searching…" : loading
             ? "Looking through project files and declarations…"
             : scope
               ? `Files · Classes · Functions · ${filename(scope)}`
@@ -322,7 +328,7 @@ export default function SearchEverywhere({
         >
           {!matches.length ? (
             <p>
-              {loading
+              {(!deep && query !== matchingQuery) || loading
                 ? "Preparing search…"
                 : deep && !query.trim()
                   ? "Type text to search inside project files."

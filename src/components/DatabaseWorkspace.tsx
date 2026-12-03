@@ -121,7 +121,7 @@ export default function DatabaseWorkspace({
   const [operationBusy, setBusy] = useState(false);
   const [cellEditing, setCellEditing] = useState(false);
   const mcpEditing = useRef(cellEditing); mcpEditing.current = cellEditing;
-  useEffect(() => registerMcpState(`database:${project.id}`, () => ({ sessionId: sessionRef.current, sshSessionId: sshRef.current, pendingRows: rowDirty.current || mcpEditing.current })), [project.id]);
+  useEffect(() => registerMcpState(`database:${project.id}`, () => ({ sessionId: sessionRef.current, connectionId: selected, sshSessionId: sshRef.current, pendingRows: rowDirty.current || mcpEditing.current })), [project.id, selected]);
   const operation = useRef<string | null>(null);
   const [servers, setServers] = useState<ServerConnection[]>([]);
   const [tables, setTables] = useState<DbTable[]>([]);

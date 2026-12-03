@@ -68,7 +68,7 @@
   .app-shell .settings-workspace .settings-body { padding: 20px; }
   .app-shell .settings-content-section > label { flex-wrap: wrap; gap: 10px; }
   .app-shell .settings-content-section > label > input[type='text'] { width: 100%; }
-  .settings-command-columns, .app-shell .settings-saved-command { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) 72px; }
+  .settings-command-columns, .app-shell .settings-saved-command { grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1.6fr) 22px; }
 }
 .app-shell .settings-workspace input:not([type='checkbox'],[type='file']) {
   min-width: 0;

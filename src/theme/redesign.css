@@ -613,7 +613,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .settings-command-heading button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); }
 .settings-command-actions, .settings-command-row-actions { display: flex; align-items: center; gap: 2px; }
 .app-shell .settings-saved-commands > .settings-note { margin-top: 6px; }
-.settings-command-columns, .app-shell .settings-saved-command { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 72px; gap: 6px; align-items: center; }
+.settings-command-columns, .app-shell .settings-saved-command { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 2fr) 22px; gap: 6px; align-items: center; }
 .settings-command-columns { margin-top: 10px; padding: 0 0 4px; font-size: 10.5px; color: var(--oc-muted); }
 .settings-command-list { max-height: 228px; overflow-y: auto; overscroll-behavior: contain; }
 .app-shell .settings-saved-command { padding: 3px 0; }
@@ -621,7 +621,10 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .settings-command-row-actions > button { display: flex; align-items: center; justify-content: center; width: 22px; height: 26px; padding: 0; border-radius: var(--oc-radius-control); }
 .settings-command-row-actions > button:hover:not(:disabled) { background: var(--oc-surface); }
 .settings-command-row-actions > .settings-command-delete:hover { color: var(--oc-danger); }
-.settings-command-up { transform: rotate(180deg); }
+.app-shell .settings-command-handle { display: flex; align-items: center; justify-content: center; width: 22px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--oc-muted); cursor: grab; touch-action: none; user-select: none; }
+.app-shell .settings-command-handle:active { cursor: grabbing; }
+.app-shell .settings-saved-command.is-dragging { opacity: .55; }
+.app-shell .settings-saved-command.is-drop-target { background: var(--oc-surface); box-shadow: 0 -2px var(--oc-accent); }
 .terminal-command-label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .terminal-command-label small { color: var(--oc-muted); font-family: var(--oc-font-mono); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 

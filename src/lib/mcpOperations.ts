@@ -1,3 +1,4 @@
+import { mcpReviewMessage } from "./mcpReview";
 import { Channel } from "@tauri-apps/api/core";
 import { invoke as nativeInvoke, listProjects } from "./bridge";
 import { searchDocument } from "./searchDocuments";
@@ -12,6 +13,7 @@ import type { ApiDocument, DatabaseDocument, ServerDocument, SavedTool, ToolDocu
 
 export interface McpRequest { id: string; action: string; arguments: Record<string, unknown>; allowSecrets: boolean; expiresAt: number }
 const streams = new Map<string, { text: string; exited: boolean; sessionId: string }>();
+const sessionContexts = new Map<string, { projectId: string; connection: string }>();
 const ownedSsh = new Set<string>();
 const sshShells = new Set<string>();
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -48,7 +50,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
     return structuredClone((searchDocument(projectId, tool) ?? await invoke<T>("load_tool_document", { projectId, tool }))) as T | null;
   };
   const review = async (message: string) => {
-    if (!(await confirmAction(message, "Review Codex action"))) throw new Error("Action declined in Octode. Nothing was started.");
+    if (!(await confirmAction(message, "Allow action"))) throw new Error("Action declined in Octode. Nothing was started.");
     check();
   };
   const emit = (name: string, detail: unknown) => window.dispatchEvent(new CustomEvent(name, { detail }));
@@ -88,6 +90,10 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
     }
     check();
     result = await invoke(action, { projectId: string("projectId"), connection, sshSession: args.sshSession ?? null });
+    if (["ssh_connect", "database_connect"].includes(action) && typeof result === "string") {
+      const address = "engine" in connection && connection.engine === "sqlite" ? connection.file : `${connection.host}:${connection.port}`;
+      sessionContexts.set(result, { projectId: string("projectId"), connection: `${connection.name} (${address})` });
+    }
     if (action === "ssh_connect" && typeof result === "string") ownedSsh.add(result);
   } else if (action === "ssh_log_sources") {
     const doc = await source<ServerDocument>("servers");
@@ -124,7 +130,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
     result = await invoke(action, args);
   } else if (action === "save_note" || action === "delete_note") {
     if (!Object.hasOwn(args, "expectedNote")) throw new Error("Read the saved Note and supply expectedNote, or null for a new Note");
-    if (action === "delete_note") await review(`Permanently delete Note ${string("id")}? This cannot be undone.`);
+    if (action === "delete_note") await review(`Codex is asking to permanently delete Note “${(args.expectedNote as Note | undefined)?.title || string("id")}”.\n\nThis cannot be undone. Choose Allow action to delete it, or Cancel to keep it.`);
     const previous = args.expectedNote as Note | undefined;
     result = await invoke(action === "save_note" ? "mcp_save_note" : "mcp_delete_note", args);
     emit("octode-mcp-note-saved", action === "save_note" ? { note: result, previous } : { deleted: args.id, previous });
@@ -145,7 +151,32 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
     emit("octode-mcp-tool-saved", { projectId: args.projectId, tool: args.tool, document: result });
   } else {
     if (["sftp_mutate", "sftp_transfer", "database_apply_rows", "git_action"].includes(action)) {
-      await review(`Run Codex action ${action}?\n\n${JSON.stringify(redactMcp(args, false), null, 2).slice(0, 6000)}`);
+      const projects = await listProjects();
+      let projectId = typeof args.projectId === "string" ? args.projectId : "";
+      let connectionLabel = "";
+      if (typeof args.id === "string") {
+        const known = sessionContexts.get(args.id);
+        if (known) { projectId = known.projectId; connectionLabel = known.connection; }
+        else {
+          for (const [key, value] of Object.entries(readMcpState())) {
+            const state = value as { sessionId?: string; connectionId?: string; sessions?: Record<string, string> };
+            const database = action === "database_apply_rows";
+            if (!key.startsWith(database ? "database:" : "servers:")) continue;
+            const connectionId = database && state.sessionId === args.id ? state.connectionId
+              : !database ? Object.entries(state.sessions ?? {}).find(([, id]) => id === args.id)?.[0] : undefined;
+            if (!connectionId) continue;
+            projectId = key.slice(key.indexOf(":") + 1);
+            const tool = database ? "database" : "servers";
+            const doc = (searchDocument(projectId, tool) ?? await invoke<DatabaseDocument | ServerDocument>("load_tool_document", { projectId, tool })) as DatabaseDocument | ServerDocument | null;
+            const connection = doc?.connections.find(item => item.id === connectionId);
+            if (connection) connectionLabel = `${connection.name} (${"engine" in connection && connection.engine === "sqlite" ? connection.file : `${connection.host}:${connection.port}`})`;
+            break;
+          }
+        }
+      }
+      const project = projects.find(item => item.id === projectId);
+      const context = [projectId ? `Project: ${project?.name ?? projectId}` : "", connectionLabel ? `Connection: ${connectionLabel}` : typeof args.id === "string" ? `Connection session: ${args.id}` : ""].filter(Boolean).join("\n");
+      await review(mcpReviewMessage(action, args, context));
     }
     if (action === "file_action" && (args.request as { action?: string })?.action === "delete") await review(`Move ${(args.request as { path?: string }).path} to the system Trash?`);
     if (action === "database_query") args.request = { ...(args.request as object), operationId: request.id };
@@ -154,6 +185,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
       args.progress = progress; args.request = { ...(args.request as object), operationId: request.id };
     }
     check(); result = await invoke(action, args);
+    if (action === "ssh_close" || action === "database_close") sessionContexts.delete(string("id"));
     if (action === "ssh_close") {
       ownedSsh.delete(string("id")); sshShells.delete(string("id"));
       for (const [key, stream] of streams) if (stream.sessionId === args.id) streams.delete(key);
