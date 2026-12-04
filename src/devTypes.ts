@@ -23,6 +23,8 @@ export interface GitEntry {
 }
 export interface GitCommit {
   hash: string;
+  parents?: string[];
+  references?: string;
   subject: string;
   author: string;
   date: string;

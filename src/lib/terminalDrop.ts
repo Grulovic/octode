@@ -123,7 +123,10 @@ export function installFilePathDrop(
               options.onHover(false);
               return;
             }
-            const scale = window.devicePixelRatio || 1,
+            // Wry's macOS backend forwards NSDraggingInfo coordinates in
+            // logical screen points, despite Tauri typing them as physical.
+            // Other backends report physical pixels and need DPI conversion.
+            const scale = /mac/i.test(navigator.platform) ? 1 : window.devicePixelRatio || 1,
               x = payload.position.x / scale,
               y = payload.position.y / scale;
             const rect = element.getBoundingClientRect();

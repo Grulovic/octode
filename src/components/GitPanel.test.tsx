@@ -350,8 +350,8 @@ it("keeps Commit local and disables Commit and Push when no remote is configured
 });
 
 it.each([
-  ["Select all", "stage-many", " ", "M"],
-  ["Deselect all", "unstage-many", "M", " "],
+  ["Stage all changes", "stage-many", " ", "M"],
+  ["Unstage all changes", "unstage-many", "M", " "],
 ])(
   "%s applies to every file in its group, excluding conflicts",
   async (label, action, index, worktree) => {
@@ -370,9 +370,7 @@ it.each([
       return "Done";
     });
     await act(async () => root.render(<GitPanel {...props} />));
-    const button = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === label,
-    )!;
+    const button = document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
     expect(button.disabled).toBe(false);
     await act(async () => button.click());
     const requests = harness.invoke.mock.calls.filter(
@@ -387,10 +385,9 @@ it.each([
         request: { action, expectedHead: "abc" },
       });
     }
-    expect(button.disabled).toBe(true);
-    expect(document.querySelectorAll(".git-group-heading button:not([aria-expanded])")).toHaveLength(
-      2,
-    );
+    expect(button.disabled).toBe(false);
+    expect(button.checked).toBe(action === "stage-many");
+    expect(document.querySelectorAll(".git-group-heading .git-stage-checkbox")).toHaveLength(1);
   },
 );
 
@@ -407,7 +404,7 @@ it("opens a diff in the editor host while keeping staging controls available", a
   expect(editorHost.querySelector('[aria-label="Git diff"]')?.getAttribute("aria-modal")).toBeNull();
   expect(editorHost.querySelector('[aria-label="Git diff"]')).not.toBeNull();
   expect(editorHost.querySelector('[aria-label="Repository controls"]')).not.toBeNull();
-  expect(document.querySelector(".git-group-heading button:not([aria-expanded])")).not.toBeNull();
+  expect(document.querySelector(".git-group-heading .git-stage-checkbox")).not.toBeNull();
   await act(async () => closeActiveTab());
   expect(editorHost.querySelector('[aria-label="Git diff"]')).toBeNull();
 });
@@ -426,7 +423,7 @@ it("opens a conflict in the same editor pane and replaces it when a diff is sele
   const editorHost = document.createElement("section");
   document.body.append(editorHost);
   await act(async () => root.render(<GitPanel {...props} overlayHost={editorHost} renderMerge={() => "Result editor"} />));
-  const [conflict, change] = document.querySelectorAll<HTMLButtonElement>(".git-change > button:first-child");
+  const [conflict, change] = document.querySelectorAll<HTMLButtonElement>(".git-change > .git-file-select");
   await act(async () => conflict.click());
   expect(editorHost.querySelector('[aria-label="Merge conflict"]')?.textContent).toContain("Result editor");
   expect(conflict.getAttribute("aria-pressed")).toBe("true");
@@ -443,13 +440,21 @@ it("renders recent commits as read-only per-file before/after comparisons", asyn
     return original(command, args);
   });
   await act(async () => root.render(<GitPanel {...props} />));
-  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Git sidebar view"] > button:nth-child(2)')!.click());
   await act(async () => document.querySelector<HTMLButtonElement>(".git-history")!.click());
   const dialog = document.querySelector('[aria-label="Git diff"]')!;
   expect(dialog.querySelector('[aria-label="Code changes before and after"]')).not.toBeNull();
   expect(dialog.textContent).toContain("example.ts");
   expect(dialog.textContent).toContain("oldValue"); expect(dialog.textContent).toContain("newValue");
+  expect(document.querySelectorAll(".git-commit-file-row")).toHaveLength(2);
+  const previousReview = dialog.querySelector<HTMLElement>(".git-hunk-review")!;
+  previousReview.scrollTop = 240;
+  await act(async () => document.querySelectorAll<HTMLButtonElement>(".git-commit-file-row")[1].click());
+  expect(dialog.querySelector(".git-hunk-review")).not.toBe(previousReview);
+  expect(dialog.querySelector<HTMLElement>(".git-hunk-review")!.scrollTop).toBe(0);
   expect(dialog.textContent).toContain("Binary files");
+  expect(dialog.textContent).not.toContain("oldValue");
+  expect(document.querySelector(".git-history[aria-pressed='true']")).not.toBeNull();
+  expect(document.querySelector('[aria-label="Commit message"]')).not.toBeNull();
   expect(dialog.querySelector('input[type="checkbox"]')).toBeNull();
   expect(dialog.textContent).not.toContain("Stage selected hunks");
 });
@@ -481,6 +486,61 @@ it("prefills the latest recent message and preserves edits across refreshes and 
   expect(document.querySelector<HTMLTextAreaElement>('[aria-label="Commit message"]')!.value).toBe("Other repository");
 });
 
+it("keeps the commit sidebar, branches, history and details visible together and browses branches read-only", async () => {
+  const recent = { hash: "a".repeat(40), subject: "Main commit", author: "Test", date: "2026-12-04", parents: [] };
+  const feature = { ...recent, hash: "b".repeat(40), subject: "Feature commit" };
+  const original = harness.invoke.getMockImplementation()!;
+  harness.invoke.mockImplementation(async (command, args) => {
+    if (command === "git_snapshot") return { ...await original(command, args), head: recent.hash, history: [recent] };
+    if (command === "git_compare") return { targetHead: feature.hash };
+    if (command === "git_history") return { commits: [feature], hasMore: false };
+    return original(command, args);
+  });
+  await act(async () => root.render(<GitPanel {...props} />));
+  expect(document.querySelector('[aria-label="Commit message"]')).not.toBeNull();
+  for (const label of ["Repository browser", "Repository branches", "Repository history", "Selected commit details"])
+    expect(document.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
+  expect(document.querySelector(".git-sidebar-views")).toBeNull();
+  const message = document.querySelector<HTMLTextAreaElement>('[aria-label="Commit message"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(message, "Keep this draft");
+    message.dispatchEvent(new Event("input", { bubbles: true }));
+    document.querySelector<HTMLButtonElement>('.git-branch-row[title="feature"]')!.click();
+  });
+  expect(document.querySelector(".git-repository-history")?.textContent).toContain("Feature commit");
+  expect(message.value).toBe("Keep this draft");
+  expect(harness.invoke.mock.calls.filter(([command]) => command === "git_action")).toHaveLength(0);
+  await act(async () => document.querySelector<HTMLButtonElement>('.git-branch-row[title="main"]')!.click());
+  expect(document.querySelector(".git-repository-history")?.textContent).toContain("Main commit");
+});
+
+it("uses mixed staging checkboxes in one list, retains rollback, and reviews both sides of partial staging", async () => {
+  harness.entries = [
+    { path: "partial.ts", index: "M", worktree: "M", conflict: false },
+    { path: "new.ts", index: "?", worktree: "?", conflict: false },
+    { path: "staged.ts", index: "M", worktree: " ", conflict: false },
+  ];
+  const original = harness.invoke.getMockImplementation()!;
+  harness.invoke.mockImplementation(async (command, args) => {
+    if (command === "git_hunks") return { patch: "@@ -1 +1 @@\n-before\n+after\n", header: "", hunks: [], supported: false };
+    if (command === "git_action") return "Done";
+    return original(command, args);
+  });
+  await act(async () => root.render(<GitPanel {...props} />));
+  expect(document.querySelectorAll(".git-changes-scroll .git-group")).toHaveLength(1);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Stage partial.ts"]')?.indeterminate).toBe(true);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Unstage staged.ts"]')?.checked).toBe(true);
+  expect(document.querySelector('[aria-label="Roll back partial.ts"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="Roll back new.ts"]')).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('.git-file-select[title^="partial.ts"]')!.click());
+  expect(harness.invoke).toHaveBeenCalledWith("git_hunks", expect.objectContaining({ path: "partial.ts", staged: false }));
+  await act(async () => document.querySelectorAll<HTMLButtonElement>(".git-diff-scope button")[1].click());
+  expect(harness.invoke).toHaveBeenCalledWith("git_hunks", expect.objectContaining({ path: "partial.ts", staged: true }));
+  expect(harness.invoke.mock.calls.filter(([command]) => command === "git_action")).toHaveLength(0);
+  await act(async () => document.querySelector<HTMLInputElement>('[aria-label="Stage all changes"]')!.click());
+  expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stage-many", paths: ["partial.ts", "new.ts"] }) }));
+});
+
 it("shows actions for the selected local branch and keeps a failed rename editable", async () => {
   const original = harness.invoke.getMockImplementation()!;
   harness.invoke.mockImplementation(async (command, args) => {
@@ -492,7 +552,7 @@ it("shows actions for the selected local branch and keeps a failed rename editab
     [...document.querySelectorAll<HTMLButtonElement>(selector)]
       .find((button) => button.textContent?.trim() === label)!.click();
   });
-  await click(".git-sidebar-views button", "Branches");
+  await act(async () => document.querySelector<HTMLButtonElement>('.git-branch-row[title="main"]')!.click());
   const detail = document.querySelector('[aria-label="Branch details"]')!;
   expect(detail.textContent).toContain("Current branch");
   expect(detail.textContent).not.toContain("Delete…");
@@ -517,6 +577,26 @@ it("shows actions for the selected local branch and keeps a failed rename editab
   expect(name.value).toBe("updated");
 });
 
+it("keeps merge direction and the guarded merge action available for the selected branch", async () => {
+  const original = harness.invoke.getMockImplementation()!;
+  harness.invoke.mockImplementation(async (command, args) => {
+    if (command === "git_compare") return { targetHead: "b".repeat(40) };
+    if (command === "git_history") return { commits: [], hasMore: false };
+    if (command === "git_action") return "Merge started. Review before committing.";
+    return original(command, args);
+  });
+  await act(async () => root.render(<GitPanel {...props} />));
+  await act(async () => document.querySelector<HTMLButtonElement>('.git-branch-row[title="feature"]')!.click());
+  const details = document.querySelector('[aria-label="Branch details"]')!;
+  expect(details.textContent).toContain("feature → main");
+  const merge = [...details.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Merge into main…")!;
+  expect(merge.disabled).toBe(false);
+  await act(async () => merge.click());
+  expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "merge", value: "feature", expectedBranch: "main", expectedHead: "abc" }) }));
+  expect(document.querySelector('[aria-label="Repository browser"]')).not.toBeNull();
+  expect(document.querySelector('[aria-label="Commit message"]')).not.toBeNull();
+});
+
 it("applies and drops individually selected stashes using immutable hashes", async () => {
   harness.entries = [{ path: "local.txt", index: "?", worktree: "?", conflict: false }];
   const original = harness.invoke.getMockImplementation()!;
@@ -535,16 +615,93 @@ it("applies and drops individually selected stashes using immutable hashes", asy
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-drop", path: "stash@{0}", value: "a".repeat(40) }) }));
 });
 
+const nameAndCreateStash = async (name = "Saved work") => {
+  const input = document.querySelector<HTMLInputElement>('[aria-label="Stash name"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, name);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => input.closest("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+};
+
 it("offers one stash for both tracked edits and new local files", async () => {
   harness.entries = [
     { path: "tracked.txt", index: " ", worktree: "M", conflict: false },
     { path: "new.txt", index: "?", worktree: "?", conflict: false },
   ];
   await act(async () => root.render(<GitPanel {...props} />));
-  const stash = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Stash changes…")!;
+  const stash = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Stash all changes…")!;
   expect(stash.disabled).toBe(false);
   await act(async () => stash.click());
+  await nameAndCreateStash();
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash" }) }));
+});
+
+it("stashes checked and partially checked files only from Commit", async () => {
+  harness.entries = [
+    { path: "checked.txt", index: "M", worktree: " ", conflict: false },
+    { path: "partial.txt", index: "M", worktree: "M", conflict: false },
+    { path: "unchecked.txt", index: " ", worktree: "M", conflict: false },
+  ];
+  await act(async () => root.render(<GitPanel {...props} />));
+  const stash = document.querySelector<HTMLButtonElement>(".git-stash-compose-action button")!;
+  expect(stash.textContent).toBe("Stash checked changes…");
+  expect(stash.disabled).toBe(false);
+  await act(async () => stash.click());
+  await nameAndCreateStash();
+  expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-selected", value: "Saved work", paths: ["checked.txt", "partial.txt"] }) }));
+});
+
+it("offers stash all above the message when no files are checked", async () => {
+  harness.entries = [{ path: "unchecked.txt", index: "?", worktree: "?", conflict: false }];
+  await act(async () => root.render(<GitPanel {...props} />));
+  const contextual = document.querySelector<HTMLButtonElement>(".git-commit-message-heading .git-stash-compose-action button")!;
+  expect(contextual.textContent).toBe("Stash all changes…");
+  expect(contextual.disabled).toBe(false);
+  const stashAll = document.querySelector<HTMLButtonElement>(".git-stash-section .git-stash-action")!;
+  expect(stashAll.textContent).toBe("Stash all changes…");
+  expect(stashAll.disabled).toBe(false);
+  await act(async () => stashAll.click());
+  await nameAndCreateStash();
+  expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash", value: "Saved work", paths: undefined }) }));
+});
+
+it("requires a stash name and cancels without changing Git", async () => {
+  harness.entries = [{ path: "checked.txt", index: "M", worktree: " ", conflict: false }];
+  await act(async () => root.render(<GitPanel {...props} />));
+  await act(async () => document.querySelector<HTMLButtonElement>(".git-stash-compose-action button")!.click());
+  const form = document.querySelector<HTMLFormElement>('[aria-label="Name stash"]')!;
+  expect(form.querySelector<HTMLButtonElement>('[type="submit"]')!.disabled).toBe(true);
+  await act(async () => form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+  expect(harness.invoke.mock.calls.filter(([command]) => command === "git_action")).toHaveLength(0);
+  await act(async () => form.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  expect(document.querySelector('[aria-label="Name stash"]')).toBeNull();
+  expect(harness.invoke.mock.calls.filter(([command]) => command === "git_action")).toHaveLength(0);
+});
+
+it("keeps stashes in their own sidebar tab and preserves the commit draft while switching", async () => {
+  const original = harness.invoke.getMockImplementation()!;
+  harness.invoke.mockImplementation(async (command, args) => command === "git_snapshot"
+    ? { ...await original(command, args), stashes: [{ reference: "stash@{0}", hash: "a".repeat(40), subject: "Saved work" }] }
+    : original(command, args));
+  await act(async () => root.render(<GitPanel {...props} />));
+  const tabs = document.querySelectorAll<HTMLButtonElement>('[aria-label="Commit and stashes"] [role="tab"]');
+  const message = document.querySelector<HTMLTextAreaElement>('[aria-label="Commit message"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(message, "Keep my commit draft");
+    message.dispatchEvent(new Event("input", { bubbles: true }));
+    tabs[1].click();
+  });
+  expect(tabs[1].getAttribute("aria-selected")).toBe("true");
+  expect(document.querySelector<HTMLElement>(".git-commit-tab-panel")!.hidden).toBe(true);
+  expect(document.querySelector<HTMLElement>(".git-stashes-tab-panel")!.hidden).toBe(false);
+  expect(document.querySelector(".git-stashes-tab-panel .git-stash-row")?.textContent).toContain("Saved work");
+  expect(document.querySelector(".git-repository-branches .git-stash-section")).toBeNull();
+  expect(document.querySelector(".git-stash-compose-action button")).not.toBeNull();
+  await act(async () => tabs[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+  expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+  expect(message.value).toBe("Keep my commit draft");
+  expect(harness.invoke.mock.calls.filter(([command]) => command === "git_action")).toHaveLength(0);
 });
 
 it("refreshes open files when stash apply reports conflicts", async () => {
@@ -638,7 +795,6 @@ it("pages recent history, searches the Git history, and offers cherry-pick on a 
     return original(command, args);
   });
   await act(async () => root.render(<GitPanel {...props} />));
-  await act(async () => document.querySelector<HTMLButtonElement>('.git-sidebar-views button:nth-child(2)')!.click());
   await act(async () => document.querySelector<HTMLButtonElement>('.git-load-older')!.click());
   expect(harness.invoke).toHaveBeenCalledWith("git_history", expect.objectContaining({ offset: 1, query: "", head: recent.hash }));
   expect(document.querySelectorAll('.git-history')).toHaveLength(2);

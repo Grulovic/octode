@@ -47,7 +47,7 @@ fn output_input(
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GCM_INTERACTIVE", "never")
         .env("GIT_OPTIONAL_LOCKS", "0")
-        // Stash push has no user-supplied pathspecs. Literal mode breaks its
+        // Stash pathspecs use explicit :(literal) prefixes. Literal mode breaks its
         // internal cleanup of untracked directories, leaving saved files behind.
         .env("GIT_LITERAL_PATHSPECS", if args.starts_with(&["stash", "push"]) { "0" } else { "1" })
         .stdin(if input.is_some() {
@@ -292,6 +292,8 @@ fn stashes(root: &Path) -> Result<Vec<Stash>, String> {
 #[derive(Serialize)]
 pub struct Commit {
     hash: String,
+    parents: Vec<String>,
+    references: String,
     subject: String,
     author: String,
     date: String,
@@ -360,7 +362,9 @@ pub fn history(
         "log",
         "--no-show-signature",
         "-z",
-        "--format=%H%x00%s%x00%an%x00%aI",
+        "--topo-order",
+        "--decorate=short",
+        "--format=%H%x00%s%x00%an%x00%aI%x00%P%x00%D",
         &max_count,
         &skip,
     ];
@@ -375,12 +379,14 @@ pub fn history(
     let text = string(root, &args)?;
     let fields: Vec<_> = text.split('\0').collect();
     let mut commits: Vec<_> = fields
-        .chunks_exact(4)
+        .chunks_exact(6)
         .map(|field| Commit {
             hash: field[0].into(),
             subject: field[1].into(),
             author: field[2].into(),
             date: field[3].into(),
+            parents: field[4].split_whitespace().map(String::from).collect(),
+            references: field[5].into(),
         })
         .collect();
     let has_more = commits.len() > HISTORY_PAGE;
@@ -1313,23 +1319,72 @@ pub fn action(root: &Path, request: Action) -> Result<String, String> {
             }
             run(root, &["merge", "--abort"])?
         }
-        "stash" => {
+        "stash" | "stash-selected" => {
             if before.merging || before.reverting || before.entries.iter().any(|e| e.conflict) {
                 return Err("Finish the current operation and resolve conflicts before stashing".into());
             }
             if before.head.is_empty() {
                 return Err("Git requires an initial commit before it can stash changes. After that, staged, unstaged, and new untracked files can be stashed without committing them.".into());
             }
-            run(
-                root,
-                &[
-                    "stash",
-                    "push",
-                    "--include-untracked",
-                    "-m",
-                    "Octode explicit stash",
-                ],
-            )?
+            let message = if request.value.trim().is_empty() { "Octode explicit stash" } else { request.value.trim() };
+            let mut args = vec!["stash", "push", "-m", message];
+            let mut deleted_paths = Vec::new();
+            let mut literal_paths = Vec::new();
+            if request.action == "stash-selected" {
+                if before.staged_revision != request.expected_staged {
+                    return Err("The index changed. Refresh Git before stashing checked files.".into());
+                }
+                let selected: std::collections::BTreeSet<_> = request.paths.iter().map(String::as_str).collect();
+                let staged: std::collections::BTreeSet<_> = before.entries.iter()
+                    .filter(|entry| entry.index != " " && entry.index != "?")
+                    .map(|entry| entry.path.as_str()).collect();
+                // Git's stash includes the entire index even with a pathspec. Require
+                // every staged file so unchecked files cannot leak into this stash.
+                if selected.is_empty() || selected != staged {
+                    return Err("The checked files changed. Refresh Git before stashing.".into());
+                }
+                let mut paths = std::collections::BTreeSet::new();
+                for entry in before.entries.iter().filter(|entry| selected.contains(entry.path.as_str())) {
+                    path_argument(&entry.path)?;
+                    if entry.index == "D" {
+                        deleted_paths.push(entry.path.as_str());
+                    } else {
+                        paths.insert(entry.path.as_str());
+                    }
+                    if entry.index == "R" {
+                        if let Some(original) = entry.original_path.as_deref() {
+                            path_argument(original)?;
+                            deleted_paths.push(original);
+                        }
+                    }
+                }
+                literal_paths.extend(paths.into_iter().map(|path| format!(":(literal){path}")));
+                // Git stash pathspec cleanup rejects paths already deleted from
+                // the index. Those deletions are saved with the entire index;
+                // restore them separately after the stash succeeds.
+                if literal_paths.is_empty() {
+                    args.push("--staged");
+                } else {
+                    args.push("--");
+                    args.extend(literal_paths.iter().map(String::as_str));
+                }
+            } else {
+                args.push("--include-untracked");
+            }
+            let result = run(root, &args)?;
+            if !deleted_paths.is_empty() {
+                let missing: Vec<_> = deleted_paths.iter().copied()
+                    .filter(|path| std::fs::symlink_metadata(root.join(path)).is_err()).collect();
+                let mut restore = vec!["restore", "--source=HEAD", "--staged", "--"];
+                restore.extend(deleted_paths);
+                run(root, &restore)?;
+                if !missing.is_empty() {
+                    let mut restore = vec!["restore", "--source=HEAD", "--worktree", "--"];
+                    restore.extend(missing);
+                    run(root, &restore)?;
+                }
+            }
+            result
         }
         "rename-branch" | "delete-branch" => {
             if before.merging || before.reverting {
@@ -2048,12 +2103,15 @@ mod tests {
         }
         let snapshot = snapshot(&repo.0).unwrap();
         assert_eq!(snapshot.history.len(), HISTORY_PAGE);
+        assert_eq!(snapshot.history[0].parents, vec![snapshot.history[1].hash.clone()]);
+        assert!(snapshot.history[0].references.contains("HEAD -> main"));
         assert!(snapshot.history_has_more);
         let older = history(&repo.0, &snapshot.head, None, HISTORY_PAGE, "").unwrap();
         assert_eq!(older.commits.len(), 1);
         assert!(!older.has_more);
         let first = &older.commits[0];
         assert_eq!(first.subject, "[Release] initial");
+        assert!(first.parents.is_empty());
         let matches = history(&repo.0, &snapshot.head, None, 0, "[release]").unwrap();
         assert_eq!(matches.commits.len(), 1);
         assert_eq!(matches.commits[0].hash, first.hash);
@@ -2269,6 +2327,72 @@ mod tests {
         assert!(show_stash(&repo.0, &stash.hash).is_err());
     }
 
+    #[test]
+    fn stash_checked_files_preserves_unchecked_files_and_literal_paths() {
+        let repo = Repo::new();
+        for name in ["checked[1].txt", "unchecked.txt", "partial.txt", "deleted.txt", "rename.txt"] {
+            std::fs::write(repo.0.join(name), "base\n").unwrap();
+        }
+        run(&repo.0, &["add", "."]).unwrap();
+        act(&repo.0, "commit", "", "Base").unwrap();
+        std::fs::write(repo.0.join("checked[1].txt"), "checked\n").unwrap();
+        std::fs::write(repo.0.join("partial.txt"), "staged\n").unwrap();
+        std::fs::remove_file(repo.0.join("deleted.txt")).unwrap();
+        run(&repo.0, &["mv", "rename.txt", "renamed.txt"]).unwrap();
+        std::fs::write(repo.0.join("new.txt"), "new\n").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        std::fs::write(repo.0.join("partial.txt"), "unstaged\n").unwrap();
+        std::fs::write(repo.0.join("unchecked.txt"), "keep\n").unwrap();
+        std::fs::write(repo.0.join("untracked.txt"), "keep new\n").unwrap();
+        let before = snapshot(&repo.0).unwrap();
+        let paths: Vec<String> = before.entries.iter().filter(|entry| entry.index != " " && entry.index != "?")
+            .map(|entry| entry.path.clone()).collect();
+        let request = |paths: Vec<String>, revision: String| Action {
+            action: "stash-selected".into(), path: String::new(), value: "Checked work".into(), remote: String::new(),
+            expected_head: before.head.clone(), expected_branch: Some(before.branch.clone()),
+            expected_staged: revision, paths, reviewed_diff: None,
+        };
+        assert!(action(&repo.0, request(Vec::new(), before.staged_revision.clone())).is_err());
+        assert!(action(&repo.0, request(paths.clone(), "stale".into())).is_err());
+        action(&repo.0, request(paths, before.staged_revision.clone())).unwrap();
+        assert_eq!(std::fs::read_to_string(repo.0.join("unchecked.txt")).unwrap(), "keep\n");
+        assert_eq!(std::fs::read_to_string(repo.0.join("untracked.txt")).unwrap(), "keep new\n");
+        assert!(!repo.0.join("new.txt").exists());
+        assert!(repo.0.join("deleted.txt").exists());
+        assert!(repo.0.join("rename.txt").exists());
+        assert!(!repo.0.join("renamed.txt").exists());
+        let stash = stashes(&repo.0).unwrap().remove(0);
+        assert!(stash.subject.contains("Checked work"));
+        let patch = show_stash(&repo.0, &stash.hash).unwrap();
+        assert!(!patch.contains("unchecked.txt"));
+        assert!(!patch.contains("untracked.txt"));
+        act(&repo.0, "stash-apply", &stash.reference, &stash.hash).unwrap();
+        assert_eq!(std::fs::read_to_string(repo.0.join("checked[1].txt")).unwrap(), "checked\n");
+        assert_eq!(std::fs::read_to_string(repo.0.join("partial.txt")).unwrap(), "unstaged\n");
+        assert_eq!(std::fs::read_to_string(repo.0.join("new.txt")).unwrap(), "new\n");
+    }
+    #[test]
+    fn stash_checked_deletions_without_other_checked_files() {
+        let repo = Repo::new();
+        std::fs::write(repo.0.join("deleted.txt"), "base\n").unwrap();
+        std::fs::write(repo.0.join("unchecked.txt"), "base\n").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        act(&repo.0, "commit", "", "Base").unwrap();
+        std::fs::remove_file(repo.0.join("deleted.txt")).unwrap();
+        run(&repo.0, &["add", "deleted.txt"]).unwrap();
+        std::fs::write(repo.0.join("unchecked.txt"), "keep\n").unwrap();
+        let before = snapshot(&repo.0).unwrap();
+        action(&repo.0, Action {
+            action: "stash-selected".into(), path: String::new(), value: "Deletion only".into(), remote: String::new(),
+            expected_head: before.head, expected_branch: None, expected_staged: before.staged_revision,
+            paths: vec!["deleted.txt".into()], reviewed_diff: None,
+        }).unwrap();
+        assert!(repo.0.join("deleted.txt").exists());
+        assert_eq!(std::fs::read_to_string(repo.0.join("unchecked.txt")).unwrap(), "keep\n");
+        let stash = stashes(&repo.0).unwrap().remove(0);
+        assert!(stash.subject.contains("Deletion only"));
+        assert!(!show_stash(&repo.0, &stash.hash).unwrap().contains("unchecked.txt"));
+    }
     #[test]
     fn stash_saves_staged_unstaged_and_untracked_files_together() {
         let repo = Repo::new();

@@ -42,6 +42,7 @@ export default function PanelResize({
   minSize = 160,
   maxSize,
   minRemainingSize,
+  reverse = false,
 }: {
   target: RefObject<HTMLElement | null>;
   size: number;
@@ -53,6 +54,7 @@ export default function PanelResize({
   minSize?: number;
   maxSize?: number;
   minRemainingSize?: number;
+  reverse?: boolean;
 }) {
   const drag = useRef<{ start: number; size: number } | null>(null);
   const latest = useRef(onResize);
@@ -87,7 +89,7 @@ export default function PanelResize({
       const coordinate = axis === "x" ? event.clientX : event.clientY;
       change(
         drag.current.size +
-          (coordinate - drag.current.start) * (axis === "x" ? 1 : -1),
+          (coordinate - drag.current.start) * (axis === "x" && !reverse ? 1 : -1),
       );
     };
     const end = () => {
@@ -113,7 +115,7 @@ export default function PanelResize({
       window.removeEventListener("pointercancel", end);
       window.removeEventListener("blur", end);
     };
-  }, [axis, minSize, maxSize, minRemainingSize]);
+  }, [axis, reverse, minSize, maxSize, minRemainingSize]);
   const begin = (
     event:
       | React.PointerEvent<HTMLDivElement>
@@ -162,7 +164,7 @@ export default function PanelResize({
         const rectangle = target.current.getBoundingClientRect();
         change(
           (axis === "x" ? rectangle.width : rectangle.height) +
-            amount * (event.shiftKey ? 40 : 10),
+            amount * (event.shiftKey ? 40 : 10) * (axis === "x" && reverse ? -1 : 1),
         );
       }}
     >

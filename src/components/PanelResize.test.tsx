@@ -5,7 +5,7 @@ import { beforeEach, afterEach, expect, it } from "vitest";
 import PanelResize, { usePanelSize } from "./PanelResize";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root;
-function Layout({ axis = "x", minSize }: { axis?: "x" | "y"; minSize?: number }) {
+function Layout({ axis = "x", minSize, reverse }: { axis?: "x" | "y"; minSize?: number; reverse?: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const [size, setSize] = usePanelSize("test-panel", 240);
   return (
@@ -23,6 +23,7 @@ function Layout({ axis = "x", minSize }: { axis?: "x" | "y"; minSize?: number })
         onResize={setSize}
         label="Resize test"
         minSize={minSize}
+        reverse={reverse}
       />
       </div>
     </div>
@@ -112,4 +113,15 @@ it("respects a larger minimum width for the Notes sidebar", async () => {
   expect(panel.style.width).toBe("320px");
   await act(async () => window.dispatchEvent(new MouseEvent("mouseup")));
   expect(handle.getAttribute("aria-valuemin")).toBe("320");
+});
+
+it("grows a right-hand details pane when dragging left or pressing Left", async () => {
+  await act(async () => root.render(<Layout reverse />));
+  const { panel, handle } = mockLayout("x");
+  await act(async () => handle.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientX: 600, bubbles: true })));
+  await act(async () => window.dispatchEvent(new MouseEvent("mousemove", { clientX: 550 })));
+  expect(panel.style.width).toBe("290px");
+  await act(async () => window.dispatchEvent(new MouseEvent("mouseup")));
+  await act(async () => handle.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+  expect(panel.style.width).toBe("300px");
 });

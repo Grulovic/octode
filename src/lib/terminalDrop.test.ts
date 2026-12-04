@@ -111,6 +111,25 @@ it("routes native physical coordinates only to the connected active terminal and
   emit({ type: "drop", paths: ["/closed"], position: { x: 300, y: 300 } });
   expect(onPaths).toHaveBeenCalledTimes(1);
 });
+it("uses macOS screen points without scaling Retina drops outside a bottom terminal", async () => {
+  vi.stubGlobal("devicePixelRatio", 2);
+  vi.stubGlobal("navigator", { platform: "MacIntel" });
+  const element = document.createElement("div");
+  document.body.append(element);
+  element.getBoundingClientRect = () => ({ left: 0, top: 450, right: 1200, bottom: 800, width: 1200, height: 350 }) as DOMRect;
+  const onPaths = vi.fn(), onHover = vi.fn();
+  const stop = installTerminalFileDrop(element, { active: () => true, onPaths, onHover, onError: vi.fn(), native: true });
+  await vi.waitFor(() => expect(native.handlers).toHaveLength(1));
+  const emit = (payload: any) => native.handlers[0]({ payload });
+  emit({ type: "enter", paths: ["/tmp/Screenshot 1.png"], position: { x: 900, y: 650 } });
+  expect(onHover).toHaveBeenLastCalledWith(true);
+  emit({ type: "drop", paths: ["/tmp/Screenshot 1.png"], position: { x: 900, y: 650 } });
+  expect(onPaths).toHaveBeenCalledExactlyOnceWith(["/tmp/Screenshot 1.png"]);
+  emit({ type: "drop", paths: ["/tmp/outside.png"], position: { x: 900, y: 200 } });
+  expect(onPaths).toHaveBeenCalledTimes(1);
+  stop();
+});
+
 it("accepts internal drag/drop and removes handlers when the shell closes", () => {
   const element = document.createElement("div");
   document.body.append(element);

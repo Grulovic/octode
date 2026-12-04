@@ -3,18 +3,23 @@ import GitBranchMenu, { type GitMenuAction } from "./GitBranchMenu";
 import { createPortal } from "react-dom";
 import { filename } from "../lib/workspace";
 import CustomSelect from "./CustomSelect";
+import PanelResize, { usePanelSize } from "./PanelResize";
+import FileIcon from "./FileIcon";
+import GitCommitFiles from "./GitCommitFiles";
+import { useGitStaging } from "../hooks/useGitStaging";
+import { commitGraphRows } from "../lib/gitGraph";
 import GitDiffHunk from "./DeferredGitDiffHunk";
 import GitRawDiff from "./GitRawDiff";
 import { parseCommitDiff, type CommitDiffFile } from "../lib/gitDiff";
 import {
   type ReactNode,
   useCallback,
+  useMemo,
   useId,
   useEffect,
   useRef,
   useState,
 } from "react";
-import { Minus } from "lucide-react";
 import { GitBranch, Plus, RefreshCw, X, RotateCcw, ArrowRight, ChevronDown, ChevronRight, AlertTriangle } from "./DesignIcons";
 import { desktop, invoke } from "../lib/bridge";
 import { registerTabCloser } from "../lib/closeTab";
@@ -22,6 +27,7 @@ import { confirmAction, EmptyTool } from "./ToolLayout";
 import type { GitEntry, GitSnapshot, GitConflict, GitCommit, GitComparison, GitHistoryPage } from "../devTypes";
 import type { Project } from "../types";
 import "./code-tools.css";
+import "./git-workspace.css";
 
 const gitFailureTitles: Record<string, string> = {
   switch: "Couldn’t switch branches",
@@ -43,7 +49,6 @@ const gitFailureTitles: Record<string, string> = {
   "abort-cherry-pick": "Couldn’t abort the cherry-pick",
 };
 
-type SidebarView = "changes" | "history" | "branches";
 type BranchSelection = { kind: "local" | "remote"; name: string };
 type BranchForm = { kind: "create"; value: string } | { kind: "rename"; name: string; value: string };
 
@@ -54,6 +59,17 @@ type ComparisonView = GitComparison & {
   outgoing: GitHistoryPage;
 };
 type HistoryView = GitHistoryPage & { head: string; query: string };
+
+const isStaged = (entry: GitEntry) => entry.index !== " " && entry.index !== "?";
+const isUnstaged = (entry: GitEntry) => entry.worktree !== " " || entry.index === "?";
+function StageCheckbox({ checked, mixed, disabled, label, onChange }: {
+  checked: boolean; mixed: boolean; disabled: boolean; label: string; onChange: (checked: boolean) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (input.current) input.current.indeterminate = mixed; }, [mixed, checked]);
+  return <input ref={input} type="checkbox" className="git-stage-checkbox" checked={checked} aria-checked={mixed ? "mixed" : checked}
+    disabled={disabled} aria-label={label} title={mixed ? `${label} · partially staged` : label} onChange={(event) => onChange(event.target.checked)} />;
+}
 
 export default function GitPanel({
   project,
@@ -97,12 +113,16 @@ export default function GitPanel({
   const [repositoryError, setRepositoryError] = useState("");
   const [actionError, setActionError] = useState<{ title: string; detail: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [staging, setStaging] = useState(false);
   const [message, setMessage] = useState("");
   const [commit, setCommit] = useState("");
   const commitInitialized = useRef(false);
   const [pushPrompt, setPushPrompt] = useState(false);
+  const [stashPrompt, setStashPrompt] = useState<{ paths?: string[] } | null>(null);
+  const [stashName, setStashName] = useState("");
   const [pendingMenuAction, setPendingMenuAction] = useState<GitMenuAction | null>(null);
   const [commitIntent, setCommitIntent] = useState(false);
+  const [sidebarTab, setSidebarTab] = useState<"commit" | "stashes">("commit");
   const commitInput = useRef<HTMLTextAreaElement>(null);
   const [focusCommit, setFocusCommit] = useState(false);
   const [selectedBranch, setSelectedBranch] = useState<BranchSelection | null>(null);
@@ -114,6 +134,7 @@ export default function GitPanel({
     staged: boolean;
     hunks?: { header: string; hunks: string[]; supported: boolean };
     historical?: boolean;
+    fileIndex?: number;
     stash?: { hash: string; subject: string; fileIndex: number };
     compared?: boolean;
     commitDiff?: { header: string; files: CommitDiffFile[] };
@@ -125,9 +146,17 @@ export default function GitPanel({
     data: GitConflict;
   } | null>(null);
   const [comparison, setComparison] = useState<ComparisonView | null>(null);
+  const [historySource, setHistorySource] = useState<{ name: string; head: string } | null>(null);
+  const [commitSelection, setCommitSelection] = useState<{ hash: string; item?: GitCommit; text: string; diff: ReturnType<typeof parseCommitDiff> } | null>(null);
+  const inspectedPaths = useMemo(() => commitSelection?.diff.files.map((file) => file.path) ?? [], [commitSelection]);
+  const repositoryRef = useRef<HTMLElement>(null);
+  const branchesRef = useRef<HTMLElement>(null);
+  const detailsRef = useRef<HTMLElement>(null);
+  const [repositoryHeight, setRepositoryHeight] = usePanelSize(`octode-layout:git:${project.id}:history-height`, 300);
+  const [branchesWidth, setBranchesWidth] = usePanelSize(`octode-layout:git:${project.id}:branches-width`, 190);
+  const [detailsWidth, setDetailsWidth] = usePanelSize(`octode-layout:git:${project.id}:details-width`, 240);
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyView, setHistoryView] = useState<HistoryView | null>(null);
-  const [sidebarView, setSidebarView] = useState<SidebarView>("changes");
   const mounted = useRef(true);
   const working = useRef(false);
   const epoch = useRef(0);
@@ -185,9 +214,11 @@ export default function GitPanel({
     commitInitialized.current = false;
     setCommit("");
     setPushPrompt(false);
+    setStashPrompt(null);
+    setCommitSelection(null);
+    setHistorySource(null);
     setView(null);
     setMerge(null);
-    setSidebarView("changes");
     setComparison(null);
     setHistoryQuery("");
     setHistoryView(null);
@@ -250,13 +281,13 @@ export default function GitPanel({
   const hasConflicts = !!state?.entries.some(({ conflict }) => conflict);
   const diverged = (tracking?.ahead ?? 0) > 0 && (tracking?.behind ?? 0) > 0;
   const showOperation = () => {
-    setSidebarView("changes");
+    setSidebarTab("commit");
     setComparison(null);
     setView(null);
     setMerge(null);
     setBranchForm(null);
   };
-  const act = (action: string, path = "", value = "", reviewedDiff?: string) =>
+  const act = (action: string, path = "", value = "", reviewedDiff?: string, paths?: string[]) =>
     task(gitFailureTitles[action] ?? "Git couldn’t complete this action", async () => {
       if (!state) return;
       if (!(await beforeAction()))
@@ -278,7 +309,6 @@ export default function GitPanel({
         "merge",
         "pull",
         "push",
-        "stash",
         "stash-apply",
         "resolve", "delete-branch", "revert", "abort-revert", "stash-drop",
         "merge-upstream", "rebase-upstream", "cherry-pick", "abort-rebase", "abort-cherry-pick",
@@ -298,7 +328,6 @@ export default function GitPanel({
                   : action === "delete-branch" ? `Delete local branch “${path}”? Unmerged branches will be refused.`
                   : action === "revert" ? `Apply the inverse of commit ${value.slice(0, 8)}? Changes will be staged for review; no commit is created automatically.`
                   : action === "stash-drop" ? `Drop ${path}? Its saved changes will be removed from the stash list.`
-                  : action === "stash" ? "Stash all staged, unstaged, and new untracked files? Ignored files are excluded. No commit will be created."
                   : action === "stash-apply" ? `Apply ${path || "the latest stash"} over the current working files and keep the stash? Git will check for overlapping changes and may report conflicts.`
                   : action === "abort-revert" ? "Abort this revert and discard its result edits?"
                   : action === "pull" ? `Pull changes from ${syncDestination}?`
@@ -333,18 +362,25 @@ export default function GitPanel({
             expectedBranch: state.branch,
             expectedStaged: state.stagedRevision,
             reviewedDiff,
+            paths,
           },
         });
       } finally {
         // Git can change files even when an integration or stash apply reports conflicts.
-        if (startingOperation || action.startsWith("continue-") || action === "stash-apply") await onChanged();
+        if (startingOperation || action.startsWith("continue-") || action === "stash-apply" || action === "stash" || action === "stash-selected") await onChanged();
       }
       if (mounted.current) {
         setMessage(result || `${action} completed`);
         if (action === "resolve") setMerge(null);
+        if (action === "stash" || action === "stash-selected") setSidebarTab("stashes");
         if (action === "stash-drop" && view?.stash?.hash === value) setView(null);
         if (action === "stage" || action === "unstage" || action === "rollback")
           setView(null);
+        if (["switch", "track-branch", "create-branch", "rename-branch"].includes(action)) {
+          setHistorySource(null);
+          setHistoryView(null);
+          setHistoryQuery("");
+        }
         if (action === "create-branch" || action === "rename-branch") {
           setBranchForm(null);
           setSelectedBranch({ kind: "local", name: value });
@@ -354,29 +390,18 @@ export default function GitPanel({
           if (tracked) setSelectedBranch({ kind: "local", name: tracked.localName });
         }
       }
-      if (!startingOperation && !action.startsWith("continue-") && action !== "stash-apply") await onChanged();
+      if (!startingOperation && !action.startsWith("continue-") && !["stash-apply", "stash", "stash-selected"].includes(action)) await onChanged();
     });
-  const changeAll = (entries: GitEntry[], staged: boolean) =>
-    task("Couldn’t update staging", async () => {
-      if (!state || !entries.length) return;
-      if (!(await beforeAction()))
-        throw new Error("Save or resolve Code conflicts before changing Git.");
-      await invoke<string>("git_action", {
-        projectId: project.id,
-        root,
-        request: {
-          action: staged ? "unstage-many" : "stage-many",
-          paths: entries.map((entry) => entry.path),
-          expectedHead: state.head,
-          expectedStaged: state.stagedRevision,
-        },
-      });
-      setView(null);
-      setMessage(
-        staged ? "All staged files deselected" : "All unstaged files selected",
-      );
-      await onChanged();
-    });
+  const stagingQueue = useGitStaging({
+    projectId: project.id, root, snapshot: state, beforeAction, onChanged,
+    onSnapshot: (snapshot) => { setState(snapshot); setView(null); },
+    onBusy: (value) => { working.current = value; setBusy(value); setStaging(value); onBusy(value); if (value) { setMessage(""); setActionError(null); } },
+    onError: (detail) => setActionError({ title: "Couldn’t update staging", detail }),
+  });
+  const checkboxState = (entry: GitEntry) => {
+    const intent = stagingQueue.pending.get(entry.path);
+    return intent ? { staged: intent.staged, unstaged: !intent.staged } : { staged: isStaged(entry), unstaged: isUnstaged(entry) };
+  };
   const commitAndPush = () =>
     task("Couldn’t commit and push", async () => {
       if (
@@ -493,19 +518,21 @@ export default function GitPanel({
     });
   const readHistory = (head: string, exclude: string | null, offset: number, query: string) =>
     invoke<GitHistoryPage>("git_history", { projectId: project.id, root, head, exclude, offset, query });
-  const currentHistory = historyView?.head === state?.head ? historyView : null;
+  const historyHead = historySource?.head ?? state?.head;
+  const currentHistory = historyView?.head === historyHead ? historyView : null;
   const historyCommits = currentHistory?.commits ?? state?.history ?? [];
   const hasOlderCommits = currentHistory?.hasMore ?? state?.historyHasMore;
+  const graph = useMemo(() => commitGraphRows(historyCommits, !!currentHistory?.query), [historyCommits, currentHistory?.query]);
   const loadHistory = (query: string, append = false) =>
     task("Couldn’t load history", async () => {
-      if (!state?.head) return;
-      if (!query && !append) {
+      if (!historyHead) return;
+      if (!query && !append && !historySource) {
         setHistoryView(null);
         return;
       }
-      const page = await readHistory(state.head, null, append ? historyCommits.length : 0, query);
+      const page = await readHistory(historyHead, null, append ? historyCommits.length : 0, query);
       setHistoryView({
-        head: state.head,
+        head: historyHead,
         query,
         commits: append ? [...historyCommits, ...page.commits] : page.commits,
         hasMore: page.hasMore,
@@ -547,28 +574,34 @@ export default function GitPanel({
         [direction]: { commits: [...existing, ...page.commits], hasMore: page.hasMore },
       });
     });
-  const renderCommit = (item: GitCommit) => (
+  const renderCommit = (item: GitCommit, withGraph = false) => (
     <button
       className="git-history"
-      aria-pressed={view?.historical === true && view.path === item.hash}
+      aria-pressed={commitSelection?.hash === item.hash}
       key={item.hash}
       disabled={busy}
-      onClick={() => void inspectCommit(item.hash)}
+      onClick={() => void inspectCommit(item.hash, item)}
     >
+      <svg className="git-commit-graph" preserveAspectRatio="none" width={withGraph ? graph.width : 20} height="30" aria-hidden="true" viewBox={`0 0 ${withGraph ? graph.width : 20} 30`}>
+        {withGraph && graph.rows.get(item.hash)?.paths.map((path, index) => <path key={index} d={path} />)}
+        <circle cx={withGraph ? graph.rows.get(item.hash)?.x ?? 10 : 10} cy="15" r="3.5" />
+      </svg>
+      <strong>{item.subject}{item.references && <span className="git-commit-refs">{item.references}</span>}</strong>
       <code>{item.hash.slice(0, 8)}</code>
-      <strong>{item.subject}</strong>
       <small>{item.author} · {item.date.slice(0, 10)}</small>
     </button>
   );
-  const inspectCommit = (hash: string) =>
+  const inspectCommit = (hash: string, item?: GitCommit) =>
     task("Couldn’t open the commit", async () => {
       const text = await invoke<string>("git_show_commit", {
         projectId: project.id,
         root,
         hash,
       });
+      const diff = parseCommitDiff(text);
+      setCommitSelection({ hash, item: item ?? historyCommits.find((entry) => entry.hash === hash), text, diff });
       setMerge(null);
-      setView({ path: hash, text, staged: false, historical: true, commitDiff: parseCommitDiff(text) });
+      setView({ path: hash, text, staged: false, historical: true, commitDiff: diff, fileIndex: 0 });
     });
   const inspectStash = (stash: NonNullable<GitSnapshot["stashes"]>[number]) =>
     task("Couldn’t open the stash", async () => {
@@ -610,20 +643,20 @@ export default function GitPanel({
   }, [visible, busy, view, merge, comparison]);
   const pushDialogId = useId();
   const stagedCount = state?.entries.filter((entry) => !entry.conflict && entry.index !== " " && entry.index !== "?").length ?? 0;
-  const selectSidebarView = (next: SidebarView) => {
-    if (next === sidebarView) return;
-    setSidebarView(next);
-    setView(null);
-    setMerge(null);
-    setBranchForm(null);
-    setComparison(null);
-  };
   const selectBranch = (kind: BranchSelection["kind"], name: string) => {
     setSelectedBranch({ kind, name });
     setComparison(null);
     setView(null);
     setBranchForm(null);
     setActionError(null);
+    setHistoryQuery("");
+    if (kind === "local" && name === state?.branch) { setHistorySource(null); setHistoryView(null); }
+    else void task("Couldn’t load branch history", async () => {
+      const data = await invoke<GitComparison>("git_compare", { projectId: project.id, root, kind, name });
+      const page = await readHistory(data.targetHead, null, 0, "");
+      setHistorySource({ name, head: data.targetHead });
+      setHistoryView({ ...page, head: data.targetHead, query: "" });
+    });
   };
   const localBranches = state?.branches ?? [];
   const remoteBranches = state?.remoteBranches ?? [];
@@ -659,7 +692,6 @@ export default function GitPanel({
       showOperation();
       void act(action === "update" ? "pull" : action);
     } else if (action === "new-branch") {
-      setSidebarView("branches");
       setView(null);
       setMerge(null);
       setComparison(null);
@@ -673,11 +705,11 @@ export default function GitPanel({
     }
   });
   useEffect(() => {
-    if (visible && sidebarView === "changes" && focusCommit) {
+    if (visible && sidebarTab === "commit" && focusCommit) {
       commitInput.current?.focus();
       setFocusCommit(false);
     }
-  }, [visible, sidebarView, focusCommit]);
+  }, [visible, sidebarTab, focusCommit]);
   useEffect(() => {
     if (!branchVisible || !state || repositoryError) return;
     const key = (event: KeyboardEvent) => {
@@ -729,6 +761,203 @@ export default function GitPanel({
             ))}
           </CustomSelect>
   );
+  const checkedStashPaths = state?.entries.filter((entry) => !entry.conflict && checkboxState(entry).staged).map((entry) => entry.path) ?? [];
+  const checkedStashAction = <button type="button" className="secondary-button git-stash-action"
+    title="Stash all changes in checked files, including partially staged files"
+    disabled={!checkedStashPaths.length || !canChangeBranch || hasConflicts}
+    onClick={() => { setStashName(""); setStashPrompt({ paths: checkedStashPaths }); }}>Stash checked changes…</button>;
+  const stashAction = <button type="button" className="secondary-button git-stash-action"
+    title="Stash staged, unstaged, and new untracked files; ignored files are excluded"
+    disabled={!hasChanges || !canChangeBranch || hasConflicts} onClick={() => { setStashName(""); setStashPrompt({}); }}>Stash all changes…</button>;
+  const newBranchAction = (<button
+                  className="secondary-button"
+                  disabled={!canChangeBranch || hasChanges}
+                  title={hasChanges ? "Commit or stash local changes first" : undefined}
+                  onClick={() => {
+                    setActionError(null);
+                    setComparison(null);
+                    setView(null);
+                    setBranchForm({ kind: "create", value: "" });
+                  }}
+                >
+                  <Plus size={13} /> New branch
+                </button>);
+  const branchPane = state && (<>
+            <div className="git-branch-list">
+              <div className="git-list-heading">
+                <strong>Local</strong>
+
+              </div>
+              {!localBranches.length && <p className="git-help">No local branches yet.</p>}
+              {localBranches.map((name) => (
+                <button
+                  className="git-branch-row"
+                  key={name}
+                  title={name}
+                  aria-pressed={!branchForm && !selectedRemote && name === selectedLocal}
+                  disabled={busy}
+                  onClick={() => selectBranch("local", name)}
+                >
+                  <GitBranch size={14} />
+                  <span>{name}</span>
+                  {name === state.branch && <small>Current</small>}
+                </button>
+              ))}
+              {!!remoteBranches.length && <div className="git-list-heading"><strong>Remote</strong></div>}
+              {remoteBranches.map(({ name }) => (
+                <button
+                  className="git-branch-row"
+                  key={name}
+                  title={name}
+                  aria-pressed={!branchForm && selectedRemote?.name === name}
+                  disabled={busy}
+                  onClick={() => selectBranch("remote", name)}
+                >
+                  <GitBranch size={14} />
+                  <span>{name}</span>
+                </button>
+              ))}
+            </div>
+          {state && (branchForm || selectedBranch) && (
+            <section className="git-branch-detail" aria-label="Branch details">
+              {branchForm ? (
+                <form
+                  className="git-branch-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const name = branchForm.value.trim();
+                    if (!name || !canChangeBranch) return;
+                    if (branchForm.kind === "create" && !hasChanges) void act("create-branch", "", name);
+                    if (branchForm.kind === "rename" && name !== branchForm.name && localBranches.includes(branchForm.name))
+                      void act("rename-branch", branchForm.name, name);
+                  }}
+                >
+                  <h2>{branchForm.kind === "create" ? "New branch" : `Rename ${branchForm.name}`}</h2>
+                  <label className="git-control">
+                    Branch name
+                    <input
+                      autoFocus
+                      value={branchForm.value}
+                      onChange={(event) => setBranchForm({ ...branchForm, value: event.target.value })}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape" && !busy) {
+                          event.preventDefault();
+                          setBranchForm(null);
+                        }
+                      }}
+                      readOnly={busy}
+                    />
+                  </label>
+                  <div className="git-branch-actions">
+                    <button className="primary-button" type="submit" disabled={!canChangeBranch || !branchForm.value.trim() || (branchForm.kind === "create" ? hasChanges : branchForm.name === branchForm.value.trim() || !localBranches.includes(branchForm.name))}>
+                      {branchForm.kind === "create" ? "Create & switch" : "Rename branch"}
+                    </button>
+                    <button className="secondary-button" type="button" disabled={busy} onClick={() => setBranchForm(null)}>Cancel</button>
+                  </div>
+                </form>
+              ) : selectedRemote ? (
+                <>
+                  <h2>{selectedRemote.name}</h2>
+                  <p className="git-help">Remote branch</p>
+                  <div className="git-branch-actions">
+                    <button className="secondary-button" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "remote", name: selectedRemote.name })}>Compare with current</button>
+                    {existingTrackingBranch
+                      ? <button className="secondary-button" disabled={busy} onClick={() => selectBranch("local", selectedRemote.localName)}>View local branch</button>
+                      : <button className="primary-button" disabled={!canChangeBranch || hasChanges} onClick={() => void act("track-branch", "", selectedRemote.name)}>Track & switch…</button>}
+                  </div>
+                </>
+              ) : selectedLocal ? (
+                <>
+                  <h2>{selectedLocal}</h2>
+                  <p className="git-help">{currentBranch ? "Current branch" : `${selectedLocal} → ${state.branch}`}</p>
+                  <div className="git-branch-actions">
+                    {!currentBranch && <>
+                      <button className="primary-button" disabled={!canChangeBranch} onClick={() => void act("switch", "", selectedLocal)}>Switch branch</button>
+                      <button className="secondary-button" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "local", name: selectedLocal })}>Compare with current</button>
+                      <button className="secondary-button" disabled={!canChangeBranch || hasChanges} onClick={() => void act("merge", "", selectedLocal)}>Merge into {state.branch}…</button>
+                    </>}
+                    <button className="secondary-button" disabled={!canChangeBranch} onClick={() => setBranchForm({ kind: "rename", name: selectedLocal, value: selectedLocal })}>Rename…</button>
+                    {!currentBranch && <button className="secondary-button danger-outline" disabled={!canChangeBranch} onClick={() => void act("delete-branch", selectedLocal)}>Delete…</button>}
+                  </div>
+                </>
+              ) : <p className="git-help">Select a branch to view its actions.</p>}
+              {inProgress && (
+                <p className="git-help">Finish or abort the current operation before changing branches.</p>
+              )}
+              {hasChanges && !inProgress && !branchForm && (
+                selectedRemote && !existingTrackingBranch
+                  ? <p className="git-help">Commit or stash local changes before tracking this branch.</p>
+                  : !selectedRemote && selectedLocal && !currentBranch
+                    ? <p className="git-help">Commit or stash local changes before merging.</p>
+                    : null
+              )}
+            </section>
+          )}
+  </>);
+  const stashPane = state && (<>
+            <section className="git-stash-section" aria-label="Stashes">
+              <div className="git-list-heading">
+                <strong>Stashes</strong>
+                {stashAction}
+              </div>
+              {!state.stashes?.length && <p className="git-help git-stash-empty">No stashes yet. Stash changes to set your work aside without committing.</p>}
+              {(state.stashes ?? []).map((stash) => (
+                <div key={stash.hash}>
+                  <div className="git-stash-row">
+                    <button className="git-stash-open" disabled={busy}
+                      aria-label={`Browse ${stash.reference}: ${stash.subject}`}
+                      aria-expanded={view?.stash?.hash === stash.hash}
+                      title={stash.subject}
+                      onClick={() => view?.stash?.hash === stash.hash ? setView(null) : void inspectStash(stash)}>
+                      {view?.stash?.hash === stash.hash ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                      <span><code>{stash.reference}</code> {stash.subject}</span>
+                    </button>
+                    <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply and keep this stash"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
+                    <button className="danger-outline" disabled={!canChangeBranch} onClick={() => void act("stash-drop", stash.reference, stash.hash)}>Drop</button>
+                  </div>
+                  {view?.stash?.hash === stash.hash && <div className="git-stash-files" aria-label={`Files in ${stash.reference}`}>
+                    {view.commitDiff?.files.length ? view.commitDiff.files.map((file, fileIndex) => (
+                      <div className="git-change" key={fileIndex}>
+                        <button disabled={busy} title={file.path} aria-pressed={view.stash?.fileIndex === fileIndex}
+                          onClick={() => setView((current) => current?.stash?.hash === stash.hash
+                            ? { ...current, stash: { ...current.stash, fileIndex } } : current)}>
+                          <span className="git-change-name">{filename(file.path)}</span>
+                          {/[\\/]/.test(file.path) && <span className="git-change-path">{file.path.slice(0, file.path.lastIndexOf("/"))}</span>}
+                        </button>
+                      </div>
+                    )) : <p className="git-help">No file changes in this stash.</p>}
+                  </div>}
+                </div>
+              ))}
+            </section>
+  </>);
+
+  const historySearch = state && (<>
+              {state.head && (
+                <form className="git-history-search" onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!busy) void loadHistory(historyQuery.trim());
+                }}>
+                  <input type="search" aria-label="Search commit history" placeholder="Message or commit hash" value={historyQuery}
+                    maxLength={250}
+                    onChange={(event) => {
+                      setHistoryQuery(event.target.value);
+                      if (!event.target.value) void loadHistory("");
+                    }} />
+                  <button className="secondary-button" type="submit" disabled={busy}>Search</button>
+                </form>
+              )}
+  </>);
+
+  const historyPane = state && (<>
+
+
+              <div className="git-history-list">
+              {!historyCommits.length && <p className="git-help git-pane-empty">{currentHistory?.query ? "No matching commits." : "No commits yet."}</p>}
+              {historyCommits.map((item) => renderCommit(item, true))}
+              {hasOlderCommits && <button className="secondary-button git-load-older" disabled={busy} onClick={() => void loadHistory(currentHistory?.query ?? "", true)}>Load older commits</button>}
+              </div>
+  </>);
   const toolbar = (
     <header className="git-workspace-toolbar" aria-label="Repository controls">
       <div className="git-heading">
@@ -815,21 +1044,25 @@ export default function GitPanel({
           onAction={requestMenuAction}
           onSwitch={(name, remote) => void act(remote ? "track-branch" : "switch", "", name)} />
       </>, branchHost)}
-      {busy && (
+      {busy && !staging && (
         <p className="git-help" role="status">
           Working…
         </p>
       )}
       {state && (
         <>
-          <div className="git-sidebar-views" role="group" aria-label="Git sidebar view">
-            {(["changes", "history", "branches"] as const).map((item) => (
-              <button key={item} aria-pressed={sidebarView === item} disabled={busy} onClick={() => selectSidebarView(item)}>
-                {item[0].toUpperCase() + item.slice(1)}
-              </button>
-            ))}
+          <div className="git-sidebar-tabs" role="tablist" aria-label="Commit and stashes" onKeyDown={(event) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+            event.preventDefault();
+            const next = event.key === "Home" ? "commit" : event.key === "End" ? "stashes" : sidebarTab === "commit" ? "stashes" : "commit";
+            setSidebarTab(next);
+            event.currentTarget.querySelector<HTMLButtonElement>(`[id="git-${next === "commit" ? "commit" : "stashes"}-tab-${project.id}"]`)?.focus();
+          }}>
+            <button type="button" role="tab" tabIndex={sidebarTab === "commit" ? 0 : -1} id={`git-commit-tab-${project.id}`} aria-controls={`git-commit-panel-${project.id}`} aria-selected={sidebarTab === "commit"} onClick={() => setSidebarTab("commit")}>Commit <span>{state.entries.length}</span></button>
+            <button type="button" role="tab" tabIndex={sidebarTab === "stashes" ? 0 : -1} id={`git-stashes-tab-${project.id}`} aria-controls={`git-stashes-panel-${project.id}`} aria-selected={sidebarTab === "stashes"} onClick={() => setSidebarTab("stashes")}>Stashes <span>{state.stashes?.length ?? 0}</span></button>
           </div>
-          <div hidden={sidebarView !== "changes"}>
+          <div className="git-commit-tab-panel" id={`git-commit-panel-${project.id}`} role="tabpanel" aria-labelledby={`git-commit-tab-${project.id}`} hidden={sidebarTab !== "commit"}>
+          <div className="git-changes-scroll">
             {state.merging && (
               <button
                 className="secondary-button git-wide"
@@ -840,119 +1073,55 @@ export default function GitPanel({
               </button>
             )}
             {state.reverting && <button className="secondary-button git-wide" disabled={busy} onClick={() => void act("abort-revert")}>Abort revert…</button>}
-            {["conflicts", "unstaged", "staged"].map((group) => {
-              const entries = state.entries.filter((entry) =>
-                group === "conflicts"
-                  ? entry.conflict
-                  : !entry.conflict &&
-                    (group === "staged"
-                      ? entry.index !== " " && entry.index !== "?"
-                      : entry.worktree !== " " || entry.index === "?"),
-              );
-              return (
-                <div className="git-group" key={group}>
-                  <div className="git-group-heading">
-                    <button aria-expanded={!collapsed.includes(group)} onClick={() => setCollapsed((old) => old.includes(group) ? old.filter((name) => name !== group) : [...old, group])}>{collapsed.includes(group) ? <ChevronRight size={16} /> : <ChevronDown size={16} />}{group[0].toUpperCase() + group.slice(1)} <span>{entries.length}</span></button>
-                    {group !== "conflicts" && (
-                      <button
-                        disabled={busy || !entries.length}
-                        title={
-                          group === "staged"
-                            ? "Unstage all staged files"
-                            : "Stage all unstaged files"
-                        }
-                        onClick={() =>
-                          void changeAll(entries, group === "staged")
-                        }
-                      >
-                        {group === "staged" ? "Deselect all" : "Select all"}
-                      </button>
-                    )}
-                  </div>
-                  {!collapsed.includes(group) && entries.map((entry) => (
-                    <div className="git-change" key={entry.path}>
-                      <button
-                        disabled={busy}
-                        aria-pressed={group === "conflicts" ? merge?.path === entry.path : view?.path === entry.path && !view.historical && view.staged === (group === "staged")}
-                        title={
-                          entry.originalPath
-                            ? `${entry.originalPath} → ${entry.path}`
-                            : entry.path
-                        }
-                        onClick={() =>
-                          group === "conflicts"
-                            ? void conflict(entry)
-                            : void showDiff(entry, group === "staged")
-                        }
-                      >
-                        <code>
-                          {entry.index}
-                          {entry.worktree}
-                        </code>
-                        <span className={`git-change-name${entry.index === "?" || entry.index === "A" || entry.worktree === "A" ? " git-change-name-added" : ""}`}>
-                          {filename(entry.path)}
-                        </span>
-                        {/[\\/]/.test(entry.path) && (
-                          <span className="git-change-path">
-                            {entry.path
-                              .replaceAll("\\", "/")
-                              .split("/")
-                              .slice(0, -1)
-                              .join("/")}
-                          </span>
-                        )}
-                      </button>
-                      {group === "unstaged" && (
-                        <button
-                          disabled={busy || entry.index === "?"}
-                          title={
-                            entry.index === "?"
-                              ? "Untracked files have no saved Git version"
-                              : "Roll back unstaged changes to this file"
-                          }
-                          aria-label={`Roll back ${entry.path}`}
-                          onClick={() => void act("rollback", entry.path)}
-                        >
-                          <RotateCcw size={16} />
-                        </button>
-                      )}
-                      {group === "conflicts" ? (
-                        <button
-                          disabled={busy}
-                          onClick={() => void openInCode(entry.path)}
-                          title="Edit conflict in Code"
-                        >
-                          Edit
-                        </button>
-                      ) : (
-                        <button
-                          disabled={busy}
-                          title={
-                            group === "staged" ? "Unstage file" : "Stage file"
-                          }
-                          aria-label={`${group === "staged" ? "Unstage" : "Stage"} ${entry.path}`}
-                          onClick={() =>
-                            void act(
-                              group === "staged" ? "unstage" : "stage",
-                              entry.path,
-                            )
-                          }
-                        >
-                          {group === "staged" ? (
-                            <Minus size={13} />
-                          ) : (
-                            <Plus size={13} />
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  ))}
+            {(["conflicts", "changes"] as const).map((group) => {
+              const entries = state.entries.filter((entry) => group === "conflicts" ? entry.conflict
+                : !entry.conflict);
+              if (!entries.length) return null;
+              const label = group === "conflicts" ? "Conflicts" : "Changes";
+              const allStaged = entries.every((entry) => { const value = checkboxState(entry); return value.staged && !value.unstaged; });
+              const someStaged = entries.some((entry) => checkboxState(entry).staged);
+              return <div className="git-group" key={group}>
+                <div className="git-group-heading">
+                  {group !== "conflicts" && <StageCheckbox checked={allStaged} mixed={someStaged && !allStaged} disabled={busy && !staging}
+                    label={`${allStaged ? "Unstage" : "Stage"} all ${label.toLowerCase()}`}
+                    onChange={(checked) => stagingQueue.enqueue(entries.map((entry) => entry.path), checked)} />}
+                  <button aria-expanded={!collapsed.includes(group)} onClick={() => setCollapsed((old) => old.includes(group) ? old.filter((name) => name !== group) : [...old, group])}>
+                    {collapsed.includes(group) ? <ChevronRight size={14} /> : <ChevronDown size={14} />}{label} <span>{entries.length}</span>
+                  </button>
                 </div>
-              );
+                {!collapsed.includes(group) && entries.map((entry) => {
+                  const { staged, unstaged } = checkboxState(entry);
+                  return <div className="git-change" key={entry.path}>
+                    {!entry.conflict && <StageCheckbox checked={staged && !unstaged} mixed={staged && unstaged} disabled={busy && !staging}
+                      label={`${staged && !unstaged ? "Unstage" : "Stage"} ${entry.path}`}
+                      onChange={(checked) => stagingQueue.enqueue([entry.path], checked)} />}
+                    <button className="git-file-select" disabled={busy}
+                      aria-pressed={entry.conflict ? merge?.path === entry.path : view?.path === entry.path && !view.historical && !view.stash && !view.compared}
+                      title={`${entry.originalPath ? `${entry.originalPath} → ` : ""}${entry.path}${staged ? unstaged ? " · Partially staged" : " · Staged" : ""}`}
+                      onClick={() => entry.conflict ? void conflict(entry) : void showDiff(entry, staged && !unstaged)}>
+                      <FileIcon path={entry.path} size={14} />
+                      <span className={`git-change-name${entry.index === "?" || entry.index === "A" || entry.worktree === "A" ? " git-change-name-added" : ""}`}>{filename(entry.path)}</span>
+                      {entry.path.includes("/") && <span className="git-change-path">{entry.path.slice(0, entry.path.lastIndexOf("/"))}</span>}
+                      {staged && <small className="git-stage-status">{unstaged ? "Partial" : "Staged"}</small>}
+                    </button>
+                    {!entry.conflict && unstaged && entry.index !== "?" && <button disabled={busy}
+                      aria-label={`Roll back ${entry.path}`} title="Roll back unstaged changes to this file" onClick={() => void act("rollback", entry.path)}><RotateCcw size={14} /></button>}
+                    {entry.conflict && <button disabled={busy} onClick={() => void openInCode(entry.path)} title="Edit conflict in Code">Edit</button>}
+                  </div>;
+                })}
+              </div>;
             })}
-            <label className="git-control">
-              Commit message
+
+          </div>
+          <div className="git-commit-compose">
+            {staging && <span className="git-staging-status" role="status">Updating staging…</span>}
+            <div className="git-control">
+              <div className="git-commit-message-heading">
+                <label htmlFor={`git-commit-message-${project.id}`}>Commit message</label>
+                <div className="git-stash-compose-action">{checkedStashPaths.length ? checkedStashAction : stashAction}</div>
+              </div>
               <textarea
+                id={`git-commit-message-${project.id}`}
                 ref={commitInput}
                 aria-label="Commit message"
                 value={commit}
@@ -962,7 +1131,7 @@ export default function GitPanel({
                 }}
                 placeholder="Describe these staged changes"
               />
-            </label>
+            </div>
             {commitIntent && <p className="git-help">Stage the changes and enter a message, then choose Commit &amp; Push to review the destination.</p>}
             <div className="git-commit-actions">
               <button
@@ -999,116 +1168,43 @@ export default function GitPanel({
                 Commit & Push…
               </button>
             </div>
-            <section className="git-stash-section" aria-label="Stashes">
-              <div className="git-list-heading">
-                <strong>Stashes</strong>
-                <button className="secondary-button" title="Stash staged, unstaged, and new untracked files; ignored files are excluded" disabled={!hasChanges || !canChangeBranch || hasConflicts} onClick={() => void act("stash")}>
-                  Stash changes…
-                </button>
-              </div>
-              {(state.stashes ?? []).map((stash) => (
-                <div key={stash.hash}>
-                  <div className="git-stash-row">
-                    <button className="git-stash-open" disabled={busy}
-                      aria-label={`Browse ${stash.reference}: ${stash.subject}`}
-                      aria-expanded={view?.stash?.hash === stash.hash}
-                      title={stash.subject}
-                      onClick={() => view?.stash?.hash === stash.hash ? setView(null) : void inspectStash(stash)}>
-                      {view?.stash?.hash === stash.hash ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                      <span><code>{stash.reference}</code> {stash.subject}</span>
-                    </button>
-                    <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply and keep this stash"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
-                    <button className="danger-outline" disabled={!canChangeBranch} onClick={() => void act("stash-drop", stash.reference, stash.hash)}>Drop</button>
-                  </div>
-                  {view?.stash?.hash === stash.hash && <div className="git-stash-files" aria-label={`Files in ${stash.reference}`}>
-                    {view.commitDiff?.files.length ? view.commitDiff.files.map((file, fileIndex) => (
-                      <div className="git-change" key={fileIndex}>
-                        <button disabled={busy} title={file.path} aria-pressed={view.stash?.fileIndex === fileIndex}
-                          onClick={() => setView((current) => current?.stash?.hash === stash.hash
-                            ? { ...current, stash: { ...current.stash, fileIndex } } : current)}>
-                          <span className="git-change-name">{filename(file.path)}</span>
-                          {/[\\/]/.test(file.path) && <span className="git-change-path">{file.path.slice(0, file.path.lastIndexOf("/"))}</span>}
-                        </button>
-                      </div>
-                    )) : <p className="git-help">No file changes in this stash.</p>}
-                  </div>}
-                </div>
-              ))}
-            </section>
           </div>
-          {sidebarView === "history" && (
-            <>
-              {state.head && (
-                <form className="git-history-search" onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!busy) void loadHistory(historyQuery.trim());
-                }}>
-                  <input type="search" aria-label="Search commit history" placeholder="Message or commit hash" value={historyQuery}
-                    maxLength={250}
-                    onChange={(event) => {
-                      setHistoryQuery(event.target.value);
-                      if (!event.target.value) setHistoryView(null);
-                    }} />
-                  <button className="secondary-button" type="submit" disabled={busy}>Search</button>
-                </form>
-              )}
-              {!historyCommits.length && <p className="git-help">{currentHistory?.query ? "No matching commits." : "No commits yet."}</p>}
-              {historyCommits.map(renderCommit)}
-              {hasOlderCommits && <button className="secondary-button git-load-older" disabled={busy} onClick={() => void loadHistory(currentHistory?.query ?? "", true)}>Load older commits</button>}
-            </>
-          )}
-          {sidebarView === "branches" && (
-            <div className="git-branch-list">
-              <div className="git-list-heading">
-                <strong>Local</strong>
-                <button
-                  className="secondary-button"
-                  disabled={!canChangeBranch || hasChanges}
-                  title={hasChanges ? "Commit or stash local changes first" : undefined}
-                  onClick={() => {
-                    setActionError(null);
-                    setComparison(null);
-                    setView(null);
-                    setBranchForm({ kind: "create", value: "" });
-                  }}
-                >
-                  <Plus size={13} /> New branch
-                </button>
-              </div>
-              {!localBranches.length && <p className="git-help">No local branches yet.</p>}
-              {localBranches.map((name) => (
-                <button
-                  className="git-branch-row"
-                  key={name}
-                  title={name}
-                  aria-pressed={!branchForm && !selectedRemote && name === selectedLocal}
-                  disabled={busy}
-                  onClick={() => selectBranch("local", name)}
-                >
-                  <GitBranch size={14} />
-                  <span>{name}</span>
-                  {name === state.branch && <small>Current</small>}
-                </button>
-              ))}
-              {!!remoteBranches.length && <div className="git-list-heading"><strong>Remote</strong></div>}
-              {remoteBranches.map(({ name }) => (
-                <button
-                  className="git-branch-row"
-                  key={name}
-                  title={name}
-                  aria-pressed={!branchForm && selectedRemote?.name === name}
-                  disabled={busy}
-                  onClick={() => selectBranch("remote", name)}
-                >
-                  <GitBranch size={14} />
-                  <span>{name}</span>
-                </button>
-              ))}
-            </div>
-          )}
+          </div>
+          <div className="git-stashes-tab-panel" id={`git-stashes-panel-${project.id}`} role="tabpanel" aria-labelledby={`git-stashes-tab-${project.id}`} hidden={sidebarTab !== "stashes"}>{stashPane}</div>
+
         </>
       )}
 
+      {stashPrompt && state && (
+        <div className="code-modal-backdrop">
+          <form className="file-operation-modal git-push-modal git-stash-modal" role="dialog" aria-modal="true" aria-label="Name stash"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!stashName.trim() || busy) return;
+              const paths = stashPrompt.paths;
+              setStashPrompt(null);
+              void act(paths ? "stash-selected" : "stash", "", stashName.trim(), undefined, paths);
+            }}
+            onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setStashPrompt(null); } }}>
+            <header><strong>{stashPrompt.paths ? "Stash checked changes" : "Stash all changes"}</strong>
+              <button type="button" aria-label="Close stash popup" onClick={() => setStashPrompt(null)}><X size={17} /></button>
+            </header>
+            <div className="git-push-options">
+              <p className="git-help">{stashPrompt.paths
+                ? `All changes in ${stashPrompt.paths.length} checked ${stashPrompt.paths.length === 1 ? "file" : "files"} will be stashed, including unstaged edits in partially staged files.`
+                : "All staged, unstaged, and new untracked files will be stashed. Ignored files are excluded."}</p>
+              <label className="git-control">Stash name
+                <input autoFocus aria-label="Stash name" value={stashName} maxLength={200}
+                  placeholder="Describe this work" onChange={(event) => setStashName(event.target.value)} />
+              </label>
+            </div>
+            <footer>
+              <button type="button" className="secondary-button" onClick={() => setStashPrompt(null)}>Cancel</button>
+              <button type="submit" className="primary-button" disabled={busy || !stashName.trim()}>Create stash</button>
+            </footer>
+          </form>
+        </div>
+      )}
       {pushPrompt && state && (
         <div className="code-modal-backdrop">
           <form
@@ -1210,11 +1306,12 @@ export default function GitPanel({
                 <strong>{sequencer === "rebase" ? "Rebase in progress" : "Cherry-pick in progress"}</strong>
                 <p className="git-help">{hasConflicts ? "Open a conflicted file in Changes, then resolve and stage it." : "Review staged changes before continuing."}</p>
               </div>
-              {sidebarView !== "changes" && <button className="secondary-button" disabled={busy} onClick={showOperation}>Show Changes</button>}
+
               <button className="primary-button" disabled={busy || hasConflicts} onClick={() => void act(`continue-${sequencer}`)}>Continue</button>
               <button className="secondary-button" disabled={busy} onClick={() => void act(`abort-${sequencer}`)}>Abort…</button>
             </div>
           )}
+          <div className="git-review-area">
           {view && (
             <section
               className="code-review-modal git-inline-review"
@@ -1229,17 +1326,25 @@ export default function GitPanel({
                       : "Working tree"}{" "}
                   · {view.path}
                 </strong>
+                {!view.historical && !view.stash && !view.compared && <div className="git-diff-scope" role="group" aria-label="Diff scope">
+                  {([false, true] as const).map((staged) => {
+                    const entry = state?.entries.find((entry) => entry.path === view.path);
+                    return <button key={String(staged)} type="button" aria-pressed={view.staged === staged}
+                      disabled={busy || !entry || !(staged ? isStaged(entry) : isUnstaged(entry))}
+                      onClick={() => entry && void showDiff(entry, staged)}>{staged ? "Staged" : "Working tree"}</button>;
+                  })}
+                </div>}
                 <button aria-label="Close Git diff" onClick={() => setView(null)}>
                   <X size={17} />
                 </button>
               </header>
               {(view.stash || view.historical || view.compared) && view.commitDiff?.files.length ? (
-                <div className="git-hunk-review">
+                <div className="git-hunk-review" key={`${view.path}:${view.stash?.fileIndex ?? view.fileIndex ?? "all"}`}>
                   {view.stash ? <p className="git-help">{view.stash.subject}</p> : <details className="git-patch-details">
                     <summary>{view.compared ? "Diff summary" : "Commit details"}</summary>
                     <pre className="git-patch-header">{view.commitDiff.header}</pre>
                   </details>}
-                  {(view.stash ? view.commitDiff.files.filter((_, index) => index === view.stash!.fileIndex) : view.commitDiff.files).map((file, fileIndex) => <section className="git-commit-file" key={fileIndex}>
+                  {(view.stash || view.historical ? view.commitDiff.files.filter((_, index) => index === (view.stash?.fileIndex ?? view.fileIndex ?? 0)) : view.commitDiff.files).map((file, fileIndex) => <section className="git-commit-file" key={fileIndex}>
                     <h3>{file.path}</h3>
                     {file.hunks.length ? <>
                       <details className="git-patch-details"><summary>File details</summary><pre className="git-patch-header">{file.header}</pre></details>
@@ -1391,7 +1496,7 @@ export default function GitPanel({
                 {(["incoming", "outgoing"] as const).map((direction) => (
                   <section key={direction} aria-label={direction === "incoming" ? "Incoming commits" : "Outgoing commits"}>
                     <h3>{direction === "incoming" ? "Incoming commits" : "Outgoing commits"}</h3>
-                    {comparison[direction].commits.length ? comparison[direction].commits.map(renderCommit) : <p className="git-help">No {direction} commits.</p>}
+                    {comparison[direction].commits.length ? comparison[direction].commits.map((item) => renderCommit(item)) : <p className="git-help">No {direction} commits.</p>}
                     {comparison[direction].hasMore && <button className="secondary-button git-load-older" disabled={busy} onClick={() => void loadComparisonPage(direction)}>Load more</button>}
                   </section>
                 ))}
@@ -1404,91 +1509,50 @@ export default function GitPanel({
               )}
             </section>
           )}
-          {state && sidebarView === "branches" && !comparison && !view && !merge && (
-            <section className="git-branch-detail" aria-label="Branch details">
-              {branchForm ? (
-                <form
-                  className="git-branch-form"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const name = branchForm.value.trim();
-                    if (!name || !canChangeBranch) return;
-                    if (branchForm.kind === "create" && !hasChanges) void act("create-branch", "", name);
-                    if (branchForm.kind === "rename" && name !== branchForm.name && localBranches.includes(branchForm.name))
-                      void act("rename-branch", branchForm.name, name);
-                  }}
-                >
-                  <h2>{branchForm.kind === "create" ? "New branch" : `Rename ${branchForm.name}`}</h2>
-                  <label className="git-control">
-                    Branch name
-                    <input
-                      autoFocus
-                      value={branchForm.value}
-                      onChange={(event) => setBranchForm({ ...branchForm, value: event.target.value })}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape" && !busy) {
-                          event.preventDefault();
-                          setBranchForm(null);
-                        }
-                      }}
-                      readOnly={busy}
-                    />
-                  </label>
-                  <div className="git-branch-actions">
-                    <button className="primary-button" type="submit" disabled={!canChangeBranch || !branchForm.value.trim() || (branchForm.kind === "create" ? hasChanges : branchForm.name === branchForm.value.trim() || !localBranches.includes(branchForm.name))}>
-                      {branchForm.kind === "create" ? "Create & switch" : "Rename branch"}
-                    </button>
-                    <button className="secondary-button" type="button" disabled={busy} onClick={() => setBranchForm(null)}>Cancel</button>
-                  </div>
-                </form>
-              ) : selectedRemote ? (
-                <>
-                  <h2>{selectedRemote.name}</h2>
-                  <p className="git-help">Remote branch</p>
-                  <div className="git-branch-actions">
-                    <button className="secondary-button" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "remote", name: selectedRemote.name })}>Compare with current</button>
-                    {existingTrackingBranch
-                      ? <button className="secondary-button" disabled={busy} onClick={() => selectBranch("local", selectedRemote.localName)}>View local branch</button>
-                      : <button className="primary-button" disabled={!canChangeBranch || hasChanges} onClick={() => void act("track-branch", "", selectedRemote.name)}>Track & switch…</button>}
-                  </div>
-                </>
-              ) : selectedLocal ? (
-                <>
-                  <h2>{selectedLocal}</h2>
-                  <p className="git-help">{currentBranch ? "Current branch" : "Local branch"}</p>
-                  <div className="git-branch-actions">
-                    {!currentBranch && <>
-                      <button className="primary-button" disabled={!canChangeBranch} onClick={() => void act("switch", "", selectedLocal)}>Switch branch</button>
-                      <button className="secondary-button" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "local", name: selectedLocal })}>Compare with current</button>
-                      <button className="secondary-button" disabled={!canChangeBranch || hasChanges} onClick={() => void act("merge", "", selectedLocal)}>Merge into {state.branch}…</button>
-                    </>}
-                    <button className="secondary-button" disabled={!canChangeBranch} onClick={() => setBranchForm({ kind: "rename", name: selectedLocal, value: selectedLocal })}>Rename…</button>
-                    {!currentBranch && <button className="secondary-button danger-outline" disabled={!canChangeBranch} onClick={() => void act("delete-branch", selectedLocal)}>Delete…</button>}
-                  </div>
-                </>
-              ) : <p className="git-help">Select a branch to view its actions.</p>}
-              {inProgress && (
-                <p className="git-help">Finish or abort the current operation before changing branches.</p>
-              )}
-              {hasChanges && !inProgress && !branchForm && (
-                selectedRemote && !existingTrackingBranch
-                  ? <p className="git-help">Commit or stash local changes before tracking this branch.</p>
-                  : !selectedRemote && selectedLocal && !currentBranch
-                    ? <p className="git-help">Commit or stash local changes before merging.</p>
-                    : null
-              )}
-            </section>
-          )}
-          {!view && !merge && !comparison && (state ? sidebarView !== "branches" : !repositoryError) && (
+          {!view && !merge && !comparison && (state ? true : !repositoryError) && (
             <EmptyTool icon={<GitBranch size={24} />} title={state?.merging ? "Merge in progress" : "Your changes, in view"}>
-              {state?.merging ? "Merge in progress. Resolve conflicts, review staged files, then commit." : state ? sidebarView === "history"
-                ? "Select a commit to review its changes."
-                : state.entries.length
+              {state?.merging ? "Merge in progress. Resolve conflicts, review staged files, then commit." : state ? state.entries.length
                   ? "Select a changed file to review it."
                   : "No working tree changes."
                 : desktop ? "Loading repository…" : "Git operations are available in the desktop app."}
             </EmptyTool>
-          )}
+          )}          </div>
+          {state && <>
+            <PanelResize target={repositoryRef} size={repositoryHeight} axis="y" onResize={setRepositoryHeight}
+              label="Resize Git repository panel" title="Drag to resize repository history" minSize={180} minRemainingSize={180} />
+            <section className="git-repository-panel" aria-label="Repository browser" ref={repositoryRef} style={{ height: repositoryHeight }}>
+              <header className="git-repository-heading"><strong>Repository</strong><span>{filename(root)}</span></header>
+              <div className="git-repository-columns">
+                <section className="git-repository-branches" aria-label="Repository branches" ref={branchesRef} style={{ width: branchesWidth }}>
+                  <div className="git-pane-heading git-branches-heading"><span>Branches</span>{newBranchAction}</div>
+                  {!selectedBranch && !branchForm && <p className="git-help git-branch-hint">Select a branch to compare, switch, or merge into {state.branch}.</p>}
+                  {branchPane}
+                </section>
+                <PanelResize target={branchesRef} size={branchesWidth} onResize={setBranchesWidth} label="Resize Git branches" minSize={150} maxSize={360} minRemainingSize={360} />
+                <section className="git-repository-history" aria-label="Repository history"><div className="git-pane-heading git-history-heading"><span>History · {historySource?.name ?? state.branch}</span>{historySearch}</div>{historyPane}</section>
+                <PanelResize target={detailsRef} size={detailsWidth} onResize={setDetailsWidth} label="Resize Git commit details" minSize={170} maxSize={420} minRemainingSize={400} reverse />
+                <section className="git-repository-details" aria-label="Selected commit details" ref={detailsRef} style={{ width: detailsWidth }}>
+                  <div className="git-pane-heading">Commit details</div>
+                  {commitSelection ? <>
+                    <div className="git-selected-commit"><strong>{commitSelection.item?.subject ?? commitSelection.hash.slice(0, 8)}</strong>
+                      <code>{commitSelection.hash.slice(0, 12)}</code>
+                      {commitSelection.item && <small>{commitSelection.item.author} · {commitSelection.item.date}</small>}
+                    </div>
+                    <div className="git-commit-file-list" aria-label="Files in selected commit">
+                      <GitCommitFiles key={commitSelection.hash} paths={inspectedPaths} disabled={busy}
+                        selected={view?.historical && view.path === commitSelection.hash ? view.fileIndex : undefined}
+                        onSelect={(index) => { setMerge(null); setView({ path: commitSelection.hash, text: commitSelection.text, historical: true, staged: false, commitDiff: commitSelection.diff, fileIndex: index }); }} />
+                      {!commitSelection.diff.files.length && <p className="git-help">No file changes in this commit.</p>}
+                    </div>
+                    <details className="git-raw-commit-details" key={`raw:${commitSelection.hash}`}>
+                      <summary>Raw commit details</summary><pre className="git-selected-metadata">{commitSelection.diff.header}</pre>
+                    </details>
+                  </> : <p className="git-help git-pane-empty">Select a commit to see its files and details.</p>}
+                </section>
+              </div>
+            </section>
+          </>}
+
         </div>,
         overlayHost ?? document.body,
       )}
