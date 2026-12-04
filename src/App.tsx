@@ -243,7 +243,7 @@ function WorkspaceApp({
   const [tool, setTool] = useState<Tool>("home");
   const [codeVisited, setCodeVisited] = useState(false);
   const [breadcrumbHost, setBreadcrumbHost] = useState<HTMLSpanElement | null>(null);
-  const [codeFilesRequest, setCodeFilesRequest] = useState(0);
+  const [codeFilesRequest, setCodeFilesRequest] = useState({ revision: 0, cycleFolder: false });
   const [visited, setVisited] = useState({
     api: false,
     servers: false,
@@ -534,6 +534,7 @@ function WorkspaceApp({
         if (event.key === "0") { event.preventDefault(); setSettings(false); notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false); }
         return;
       }
+      if (event.key === "1" && (event.repeat || event.altKey || event.shiftKey || event.isComposing)) return;
       const destination = tools.find(
         (item) => item.number === Number(event.key),
       );
@@ -545,7 +546,10 @@ function WorkspaceApp({
         updateSession({ tool: destination.id });
         if (destination.id === "code") {
           setCodeVisited(true);
-          setCodeFilesRequest((value) => value + 1);
+          setCodeFilesRequest((value) => ({
+            revision: value.revision + 1,
+            cycleFolder: tool === "code" && !settings && !notes.visible && !stickies.visible && !vault.visible && !terminal.value.visible,
+          }));
         }
       }
       if (event.key === "0") {
@@ -555,7 +559,7 @@ function WorkspaceApp({
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, active, projects, query, settings, notes.visible, stickies.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
+  }, [project, active, tool, projects, query, settings, notes.visible, stickies.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
 
   useEffect(() => {
     if (tool === "api" || tool === "servers" || tool === "database")
@@ -1343,7 +1347,7 @@ function WorkspaceApp({
 
               <div className="shortcut-columns">
                 {[
-                  {title: "Sections", items: [["Projects", "0"], ["Code", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"], ["Stickies", "7"], ["Vault", "8"]]},
+                  {title: "Sections", items: [["Projects", "0"], ["Code / next folder in Files", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"], ["Stickies", "7"], ["Vault", "8"]]},
                   {title: "Git", items: [["Update project", "T"], ["Commit", "K"], ["Commit and push", "Alt K"], ["Push", "Shift K"]]},
                   {title: "Edit & search", items: [["Save current section", "S"], ["New note in Notes", "N"], ["Cycle selected text case", "Option Shift U"], ["Find in file", "F"], ["Quick open file", "P"], ["Search project", "Shift F"], ["Search all sections", "Shift Shift"], ["Close active tab", "W"], ["New tab in focused terminal", "T"], ["Run terminal launch command", "2 2"]]},
                 ].map((group) => <section className="shortcut-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([title, key]) => (

@@ -90,7 +90,7 @@ export default function CodeWorkspace({
   onDirtyChange,
   onAutosaveReady,
   searchTarget,
-  filesRequest = 0,
+  filesRequest,
   breadcrumbHost,
   headerVisible = false,
   onHeaderError,
@@ -102,7 +102,7 @@ export default function CodeWorkspace({
   onHeaderError?: (error: string) => void;
   onShowCode?: () => void;
   searchTarget?: SearchEntry;
-  filesRequest?: number;
+  filesRequest?: { revision: number; cycleFolder: boolean };
   visible: boolean;
   onError: (error: string) => void;
   initialSession: WorkspaceSession;
@@ -207,8 +207,16 @@ export default function CodeWorkspace({
     }
   }, [active, project.roots]);
   const [tab, setTab] = useState<"files" | "git" | "search">("files");
+  const handledFilesRequest = useRef(filesRequest);
   useEffect(() => {
-    if (filesRequest) setTab("files");
+    if (!filesRequest || handledFilesRequest.current === filesRequest) return;
+    handledFilesRequest.current = filesRequest;
+    if (filesRequest.cycleFolder && tab === "files" && !restoring && !gitBusy && !fileBusy && project.roots.length > 1) {
+      const nextRoot = project.roots[(project.roots.indexOf(root) + 1) % project.roots.length];
+      setRoot(nextRoot);
+      setSelectedEntry({ path: nextRoot, name: filename(nextRoot), directory: true });
+    }
+    setTab("files");
   }, [filesRequest]);
   useEffect(() => {
     setFileMenu(null);

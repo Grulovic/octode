@@ -2506,6 +2506,40 @@ describe("browser sandbox workflows", () => {
     expect(document.querySelectorAll(".document-tab")).toHaveLength(1);
   });
 
+  it("cycles folders with Cmd+1 only after opening Code Files", async () => {
+    await act(async () => root.unmount());
+    vi.spyOn(bridge, "listProjects").mockResolvedValue([{
+      ...bridge.previewProject,
+      roots: ["/welcome/app", "/welcome"],
+    }]);
+    root = createRoot(document.getElementById("root")!);
+    await act(async () => root.render(<App />));
+    await click(".project-card");
+    const selector = await waitFor(() => {
+      const element = document.querySelector<HTMLSelectElement>('select[aria-label="Current project folder"]');
+      return element && !element.disabled && element;
+    });
+    const key = async (value = "1", modifiers = {}) => act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: value, metaKey: true, bubbles: true, cancelable: true, ...modifiers }));
+    });
+    await key("5");
+    await key();
+    expect(selector.value).toBe("/welcome/app");
+    await key();
+    expect(selector.value).toBe("/welcome");
+    expect(document.querySelector(".file-tree .tree-root")?.getAttribute("title")).toBe("/welcome");
+    await key("1", { repeat: true });
+    expect(selector.value).toBe("/welcome");
+    await key();
+    expect(selector.value).toBe("/welcome/app");
+    await click('[title="Search project (Cmd/Ctrl+Shift+F)"]');
+    await key();
+    expect(selector.value).toBe("/welcome/app");
+    expect(document.querySelector(".explorer-tabs button.active")?.textContent).toContain("Files");
+    await key("1", { metaKey: false, ctrlKey: true });
+    expect(selector.value).toBe("/welcome");
+  });
+
   it("uses the folder dropdown to scope the file list and follows file-tab selections across roots", async () => {
     await act(async () => root.unmount());
     const project = {

@@ -5,9 +5,9 @@
 .stickies-hint,.stickies-save-state { color:var(--oc-muted); font-size:11px; }
 .stickies-actions { margin-left:auto; display:flex; gap:8px; }
 .stickies-actions button,.stickies-tags-dialog > button,.stickies-empty button { display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--oc-surface); border:1px solid var(--oc-border); border-radius:5px; font-size:12px; }
-.stickies-board { display:flex; align-items:flex-start; gap:20px; flex:1; min-height:0; overflow:auto; padding:24px; overscroll-behavior:contain; }
-.sticky-card { width:var(--sticky-width,370px); box-sizing:border-box; position:relative; display:flex; flex-direction:column; flex:0 0 auto; min-height:220px; border-radius:8px; border:1px solid color-mix(in srgb,var(--sticky-color),#15171b 48%); background:color-mix(in srgb,var(--sticky-color) 21%,var(--oc-panel)); box-shadow:0 5px 18px #0002; overflow:visible; color:var(--oc-text-strong); }
-.sticky-heading { display:flex; align-items:center; gap:5px; padding:12px 10px 4px; }
+.stickies-board { display:flex; align-items:flex-start; gap:14px; flex:1; min-height:0; overflow:auto; padding:16px; overscroll-behavior:contain; }
+.sticky-card { width:var(--sticky-width,370px); box-sizing:border-box; position:relative; display:flex; flex-direction:column; flex:0 0 auto; min-height:0; border-radius:8px; border:1px solid color-mix(in srgb,var(--sticky-color),#15171b 48%); background:color-mix(in srgb,var(--sticky-color) 21%,var(--oc-panel)); box-shadow:0 5px 18px #0002; overflow:visible; color:var(--oc-text-strong); }
+.sticky-heading { display:flex; align-items:center; gap:5px; padding:7px 10px 5px; }
 .sticky-card button { background:transparent; border:0; padding:4px; color:var(--oc-muted); border-radius:4px; display:inline-flex; align-items:center; gap:5px; }
 .sticky-card button:hover { background:#ffffff0d; color:var(--oc-text-strong); }
 .sticky-heading input { width:0; flex:1; background:transparent; border:0; color:var(--sticky-color); font-size:14px; font-weight:600; padding:5px 3px; }
@@ -17,7 +17,7 @@
 .sticky-card .sticky-colors button { width:11px; height:11px; padding:0; border-radius:50%; opacity:.55; }
 .sticky-card .sticky-colors button[aria-pressed=true] { outline:1px solid var(--sticky-color); outline-offset:2px; opacity:1; }
 .sticky-list { padding:0 10px; }
-.sticky-row { position:relative; display:flex; gap:4px; align-items:flex-start; padding:7px 0; border-bottom:1px solid #ffffff09; }
+.sticky-row { position:relative; display:flex; gap:4px; align-items:flex-start; padding:2px 0; border-bottom:1px solid #ffffff09; }
 .sticky-item-main { display:flex; align-items:flex-start; flex:1; min-width:0; }
 .sticky-item-main .sticky-grip { margin-top:3px; }
 .sticky-item-tools { display:flex; position:absolute; right:0; top:-15px; background:var(--oc-raised); border:1px solid var(--oc-border); border-radius:4px; z-index:2; visibility:hidden; }
@@ -26,8 +26,8 @@
 .sticky-card .sticky-tag.custom-select { min-height:24px; padding:3px 26px 3px 6px; font-size:10px; border:1px solid color-mix(in srgb,var(--tag-color),transparent 65%); background:color-mix(in srgb,var(--tag-color) 13%,transparent); color:var(--tag-color); gap:4px; }
 .sticky-tag-label { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .sticky-tag-label i { display:inline-block; width:6px; height:6px; flex-shrink:0; border-radius:50%; }
-.sticky-card .sticky-add-item { align-self:flex-start; margin:9px 12px 14px; font-size:11px; }
-.sticky-footer { margin-top:auto; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:11px 14px; border-top:1px solid #ffffff0d; color:var(--oc-muted); font-size:10px; }
+.sticky-card .sticky-add-item { align-self:flex-start; margin:5px 12px; font-size:11px; }
+.sticky-footer { margin-top:auto; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; border-top:1px solid #ffffff0d; color:var(--oc-muted); font-size:10px; }
 .sticky-footer label { display:flex; align-items:center; gap:6px; }
 .sticky-footer input { accent-color:var(--sticky-color); width:12px; height:12px; margin:0; }
 .sticky-card.drop-before { box-shadow:-4px 0 0 var(--oc-accent); }
@@ -51,7 +51,7 @@
 .stickies-tag-editor input:not([type=color]) { min-width:0; flex:1; background:var(--oc-bg); border:1px solid var(--oc-border); border-radius:4px; padding:7px 9px; }
 .stickies-default-tag { font-size:10px; color:var(--oc-muted); width:40px; }
 .stickies-tags-dialog footer { display:flex; justify-content:flex-end; margin-top:18px; }
-@media(max-width:900px) { .stickies-hint { display:none; } .stickies-toolbar { gap:10px; padding:0 12px; } .stickies-board { padding:16px; gap:16px; } }
+@media(max-width:900px) { .stickies-hint { display:none; } .stickies-toolbar { gap:10px; padding:0 12px; } }
 
 .sticky-heading h3 { flex:1; min-width:0; margin:0; padding:5px 3px; color:var(--sticky-color); font-size:14px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sticky-card .sticky-resize { position:absolute; right:-7px; top:45px; bottom:45px; width:14px; padding:0; display:flex; align-items:center; justify-content:center; touch-action:none; cursor:ew-resize; }
@@ -69,15 +69,13 @@
 .app-shell .sticky-colors .project-custom-color { width:12px; height:12px; flex:0 0 12px; }
 .app-shell .sticky-colors .project-custom-color input[type=color] { min-height:0; }
 
-/* List view shares the board controls and data, with a readable column width. */
+/* Both views share compact spacing; List View focuses on a single wider card. */
 .stickies-actions button[aria-pressed=true] { color:var(--oc-accent); border-color:var(--oc-accent); background:color-mix(in srgb,var(--oc-accent) 12%,transparent); }
-.stickies-list-view .stickies-board { flex-direction:column; gap:14px; }
-.stickies-list-view .sticky-card { width:min(100%,var(--sticky-list-width)); min-height:0; flex-shrink:0; border-color:var(--oc-border-subtle); border-left:3px solid var(--sticky-color); background:color-mix(in srgb,var(--sticky-color) 4%,var(--oc-panel)); box-shadow:none; }
-.stickies-list-view .sticky-heading { padding:7px 10px 5px; background:color-mix(in srgb,var(--sticky-color) 8%,transparent); border-radius:5px 5px 0 0; }
+.stickies-list-view .stickies-board { flex-direction:column; }
+.stickies-list-view .sticky-card { width:min(100%,var(--sticky-list-width)); flex-shrink:0; border-color:var(--oc-border-subtle); border-left:3px solid var(--sticky-color); background:color-mix(in srgb,var(--sticky-color) 4%,var(--oc-panel)); box-shadow:none; }
+.stickies-list-view .sticky-heading { background:color-mix(in srgb,var(--sticky-color) 8%,transparent); border-radius:5px 5px 0 0; }
 .stickies-list-view .sticky-heading h3 { font-size:12px; }
-.stickies-list-view .sticky-row { padding:2px 0; }
-.stickies-list-view .sticky-card .sticky-add-item { margin:5px 12px; }
-.stickies-list-view .sticky-footer { padding:6px 14px; border-top:0; }
+.stickies-list-view .sticky-footer { border-top:0; }
 .stickies-list-view .sticky-card.drop-before { box-shadow:0 -3px 0 var(--oc-accent); }
 .stickies-list-view .sticky-card.drop-after { box-shadow:0 3px 0 var(--oc-accent); }
 @media(max-width:650px) { .stickies-toolbar { flex-wrap:wrap; gap:8px; padding:8px 12px; } .stickies-actions { gap:4px; } .stickies-save-state { display:none; } }
@@ -92,7 +90,7 @@
 
 .sticky-card[hidden] { display:none; }
 .sticky-rich-editor { flex:1; min-width:0; font:12px/1.5 var(--oc-font-ui); }
-.sticky-rich-document { min-height:30px; padding:6px 10px; border:1px solid transparent; border-radius:4px; color:var(--oc-text-strong); overflow-wrap:anywhere; cursor:text; }
+.sticky-rich-document { min-height:28px; padding:4px 8px; border:1px solid transparent; border-radius:4px; color:var(--oc-text-strong); overflow-wrap:anywhere; cursor:text; }
 .sticky-rich-document:hover { background:#ffffff06; }
 .app-shell .sticky-rich-document:focus-visible { background:#ffffff08; outline:1px solid color-mix(in srgb,var(--sticky-color),transparent 40%); outline-offset:0; box-shadow:none; }
 .sticky-rich-document p { margin:0; }
@@ -127,4 +125,3 @@
 .sticky-link-form button { font-size:10px; }
 .sticky-rich-error { color:var(--oc-error); font-size:10px; padding:3px 6px; }
 .sticky-row.is-closed .sticky-rich-document { text-decoration:line-through; opacity:.65; }
-.stickies-list-view .sticky-rich-document { padding:4px 8px; min-height:28px; }
