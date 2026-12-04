@@ -6,8 +6,8 @@
 .stickies-actions { margin-left:auto; display:flex; gap:8px; }
 .stickies-actions button,.stickies-tags-dialog > button,.stickies-empty button { display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--oc-surface); border:1px solid var(--oc-border); border-radius:5px; font-size:12px; }
 .stickies-board { display:flex; align-items:flex-start; gap:14px; flex:1; min-height:0; overflow:auto; padding:16px; overscroll-behavior:contain; }
-.sticky-card { width:var(--sticky-width,370px); box-sizing:border-box; position:relative; display:flex; flex-direction:column; flex:0 0 auto; min-height:0; border-radius:8px; border:1px solid color-mix(in srgb,var(--sticky-color),#15171b 48%); background:color-mix(in srgb,var(--sticky-color) 21%,var(--oc-panel)); box-shadow:0 5px 18px #0002; overflow:visible; color:var(--oc-text-strong); }
-.sticky-heading { display:flex; align-items:center; gap:5px; padding:7px 10px 5px; }
+.sticky-card { width:var(--sticky-width,370px); box-sizing:border-box; position:relative; display:flex; flex-direction:column; flex:0 0 auto; min-height:0; border-radius:8px; border:1px solid var(--oc-border-subtle); border-left:3px solid var(--sticky-color); background:color-mix(in srgb,var(--sticky-color) 4%,var(--oc-panel)); overflow:visible; color:var(--oc-text-strong); }
+.sticky-heading { display:flex; align-items:center; gap:5px; padding:7px 10px 5px; background:color-mix(in srgb,var(--sticky-color) 8%,transparent); border-radius:5px 5px 0 0; }
 .sticky-card button { background:transparent; border:0; padding:4px; color:var(--oc-muted); border-radius:4px; display:inline-flex; align-items:center; gap:5px; }
 .sticky-card button:hover { background:#ffffff0d; color:var(--oc-text-strong); }
 .sticky-heading input { width:0; flex:1; background:transparent; border:0; color:var(--sticky-color); font-size:14px; font-weight:600; padding:5px 3px; }
@@ -27,7 +27,7 @@
 .sticky-tag-label { display:inline-flex; align-items:center; gap:6px; min-width:0; }
 .sticky-tag-label i { display:inline-block; width:6px; height:6px; flex-shrink:0; border-radius:50%; }
 .sticky-card .sticky-add-item { align-self:flex-start; margin:5px 12px; font-size:11px; }
-.sticky-footer { margin-top:auto; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; border-top:1px solid #ffffff0d; color:var(--oc-muted); font-size:10px; }
+.sticky-footer { margin-top:auto; flex-shrink:0; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; color:var(--oc-muted); font-size:10px; }
 .sticky-footer label { display:flex; align-items:center; gap:6px; }
 .sticky-footer input { accent-color:var(--sticky-color); width:12px; height:12px; margin:0; }
 .sticky-card.drop-before { box-shadow:-4px 0 0 var(--oc-accent); }
@@ -72,10 +72,8 @@
 /* Both views share compact spacing; List View focuses on a single wider card. */
 .stickies-actions button[aria-pressed=true] { color:var(--oc-accent); border-color:var(--oc-accent); background:color-mix(in srgb,var(--oc-accent) 12%,transparent); }
 .stickies-list-view .stickies-board { flex-direction:column; }
-.stickies-list-view .sticky-card { width:min(100%,var(--sticky-list-width)); flex-shrink:0; border-color:var(--oc-border-subtle); border-left:3px solid var(--sticky-color); background:color-mix(in srgb,var(--sticky-color) 4%,var(--oc-panel)); box-shadow:none; }
-.stickies-list-view .sticky-heading { background:color-mix(in srgb,var(--sticky-color) 8%,transparent); border-radius:5px 5px 0 0; }
+.stickies-list-view .sticky-card { width:min(100%,var(--sticky-list-width)); flex-shrink:0; }
 .stickies-list-view .sticky-heading h3 { font-size:12px; }
-.stickies-list-view .sticky-footer { border-top:0; }
 .stickies-list-view .sticky-card.drop-before { box-shadow:0 -3px 0 var(--oc-accent); }
 .stickies-list-view .sticky-card.drop-after { box-shadow:0 3px 0 var(--oc-accent); }
 @media(max-width:650px) { .stickies-toolbar { flex-wrap:wrap; gap:8px; padding:8px 12px; } .stickies-actions { gap:4px; } .stickies-save-state { display:none; } }
