@@ -191,7 +191,9 @@ export default function TerminalPanel({
         <span className="terminal-heading"><TerminalSquare size={14} />Terminal</span>
         <div className="local-terminal-tabs" ref={tabStrip}>
           {tabs.map((tab) => {
-            const label = tab.title ?? `${filename(tab.root)} ${tab.number}`;
+            const label = tab.title ?? (tab.startupCommand?.trim()
+              ? `${tab.startupCommand.trim()} / ${filename(tab.root)}`
+              : `${filename(tab.root)} ${tab.number}`);
             const startRename = () => setRename({ id: tab.id, value: label });
             return (
               <div

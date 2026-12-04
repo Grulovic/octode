@@ -21,6 +21,7 @@ export const WorkspaceTerminalContext = createContext({
   active: "code" as Tool,
   toggle: () => {},
   show: () => {},
+  hide: () => {},
   launch: () => {},
   host: null as HTMLDivElement | null,
 });
@@ -55,6 +56,12 @@ export function useProjectTerminal(
     visit(true);
     setVisible((previous) => !previous);
   }, []);
+  const hide = useCallback(() => setVisible(false), []);
+  useEffect(() => {
+    if (visible && workspaceActive) return;
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && host.contains(focused)) focused.blur();
+  }, [visible, workspaceActive, host]);
   const show = useCallback(() => {
     visit(true);
     setVisible(true);
@@ -82,7 +89,7 @@ export function useProjectTerminal(
     });
   }, [project]);
   return {
-    value: { visible, hasOutput, active, toggle, show, launch, host },
+    value: { visible, hasOutput, active, toggle, show, hide, launch, host },
     portal:
       project && visited
         ? createPortal(
@@ -107,7 +114,7 @@ export function useProjectTerminal(
                 visible={visible && workspaceActive}
                 onActivityChange={setHasOutput}
                 onError={setError}
-                onHide={() => setVisible(false)}
+                onHide={hide}
               />
             </Suspense>,
             host,

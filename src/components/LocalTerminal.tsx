@@ -115,7 +115,7 @@ export default function LocalTerminal({
       try {
         // Clear any unfinished shell input before submitting the selected command.
         inputQueue.send("\x15" + validateTerminalCommand(command) + "\r");
-        requestAnimationFrame(() => { if (!disposed) term.focus(); });
+        requestAnimationFrame(() => { if (!disposed && visibleRef.current) term.focus(); });
       } catch (reason) { errorRef.current(String(reason)); }
     };
     const input = term.onData((data) => {
@@ -223,7 +223,7 @@ export default function LocalTerminal({
             }
           }
           setStatus(exited ? "Shell exited" : "Connected");
-          term.focus();
+          if (visibleRef.current) term.focus();
         })
         .catch((reason) => {
           if (!disposed) {

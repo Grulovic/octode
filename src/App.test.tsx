@@ -430,6 +430,7 @@ describe("browser sandbox workflows", () => {
         document.querySelector(".preview-terminal code")?.textContent ===
         "codex",
     );
+    expect(document.querySelector(".local-terminal-tabs .selected")?.textContent).toContain("codex / welcome");
     await click('[aria-label="Settings"]');
     await type('[aria-label="Terminal launch command"]', "codex --resume");
     expect(localStorage.getItem("octode-editor-settings")).toBeNull();
@@ -448,6 +449,7 @@ describe("browser sandbox workflows", () => {
         (item) => item.textContent === "codex --resume",
       ),
     );
+    expect(document.querySelector(".local-terminal-tabs .selected")?.textContent).toContain("codex --resume / welcome");
     expect(
       document
         .querySelector('.main-workspace > .workspace-terminal-dock')
@@ -2532,6 +2534,20 @@ describe("browser sandbox workflows", () => {
     expect(selector.value).toBe("/welcome");
     await key();
     expect(selector.value).toBe("/welcome/app");
+    await key("2");
+    await waitFor(() => document.querySelector(".preview-terminal"));
+    const terminalInput = document.createElement("textarea");
+    document.querySelector(".terminal-panel")!.append(terminalInput);
+    terminalInput.focus();
+    await key();
+    expect(document.querySelector(".workspace-terminal-dock")?.getAttribute("style")).toContain("none");
+    expect(document.activeElement).not.toBe(terminalInput);
+    expect(selector.value).toBe("/welcome/app");
+    await key();
+    expect(selector.value).toBe("/welcome");
+    await key();
+    expect(selector.value).toBe("/welcome/app");
+    terminalInput.remove();
     await click('[title="Search project (Cmd/Ctrl+Shift+F)"]');
     await key();
     expect(selector.value).toBe("/welcome/app");

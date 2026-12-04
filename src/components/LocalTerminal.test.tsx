@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn() }));
+const mocks = vi.hoisted(() => ({ invoke: vi.fn(), write: vi.fn(), focus: vi.fn() }));
 vi.mock("../lib/bridge", () => ({ desktop: true }));
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: mocks.invoke,
@@ -22,7 +22,7 @@ vi.mock("@xterm/xterm", () => ({
     cols = 80;
     loadAddon() {}
     open() {}
-    focus() {}
+    focus() { mocks.focus(); }
     dispose() {}
     writeln() {}
     write(data: Uint8Array, done: () => void) { mocks.write(data, done); }
@@ -59,6 +59,7 @@ beforeEach(() => {
   vi.stubGlobal("requestAnimationFrame", () => 1);
   vi.stubGlobal("cancelAnimationFrame", () => {});
   mocks.write.mockReset();
+  mocks.focus.mockReset();
   mocks.invoke.mockReset().mockImplementation((command: string) =>
     command === "terminal_create"
       ? new Promise<string>((resolve, reject) => {
@@ -243,4 +244,19 @@ it("acknowledges raw output only after xterm consumes it, without counting the f
     await act(async () => consumed());
     expect(mocks.invoke).toHaveBeenCalledWith("terminal_ack", { id: "raw-session", bytes: 5 });
   } finally { await act(async () => root.unmount()); }
+});
+
+it("does not steal focus when a hidden terminal finishes starting", async () => {
+  const root = createRoot(document.createElement("div"));
+  const render = (visible: boolean) => root.render(<LocalTerminal
+    project={{ id: "p", name: "P", roots: ["/api"], updatedAt: 0 }}
+    root="/api" visible={visible} onError={() => {}} />);
+  try {
+    await act(async () => render(true));
+    await act(async () => render(false));
+    await act(async () => resolveSession("hidden-shell"));
+    expect(mocks.focus).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+  }
 });

@@ -545,6 +545,9 @@ function WorkspaceApp({
         setTool(destination.id);
         updateSession({ tool: destination.id });
         if (destination.id === "code") {
+          event.stopImmediatePropagation();
+          window.dispatchEvent(new Event("octode-dismiss-popovers"));
+          terminal.value.hide();
           setCodeVisited(true);
           setCodeFilesRequest((value) => ({
             revision: value.revision + 1,
