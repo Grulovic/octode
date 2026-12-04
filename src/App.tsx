@@ -1,5 +1,7 @@
 import StickiesWorkspace, { StickiesProvider, useStickies } from "./components/StickiesWorkspace";
 import CustomSelect from "./components/CustomSelect";
+import ToolSwitcher from "./components/ToolSwitcher";
+import { ArrowLeft } from "./components/DesignIcons";
 import McpBridge from "./components/McpBridge";
 import { registerMcpState } from "./lib/mcpState";
 import VaultWorkspace from "./components/VaultWorkspace";
@@ -52,6 +54,7 @@ import { useRootBranches } from "./hooks/useRootBranches";
 import { filename, filterProjects } from "./lib/workspace";
 import type { Project, Tool } from "./types";
 import { useWorkspaceSession } from "./hooks/useWorkspaceSession";
+import { usePageHistory, type PageLocation } from "./hooks/usePageHistory";
 
 const SearchEverywhere = lazy(() => import("./components/SearchEverywhere"));
 const SettingsModal = lazy(() => import("./components/SettingsModal"));
@@ -119,6 +122,20 @@ export default function App() {
     },
   ]);
   const [activeKey, setActiveKey] = useState("dashboard");
+  const history = usePageHistory();
+  const pageRestorers = useRef(new Map<string, (location: PageLocation) => void>());
+  const registerPageRestorer = useCallback((key: string, restore: (location: PageLocation) => void) => {
+    pageRestorers.current.set(key, restore);
+    return () => { pageRestorers.current.delete(key); };
+  }, []);
+  const travel = (direction: -1 | 1) => {
+    const location = history.step(direction);
+    if (!location) return;
+    window.dispatchEvent(new Event("octode-dismiss-popovers"));
+    pageRestorers.current.get(location.workspace)?.(location);
+    setActiveKey(location.workspace);
+  };
+  useEffect(() => { history.prune(slots.map((slot) => slot.key)); }, [slots, history.prune]);
   const runtime = useMemo(createWorkspaceRuntime, []);
   const open = useCallback((project: Project) => {
     setSlots((previous) =>
@@ -157,6 +174,7 @@ export default function App() {
   useEffect(() => {
     const imported = (event: Event) => {
       if ((event as CustomEvent).detail?.mode !== "replace") return;
+      history.reset();
       setActiveKey("dashboard");
       setSlots((previous) => previous.filter((slot) => slot.key === "dashboard"));
     };
@@ -189,6 +207,7 @@ export default function App() {
             onProjectRemoved={projectRemoved}
             runtime={runtime}
             parkedProjectIds={slots.filter((slot) => slot.project).map((slot) => slot.key)}
+            pageHistory={{ back: history.back, forward: history.forward, travel, record: history.record, register: registerPageRestorer }}
           />,
           slot.host,
           slot.key,
@@ -198,6 +217,7 @@ export default function App() {
   );
 }
 function WorkspaceApp({
+  pageHistory,
   parkedProjectIds,
   initialProject,
   active,
@@ -207,6 +227,13 @@ function WorkspaceApp({
   onProjectRemoved,
   runtime,
 }: {
+  pageHistory: {
+    back?: PageLocation;
+    forward?: PageLocation;
+    travel: (direction: -1 | 1) => void;
+    record: (location: PageLocation) => void;
+    register: (key: string, restore: (location: PageLocation) => void) => () => void;
+  };
   parkedProjectIds: string[];
   initialProject: Project | null;
   active: boolean;
@@ -387,11 +414,13 @@ function WorkspaceApp({
     return () => window.removeEventListener("octode-app-data-imported", refresh);
   }, []);
   const restoredSection = useRef(false);
+  const [navigationReady, setNavigationReady] = useState(false);
   useEffect(() => {
     if (!session || restoredSection.current || !project) return;
     restoredSection.current = true;
     const next = session.tool === "home" ? "code" : session.tool;
     setTool(next);
+    setNavigationReady(true);
     if (next !== "code")
       setVisited((previous) => ({ ...previous, [next]: true }));
   }, [session, project]);
@@ -521,12 +550,14 @@ function WorkspaceApp({
         openSettings();
         return;
       }
-      if ((event.key === "7" || event.key === "8") && !event.altKey && !event.shiftKey && !event.isComposing) {
+      if ((event.key === "6" || event.key === "7" || event.key === "8") && !event.altKey && !event.shiftKey && !event.isComposing) {
         event.preventDefault();
         event.stopImmediatePropagation();
         window.dispatchEvent(new Event("octode-dismiss-popovers"));
         setSettings(false);
-        if (event.key === "7") stickies.setVisible(true);
+        terminal.value.hide();
+        if (event.key === "6") notes.setVisible(true);
+        else if (event.key === "7") stickies.setVisible(true);
         else vault.setVisible(true);
         return;
       }
@@ -544,10 +575,10 @@ function WorkspaceApp({
         event.preventDefault();
         setTool(destination.id);
         updateSession({ tool: destination.id });
+        terminal.value.hide();
         if (destination.id === "code") {
           event.stopImmediatePropagation();
           window.dispatchEvent(new Event("octode-dismiss-popovers"));
-          terminal.value.hide();
           setCodeVisited(true);
           setCodeFilesRequest((value) => ({
             revision: value.revision + 1,
@@ -576,26 +607,55 @@ function WorkspaceApp({
     if (next === "code") setCodeVisited(true);
   };
   const leaveProject = async () => {
-    setSettings(false);
-    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     // Switching parks the live workspace. Nothing is discarded or disconnected.
     if (codeAutosave.current) await codeAutosave.current();
     await flushSession();
+    setSettings(false);
+    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     localStorage.removeItem("octode-active-project");
     setEverywhere(false);
     window.dispatchEvent(new Event("octode-dismiss-popovers"));
     onProjects();
   };
   const showProjects = () => {
-    setSettings(false);
-    notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
     if (project) void leaveProject().catch((reason) => setError(String(reason)));
     else {
+      setSettings(false);
+      notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
       setEverywhere(false);
       window.dispatchEvent(new Event("octode-dismiss-popovers"));
       onProjects();
     }
   };
+  const page = settings ? "settings" : stickies.visible ? "stickies" : vault.visible ? "vault" : notes.visible ? "notes" : project ? tool : "projects";
+  const workspaceKey = project?.id ?? "dashboard";
+  const restorePage = useRef<(location: PageLocation) => void>(() => {});
+  useLayoutEffect(() => {
+    restorePage.current = (location) => {
+      setEverywhere(false);
+      setPalette(false);
+      setShortcuts(false);
+      setSettings(false);
+      notes.setVisible(false); stickies.setVisible(false); vault.setVisible(false);
+      if (location.page === "settings") openSettings();
+      else if (location.page === "notes") notes.setVisible(true);
+      else if (location.page === "stickies") stickies.setVisible(true);
+      else if (location.page === "vault") vault.setVisible(true);
+      else if (location.page !== "projects" && project) navigate(location.page);
+      if (location.terminal) terminal.value.show();
+      else terminal.value.hide();
+      if (project) localStorage.setItem("octode-active-project", project.id);
+      else localStorage.removeItem("octode-active-project");
+    };
+  });
+  useLayoutEffect(() => pageHistory.register(workspaceKey, (location) => restorePage.current(location)), [pageHistory.register, workspaceKey]);
+  useEffect(() => {
+    // Wait for the saved workspace section to load; don't record its temporary Home screen.
+    if (!active || (project && !navigationReady)) return;
+    const label = terminal.value.visible ? "Terminal" : page === "home" ? "Workspace" : page.charAt(0).toUpperCase() + page.slice(1);
+    pageHistory.record({ workspace: workspaceKey, page, terminal: terminal.value.visible,
+      label: `${initialProject ? `${initialProject.name} / ` : ""}${label === "Api" ? "API" : label}` });
+  }, [active, project, navigationReady, page, workspaceKey, terminal.value.visible, initialProject?.name, pageHistory.record]);
   const restartApp = async () => {
     if (!desktop || restartPending.current) return;
     restartPending.current = true;
@@ -621,7 +681,6 @@ function WorkspaceApp({
     }
   };
   const openProject = async (next: Project) => {
-    setSettings(false);
     try {
       if (project && next.id !== project.id) {
         if (codeAutosave.current) await codeAutosave.current();
@@ -629,6 +688,7 @@ function WorkspaceApp({
       }
       if (desktop) await invoke("activate_project", { projectId: next.id });
       localStorage.setItem("octode-active-project", next.id);
+      setSettings(false);
       notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
       setEverywhere(false);
       window.dispatchEvent(new Event("octode-dismiss-popovers"));
@@ -682,6 +742,22 @@ function WorkspaceApp({
 
   return (
     <WorkspaceTerminalContext.Provider value={terminal.value}>
+      <ToolSwitcher active={active} project={initialProject}
+        current={terminal.value.visible ? "terminal" : settings ? null : stickies.visible ? "stickies" : vault.visible ? "vault" : notes.visible ? "notes" : project ? tool === "home" ? "code" : tool : "projects"}
+        onSelect={(destination) => {
+          if (destination === "projects") { showProjects(); return; }
+          if (destination === "terminal") { terminal.value.show(); return; }
+          terminal.value.hide();
+          if (destination === "notes" || destination === "stickies" || destination === "vault") {
+            setSettings(false);
+            if (destination === "notes") notes.setVisible(true);
+            else if (destination === "stickies") stickies.setVisible(true);
+            else vault.setVisible(true);
+          } else if (project) {
+            navigate(destination);
+            if (destination === "code") setCodeFilesRequest((value) => ({ revision: value.revision + 1, cycleFolder: false }));
+          }
+        }} />
       <div
         className={`app-shell ${desktop && navigator.platform.toLowerCase().includes("mac") ? "native-mac" : ""}`}
       >
@@ -767,6 +843,12 @@ function WorkspaceApp({
               }
             }}
           />
+          <nav className="page-history-navigation" aria-label="Page history">
+            <button type="button" aria-label="Go back" title={pageHistory.back ? `Back to ${pageHistory.back.label}` : "Go back"}
+              disabled={!pageHistory.back} onClick={() => pageHistory.travel(-1)}><ArrowLeft size={16} /></button>
+            <button type="button" aria-label="Go forward" title={pageHistory.forward ? `Forward to ${pageHistory.forward.label}` : "Go forward"}
+              disabled={!pageHistory.forward} onClick={() => pageHistory.travel(1)}><ArrowRight size={16} /></button>
+          </nav>
           <button className="titlebar-search" aria-label="Search everywhere" disabled={!project} onClick={() => setEverywhere(true)}>
             <Search size={13} /><span>Search everywhere</span><kbd>⇧⇧</kbd>
           </button>
@@ -1350,11 +1432,11 @@ function WorkspaceApp({
 
               <div className="shortcut-columns">
                 {[
-                  {title: "Sections", items: [["Projects", "0"], ["Code / next folder in Files", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"], ["Stickies", "7"], ["Vault", "8"]]},
+                  {title: "Sections", items: [["Section switcher", "Ctrl Tab"], ["Projects", "0"], ["Code / next folder in Files", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"], ["Stickies", "7"], ["Vault", "8"]]},
                   {title: "Git", items: [["Update project", "T"], ["Commit", "K"], ["Commit and push", "Alt K"], ["Push", "Shift K"]]},
                   {title: "Edit & search", items: [["Save current section", "S"], ["New note in Notes", "N"], ["Cycle selected text case", "Option Shift U"], ["Find in file", "F"], ["Quick open file", "P"], ["Search project", "Shift F"], ["Search all sections", "Shift Shift"], ["Close active tab", "W"], ["New tab in focused terminal", "T"], ["Run terminal launch command", "2 2"]]},
                 ].map((group) => <section className="shortcut-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([title, key]) => (
-                  <div className="shortcut-row" key={title}><span>{title}</span><kbd>{key === "Shift Shift" ? "⇧ ⇧" : key === "Option Shift U" ? navigator.platform.toLowerCase().includes("mac") ? "⌥ ⇧ U" : "Alt Shift U" : `${modifier} ${key.replace("Shift", "⇧").replace("Alt", navigator.platform.toLowerCase().includes("mac") ? "⌥" : "Alt")}`}</kbd></div>
+                  <div className="shortcut-row" key={title}><span>{title}</span><kbd>{key === "Ctrl Tab" ? "Ctrl ⇥" : key === "Shift Shift" ? "⇧ ⇧" : key === "Option Shift U" ? navigator.platform.toLowerCase().includes("mac") ? "⌥ ⇧ U" : "Alt Shift U" : `${modifier} ${key.replace("Shift", "⇧").replace("Alt", navigator.platform.toLowerCase().includes("mac") ? "⌥" : "Alt")}`}</kbd></div>
                 ))}</section>)}
               </div>
             </section>

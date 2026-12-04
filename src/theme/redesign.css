@@ -41,6 +41,10 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .project-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titlebar-search { display: flex; align-items: center; gap: var(--oc-space-4); flex: 0 1 280px; min-width: 36px; height: 26px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-border); border-radius: var(--oc-radius-control); color: var(--oc-muted); background: var(--oc-panel); font-size: 12px; }
 .titlebar-search kbd { margin-left: auto; }
+.page-history-navigation { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; -webkit-app-region: no-drag; }
+.app-shell .page-history-navigation button { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0; border-radius: var(--oc-radius-control); color: var(--oc-muted); }
+.app-shell .page-history-navigation button:hover:enabled { background: var(--oc-selection); color: var(--oc-text-strong); }
+.app-shell .page-history-navigation button:disabled { color: var(--oc-disabled); opacity: .5; cursor: default; }
 .app-shell .window-drag-space { min-width: 0; }
 .app-shell .rail { width: var(--oc-rail-w); min-width: var(--oc-rail-w); padding: var(--oc-space-4) 0; gap: var(--oc-space-2); }
 .app-shell .rail-button { position: relative; width: var(--oc-rail-item); height: var(--oc-rail-item); min-height: var(--oc-rail-item); border-radius: var(--oc-radius-menu); }

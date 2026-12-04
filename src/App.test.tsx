@@ -86,6 +86,77 @@ afterEach(async () => {
 });
 
 describe("browser sandbox workflows", () => {
+  it("navigates backward and forward across projects, pages and live API drafts", async () => {
+    await act(async () => root.unmount());
+    vi.spyOn(bridge, "listProjects").mockResolvedValue([
+      { ...bridge.previewProject, id: "history-first", name: "First", color: "#bd9df2" },
+      { ...bridge.previewProject, id: "history-second", name: "Second", color: "#fb9551" },
+    ]);
+    root = createRoot(document.getElementById("root")!);
+    await act(async () => root.render(<App />));
+    const button = (name: string) => document.querySelector<HTMLButtonElement>(`[aria-label="${name}"]`)!;
+    expect(button("Go back").disabled).toBe(true);
+    expect(button("Go forward").disabled).toBe(true);
+    await click('.project-card[aria-keyshortcuts="1"]');
+    await waitFor(() => document.querySelector(".tree-root"));
+    await click('[aria-label="API"]');
+    await addApiItem("request");
+    await type('[aria-label="Request name"]', "Unsent history draft");
+    await click('[aria-label="Back to projects"]');
+    await click('.project-card[aria-keyshortcuts="2"]');
+    await waitFor(() => document.querySelector(".tree-root"));
+    await click('[aria-label="Database"]');
+    await waitFor(() => document.querySelector('[aria-label="Database workspace"]'));
+    expect(button("Go back").title).toBe("Back to Second / Code");
+    await click('[aria-label="Go back"]');
+    expect(document.querySelector(".project-nav-tool")?.textContent).toBe("Code");
+    await click('[aria-label="Go back"]');
+    expect(document.querySelector(".projects-grid")).not.toBeNull();
+    await click('[aria-label="Go back"]');
+    expect(document.querySelector(".project-nav-tool")?.textContent).toBe("API");
+    expect((document.querySelector('[aria-label="Request name"]') as HTMLInputElement).value).toBe("Unsent history draft");
+    expect(document.documentElement.style.getPropertyValue("--oc-accent")).toBe("#bd9df2");
+    expect(localStorage.getItem("octode-active-project")).toBe("history-first");
+    await click('[aria-label="Go forward"]');
+    expect(document.querySelector(".projects-grid")).not.toBeNull();
+    await click('[aria-label="Go forward"]');
+    expect(document.querySelector(".project-nav-tool")?.textContent).toBe("Code");
+    expect(document.documentElement.style.getPropertyValue("--oc-accent")).toBe("#fb9551");
+    await click('[aria-label="Go forward"]');
+    expect(document.querySelector(".project-nav-tool")?.textContent).toBe("Database");
+    expect(button("Go forward").disabled).toBe(true);
+    await click('[aria-label="Go back"]');
+    await click('[aria-label="Servers"]');
+    expect(button("Go forward").disabled).toBe(true);
+    expect(button("Go back").title).toBe("Back to Second / Code");
+  });
+
+  it("includes global pages, settings and terminal visibility without duplicating terminal sessions", async () => {
+    await enterCode();
+    await click('[aria-label="Local terminal"]');
+    const terminal = await waitFor(() => document.querySelector(".local-terminal-session"));
+    await click('[aria-label="Notes"]');
+    await waitFor(() => document.querySelector(".notes-open"));
+    await click('[aria-label="Settings"]');
+    await waitFor(() => document.querySelector(".settings-workspace"));
+    await click('[aria-label="Go back"]');
+    expect(document.querySelector(".notes-open")).not.toBeNull();
+    await click('[aria-label="Go back"]');
+    expect(document.querySelector(".notes-open")).toBeNull();
+    expect(document.querySelector(".local-terminal-session")).toBe(terminal);
+    expect((document.querySelector(".workspace-terminal-dock") as HTMLElement).style.display).not.toBe("none");
+    await click('[aria-label="Go back"]');
+    expect((document.querySelector(".workspace-terminal-dock") as HTMLElement).style.display).toBe("none");
+    await click('[aria-label="Go forward"]');
+    expect(document.querySelector(".local-terminal-session")).toBe(terminal);
+    expect(document.querySelectorAll(".local-terminal-session")).toHaveLength(1);
+    await click('[aria-label="Notes"]');
+    await click('[aria-label="Back to projects"]');
+    await waitFor(() => document.querySelector(".projects-grid"));
+    await click('[aria-label="Go back"]');
+    expect(document.querySelector(".notes-open")).not.toBeNull();
+  });
+
   it("follows the active project accent across parked workspaces and resets on Projects", async () => {
     await act(async () => root.unmount());
     vi.spyOn(bridge, "listProjects").mockResolvedValue([
@@ -456,7 +527,43 @@ describe("browser sandbox workflows", () => {
         ?.getAttribute("style"),
     ).toContain("flex");
   });
-  it("keeps the same local terminal sessions across Code, Servers, Database and API with Cmd+2", async () => {
+  it("switches sections only on Ctrl release and preserves terminal sessions", async () => {
+    await enterCode();
+    const key = async (value: string, type = "keydown", extra: KeyboardEventInit = {}) => {
+      await act(async () => { window.dispatchEvent(new KeyboardEvent(type, { key: value, ctrlKey: type === "keydown", bubbles: true, cancelable: true, ...extra })); });
+    };
+    await key("Tab");
+    await key("5");
+    expect(document.querySelector('[aria-label="API workspace"]')).toBeNull();
+    await key("Control", "keyup");
+    await waitFor(() => document.querySelector('[aria-label="API workspace"]'));
+    await key("Tab");
+    await key("2");
+    expect(document.querySelector(".local-terminal-session")).toBeNull();
+    await key("Control", "keyup");
+    const terminal = await waitFor(() => document.querySelector(".local-terminal-session"));
+    await key("Tab");
+    await key("6");
+    await key("Escape");
+    await key("Control", "keyup");
+    expect(document.querySelector(".main-workspace.notes-open")).toBeNull();
+    expect(document.querySelector(".local-terminal-session")).toBe(terminal);
+    await key("Tab");
+    await key("6");
+    await key("Control", "keyup");
+    await waitFor(() => document.querySelector(".main-workspace.notes-open"));
+    await key("Tab");
+    await key("2");
+    await key("Control", "keyup");
+    expect(document.querySelector(".local-terminal-session")).toBe(terminal);
+    expect(document.querySelectorAll(".local-terminal-session")).toHaveLength(1);
+    await key("Tab");
+    await key("0");
+    await key("Control", "keyup");
+    await waitFor(() => document.querySelector(".projects-grid"));
+    expect(document.querySelector(".tool-switcher")).toBeNull();
+  });
+  it("hides the terminal on page shortcuts and preserves sessions for Cmd+2", async () => {
     await enterCode();
     const key = async (key: string) =>
       act(async () =>
@@ -494,16 +601,21 @@ describe("browser sandbox workflows", () => {
       );
       expect(document.querySelector(".local-terminal-session")).toBe(first);
       expect(document.querySelector(".main-workspace > .workspace-terminal-dock")).toBe(dock);
+      expect((dock as HTMLElement).style.display).toBe("none");
+      await key("2");
+      expect((dock as HTMLElement).style.display).not.toBe("none");
     }
-    await key("2");
-    expect(
-      (
-        document.querySelector(
-          '.main-workspace > .workspace-terminal-dock',
-        ) as HTMLElement
-      ).style.display,
-    ).toBe("none");
-    await key("2");
+    for (const [shortcut, section] of [["6", "notes"], ["7", "stickies"], ["8", "vault"]]) {
+      await key(shortcut);
+      await waitFor(() => document.querySelector(`.main-workspace.${section}-open`));
+      expect((dock as HTMLElement).style.display).toBe("none");
+      await key("2");
+      expect((dock as HTMLElement).style.display).not.toBe("none");
+      await key(shortcut);
+      expect((dock as HTMLElement).style.display).toBe("none");
+      await key("2");
+      expect(document.querySelector(".local-terminal-session")).toBe(first);
+    }
     expect(document.querySelector(".local-terminal-session")).toBe(first);
   });
   it("keeps a saved database password reference and requires a database name before connecting", async () => {

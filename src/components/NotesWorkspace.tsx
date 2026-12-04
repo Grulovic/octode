@@ -185,18 +185,6 @@ const NotesContext = createContext<ReturnType<typeof useNotesModel> | null>(null
 export function NotesProvider({ runtime, children }: { runtime: WorkspaceRuntime; children: ReactNode }) {
   const model = useNotesModel(runtime);
   useSaveShortcut(model.visible && !model.loading && !model.saving && !model.deleting, model.save);
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.isComposing) return;
-      if (event.key === "6") {
-        event.preventDefault(); event.stopImmediatePropagation();
-        window.dispatchEvent(new Event("octode-dismiss-popovers"));
-        model.setVisible(true);
-      }
-    };
-    window.addEventListener("keydown", shortcut, true);
-    return () => window.removeEventListener("keydown", shortcut, true);
-  });
   return <NotesContext.Provider value={model}>{children}</NotesContext.Provider>;
 }
 export function useNotes() {
