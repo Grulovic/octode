@@ -121,6 +121,37 @@
   white-space: nowrap;
 }
 
+
+.app-shell .git-workspace-toolbar .git-sync-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--oc-accent) 45%, var(--oc-border));
+  border-radius: var(--oc-radius-control);
+  background: var(--oc-accent-tint);
+  color: var(--oc-accent);
+  font-weight: 600;
+}
+.app-shell .git-workspace-toolbar .git-sync-action:not(:disabled):hover {
+  border-color: var(--oc-accent);
+  background: color-mix(in srgb, var(--oc-accent) 22%, var(--oc-panel));
+  color: var(--oc-text-strong);
+}
+.app-shell .git-workspace-toolbar .git-sync-action:not(:disabled):active {
+  background: color-mix(in srgb, var(--oc-accent) 30%, var(--oc-panel));
+}
+.app-shell .git-workspace-toolbar .git-sync-action:disabled {
+  border-color: var(--oc-border);
+  background: var(--oc-panel);
+  color: var(--oc-muted);
+  opacity: .45;
+}
+.app-shell .git-workspace-toolbar .git-sync-action > svg {
+  flex-shrink: 0;
+}
+
 .app-shell .git-main .git-inline-review {
   flex: 1;
   width: 100%;

@@ -19,7 +19,7 @@ export function mcpReviewMessage(action: string, args: Record<string, unknown>, 
       commit: "Create a Git commit", push: "Push commits to the remote", fetch: "Fetch from the remote", pull: "Pull remote changes into this repository",
       switch: "Switch Git branch", "track-branch": "Check out a remote branch", "create-branch": "Create a Git branch",
       "rename-branch": "Rename a Git branch", "delete-branch": "Delete a Git branch", merge: "Merge a branch",
-      revert: "Stage the inverse of a commit for review", stash: "Stash working changes", "stash-apply": "Apply a stash", "stash-drop": "Delete a stash",
+      revert: "Stage the inverse of a commit for review", stash: "Stash working changes", "stash-apply": "Apply a stash", "stash-pop": "Apply & Drop a stash", "stash-drop": "Delete a stash",
       rollback: "Discard working changes", "cherry-pick": "Apply a commit", "merge-upstream": "Merge upstream changes", "rebase-upstream": "Rebase onto upstream",
     };
     lines.push(`Action: ${descriptions[operation] || operation}`, `Repository: ${text(args.root)}`);

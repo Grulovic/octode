@@ -1432,7 +1432,7 @@ pub fn action(root: &Path, request: Action) -> Result<String, String> {
             }
             run(root, &["revert", "--abort"])?
         }
-        "stash-apply" | "stash-drop" => {
+        "stash-apply" | "stash-pop" | "stash-drop" => {
             if before.merging || before.reverting {
                 return Err("Finish the merge/revert first".into());
             }
@@ -1445,11 +1445,21 @@ pub fn action(root: &Path, request: Action) -> Result<String, String> {
                     .find(|stash| stash.reference == request.path && stash.hash == request.value)
             }
             .ok_or("This stash changed or disappeared; refresh and select it again")?;
-            if request.action == "stash-apply" {
+            if request.action == "stash-apply" || request.action == "stash-pop" {
                 if before.entries.iter().any(|entry| entry.conflict) {
                     return Err("Resolve existing conflicts before applying another stash".into());
                 }
-                run(root, &["stash", "apply", &stash.hash])?
+                let applied = run(root, &["stash", "apply", &stash.hash])?;
+                if request.action == "stash-pop" {
+                    // Applying by immutable hash keeps failures/conflicts from dropping anything.
+                    // Recheck the reference before deleting in case another Git client shifted it.
+                    if !stashes(root)?.iter().any(|current| current.reference == stash.reference && current.hash == stash.hash) {
+                        return Err("Stash applied, but its reference changed. The stash was kept; refresh before dropping it.".into());
+                    }
+                    run(root, &["stash", "drop", &stash.reference])
+                        .map_err(|error| format!("Stash applied, but could not be dropped: {error}"))?;
+                }
+                applied
             } else {
                 run(root, &["stash", "drop", &stash.reference])?
             }
@@ -2414,6 +2424,45 @@ mod tests {
         act(&repo.0, "stash-apply", &stash.reference, &stash.hash).unwrap();
         assert_eq!(std::fs::read_to_string(repo.0.join("tracked.txt")).unwrap(), "staged and unstaged\n");
         assert_eq!(std::fs::read_to_string(repo.0.join("local/new.txt")).unwrap(), "new local file\n");
+    }
+
+    #[test]
+    fn stash_pop_drops_only_the_selected_stash_after_success() {
+        let repo = Repo::new();
+        std::fs::write(repo.0.join("file.txt"), "base\n").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "base"]).unwrap();
+        std::fs::write(repo.0.join("file.txt"), "older\n").unwrap();
+        act(&repo.0, "stash", "", "").unwrap();
+        let stale = stashes(&repo.0).unwrap().remove(0);
+        std::fs::write(repo.0.join("file.txt"), "newer\n").unwrap();
+        act(&repo.0, "stash", "", "").unwrap();
+        assert!(act(&repo.0, "stash-pop", &stale.reference, &stale.hash).is_err());
+        let list = stashes(&repo.0).unwrap();
+        act(&repo.0, "stash-pop", &list[1].reference, &list[1].hash).unwrap();
+        assert_eq!(std::fs::read_to_string(repo.0.join("file.txt")).unwrap(), "older\n");
+        assert_eq!(stashes(&repo.0).unwrap()[0].hash, list[0].hash);
+        assert_eq!(stashes(&repo.0).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn stash_pop_keeps_stash_on_overlapping_edits_and_conflicts() {
+        let repo = Repo::new();
+        std::fs::write(repo.0.join("file.txt"), "base\n").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "base"]).unwrap();
+        std::fs::write(repo.0.join("file.txt"), "stashed\n").unwrap();
+        act(&repo.0, "stash", "", "").unwrap();
+        let stash = stashes(&repo.0).unwrap().remove(0);
+        std::fs::write(repo.0.join("file.txt"), "local\n").unwrap();
+        assert!(act(&repo.0, "stash-pop", &stash.reference, &stash.hash).is_err());
+        assert_eq!(std::fs::read_to_string(repo.0.join("file.txt")).unwrap(), "local\n");
+        assert_eq!(stashes(&repo.0).unwrap()[0].hash, stash.hash);
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "overlapping change"]).unwrap();
+        assert!(act(&repo.0, "stash-pop", &stash.reference, &stash.hash).is_err());
+        assert!(snapshot(&repo.0).unwrap().entries.iter().any(|entry| entry.conflict));
+        assert_eq!(stashes(&repo.0).unwrap()[0].hash, stash.hash);
     }
 
     #[test]

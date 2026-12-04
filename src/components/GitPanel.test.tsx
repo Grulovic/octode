@@ -611,6 +611,10 @@ it("applies and drops individually selected stashes using immutable hashes", asy
   expect(rows[1].querySelector<HTMLButtonElement>('button[title="Apply and keep this stash"]')!.disabled).toBe(false);
   await act(async () => rows[1].querySelector<HTMLButtonElement>('button[title="Apply and keep this stash"]')!.click());
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-apply", path: "stash@{1}", value: "b".repeat(40) }) }));
+  const pop = document.querySelectorAll('.git-stash-row')[1].querySelector<HTMLButtonElement>('button[title="Apply this stash and drop it after success"]')!;
+  expect(pop.textContent).toBe("Apply & Drop");
+  await act(async () => pop.click());
+  expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-pop", path: "stash@{1}", value: "b".repeat(40) }) }));
   await act(async () => document.querySelectorAll('.git-stash-row')[0].querySelector<HTMLButtonElement>('.danger-outline')!.click());
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "stash-drop", path: "stash@{0}", value: "a".repeat(40) }) }));
 });

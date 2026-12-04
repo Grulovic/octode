@@ -20,7 +20,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { GitBranch, Plus, RefreshCw, X, RotateCcw, ArrowRight, ChevronDown, ChevronRight, AlertTriangle } from "./DesignIcons";
+import { GitBranch, Plus, RefreshCw, Download, Upload, X, RotateCcw, ArrowRight, ChevronDown, ChevronRight, AlertTriangle } from "./DesignIcons";
 import { desktop, invoke } from "../lib/bridge";
 import { registerTabCloser } from "../lib/closeTab";
 import { confirmAction, EmptyTool } from "./ToolLayout";
@@ -309,7 +309,7 @@ export default function GitPanel({
         "merge",
         "pull",
         "push",
-        "stash-apply",
+        "stash-apply", "stash-pop",
         "resolve", "delete-branch", "revert", "abort-revert", "stash-drop",
         "merge-upstream", "rebase-upstream", "cherry-pick", "abort-rebase", "abort-cherry-pick",
       ].includes(action);
@@ -328,6 +328,7 @@ export default function GitPanel({
                   : action === "delete-branch" ? `Delete local branch “${path}”? Unmerged branches will be refused.`
                   : action === "revert" ? `Apply the inverse of commit ${value.slice(0, 8)}? Changes will be staged for review; no commit is created automatically.`
                   : action === "stash-drop" ? `Drop ${path}? Its saved changes will be removed from the stash list.`
+                  : action === "stash-pop" ? `Apply ${path} over the current working files and drop the stash after success? If applying fails or produces conflicts, the stash will be kept.`
                   : action === "stash-apply" ? `Apply ${path || "the latest stash"} over the current working files and keep the stash? Git will check for overlapping changes and may report conflicts.`
                   : action === "abort-revert" ? "Abort this revert and discard its result edits?"
                   : action === "pull" ? `Pull changes from ${syncDestination}?`
@@ -367,13 +368,13 @@ export default function GitPanel({
         });
       } finally {
         // Git can change files even when an integration or stash apply reports conflicts.
-        if (startingOperation || action.startsWith("continue-") || action === "stash-apply" || action === "stash" || action === "stash-selected") await onChanged();
+        if (startingOperation || action.startsWith("continue-") || action === "stash-apply" || action === "stash-pop" || action === "stash" || action === "stash-selected") await onChanged();
       }
       if (mounted.current) {
         setMessage(result || `${action} completed`);
         if (action === "resolve") setMerge(null);
         if (action === "stash" || action === "stash-selected") setSidebarTab("stashes");
-        if (action === "stash-drop" && view?.stash?.hash === value) setView(null);
+        if ((action === "stash-drop" || action === "stash-pop") && view?.stash?.hash === value) setView(null);
         if (action === "stage" || action === "unstage" || action === "rollback")
           setView(null);
         if (["switch", "track-branch", "create-branch", "rename-branch"].includes(action)) {
@@ -390,7 +391,7 @@ export default function GitPanel({
           if (tracked) setSelectedBranch({ kind: "local", name: tracked.localName });
         }
       }
-      if (!startingOperation && !action.startsWith("continue-") && !["stash-apply", "stash", "stash-selected"].includes(action)) await onChanged();
+      if (!startingOperation && !action.startsWith("continue-") && !["stash-apply", "stash-pop", "stash", "stash-selected"].includes(action)) await onChanged();
     });
   const stagingQueue = useGitStaging({
     projectId: project.id, root, snapshot: state, beforeAction, onChanged,
@@ -913,6 +914,7 @@ export default function GitPanel({
                       <span><code>{stash.reference}</code> {stash.subject}</span>
                     </button>
                     <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply and keep this stash"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
+                    <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply this stash and drop it after success"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-pop", stash.reference, stash.hash)}>Apply &amp; Drop</button>
                     <button className="danger-outline" disabled={!canChangeBranch} onClick={() => void act("stash-drop", stash.reference, stash.hash)}>Drop</button>
                   </div>
                   {view?.stash?.hash === stash.hash && <div className="git-stash-files" aria-label={`Files in ${stash.reference}`}>
@@ -1021,12 +1023,14 @@ export default function GitPanel({
             {(["fetch", "pull", "push"] as const).map((action) => (
               <button
                 key={action}
+                className="git-sync-action"
                 disabled={busy || (action === "fetch" ? !remote : !syncRemote || state.branch === "Detached HEAD" || !!sequencer || (action === "pull" && inProgress))}
                 title={action === "fetch" ? undefined : `${action === "pull" ? "Pull from" : "Push to"} ${syncDestination}`}
                 onClick={() => action === "pull" && diverged
                   ? void openComparison({ kind: "upstream", name: "" })
                   : void act(action)}
               >
+                {action === "fetch" ? <RefreshCw size={14} /> : action === "pull" ? <Download size={14} /> : <Upload size={14} />}
                 {action === "pull" ? diverged ? "Review divergence" : "Pull" : action === "fetch" ? "Fetch" : "Push"}
               </button>
             ))}
