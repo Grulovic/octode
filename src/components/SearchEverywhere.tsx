@@ -1,3 +1,4 @@
+import { requestNavigationContext } from "../lib/symbolTargeting";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileCode2, Braces, FunctionSquare, Globe, FileJson } from "lucide-react";
 import { Table2 } from "./DesignIcons";
@@ -23,6 +24,7 @@ export default function SearchEverywhere({
   onOpen: (entry: SearchEntry) => void;
   onClose: () => void;
 }) {
+  const [navigationContext] = useState(() => requestNavigationContext(project.id));
   const [sections, setSections] = useState<SearchEntry[]>([]);
   const [query, setQuery] = useState("");
   const [matchingQuery, setMatchingQuery] = useState("");
@@ -132,8 +134,10 @@ export default function SearchEverywhere({
           (entry) => !scope || (!entry.target && entry.root === scope),
         ),
         matchingQuery,
+        100,
+        navigationContext,
       ),
-    [index, sections, query, matchingQuery, scope, deep, deepResults, project.roots],
+    [index, sections, query, matchingQuery, scope, deep, deepResults, project.roots, navigationContext],
   );
   useLayoutEffect(() => {
     const container = list.current;
@@ -366,7 +370,7 @@ export default function SearchEverywhere({
                   <span>
                     {entry.label}
                     <small>
-                      {entry.relative}
+                      {entry.qualified && entry.qualified !== entry.label ? `${entry.qualified} · ` : ""}{entry.relative}
                       {(entry.preview !== undefined || ["class", "function"].includes(entry.kind))
                         ? `:${entry.line}`
                         : ""}{" "}

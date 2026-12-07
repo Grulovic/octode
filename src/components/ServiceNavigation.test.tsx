@@ -23,7 +23,7 @@ vi.mock("../hooks/useToolDocument", () => ({
   },
 }));
 vi.mock("./RemoteTerminal", () => ({
-  default: ({ session }: { session: string }) => <div>Terminal {session}</div>,
+  default: ({ session, onReconnect }: { session: string; onReconnect: () => void }) => <div>Terminal {session}<button onClick={onReconnect}>Reconnect terminal</button></div>,
 }));
 vi.mock("./EditorPane", () => ({
   default: ({ document }: any) => <pre>{document.text}</pre>,
@@ -231,6 +231,7 @@ it("connects directly into SFTP with the newly returned session, then reuses it 
   };
   harness.native.mockImplementation(async (command) => {
     if (command === "ssh_connect") return "new-ssh-session";
+    if (command === "ssh_connected") return true;
     if (command === "sftp_list") return { path: "/home/test", entries: [] };
   });
   await act(async () => root.render(<ServersWorkspace {...props} />));
@@ -252,6 +253,23 @@ it("connects directly into SFTP with the newly returned session, then reuses it 
     harness.native.mock.calls.filter(([command]) => command === "ssh_connect"),
   ).toHaveLength(1);
 });
+it("manually replaces a stalled SSH session without replaying a command", async () => {
+  harness.document = { version: 1, connections: [{ ...serverConnection(), id: "ssh", name: "Test server" }] };
+  let count = 0;
+  harness.native.mockImplementation(async command => {
+    if (command === "ssh_connect") return `session-${++count}`;
+    if (command === "ssh_connected") return true;
+  });
+  await act(async () => root.render(<ServersWorkspace {...props}/>));
+  await act(async () => document.querySelector<HTMLButtonElement>(".service-list-item")!.click());
+  await click("terminal");
+  expect(document.body.textContent).toContain("Terminal session-1");
+  await click("Reconnect terminal");
+  expect(document.body.textContent).toContain("Terminal session-2");
+  expect(harness.native).toHaveBeenCalledWith("ssh_close", { id: "session-1" });
+  expect(harness.native.mock.calls.some(([command]) => command === "ssh_write")).toBe(false);
+});
+
 it("separates connection selection, tables, and saved queries under the connected database", async () => {
   harness.document = {
     version: 1,

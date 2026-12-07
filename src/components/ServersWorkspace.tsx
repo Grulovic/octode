@@ -90,6 +90,7 @@ export default function ServersWorkspace({
   }, []);
   const { recovering: recovery } = useConnectionRecovery({
     sessions,
+    active: visible && tab === "terminal",
     check: (id) => nativeTool<boolean>("ssh_connected", { id }),
     reconnect: async (connectionId, oldSession, isCurrent) => {
       const connection = doc.connections.find((item) => item.id === connectionId);
@@ -177,6 +178,20 @@ export default function ServersWorkspace({
       setTab(destination);
       if (destination === "files") await list(path, value);
     });
+  const reconnectTerminal = (connectionId: string, oldSession: string) => task(async () => {
+    if (recovery.includes(connectionId)) return;
+    const connection = doc.connections.find(item => item.id === connectionId);
+    if (!connection) return;
+    const value = await nativeTool<string>("ssh_connect", { projectId: project.id, connection });
+    if (!alive.current || sessionsRef.current[connectionId] !== oldSession) {
+      await nativeTool("ssh_close", { id: value });
+      return;
+    }
+    transfers.cancelSession(oldSession);
+    sessionsRef.current = { ...sessionsRef.current, [connectionId]: value };
+    setSessions(sessionsRef.current);
+    void nativeTool("ssh_close", { id: oldSession }).catch(() => {});
+  });
   const disconnect = async () => {
     if (!session) return;
     sessionsRef.current = { ...sessionsRef.current };
@@ -475,6 +490,8 @@ export default function ServersWorkspace({
               >
                 <RemoteTerminal
                   session={sessionId}
+                  reconnecting={busy}
+                  onReconnect={() => void reconnectTerminal(connectionId, sessionId)}
                   visible={
                     visible && tab === "terminal" && selected === connectionId
                   }

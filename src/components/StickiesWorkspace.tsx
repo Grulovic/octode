@@ -1,7 +1,7 @@
 import { projectColors } from "../lib/projectColors";
 import { registerMcpState } from "../lib/mcpState";
 import { lazy, Suspense, createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from "react";
-import { StickyNote as StickyIcon, GripVertical, Tags, ArrowLeft, ArrowRight, CornerDownRight, List } from "lucide-react";
+import { StickyNote as StickyIcon, GripVertical, Tags, ArrowLeft, ArrowRight, CornerDownRight, List, Undo2, Redo2 } from "lucide-react";
 import { Plus, Trash2, X, Pencil } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
 import { confirmAction } from "./ToolLayout";
@@ -9,7 +9,7 @@ import { useNotes } from "./NotesWorkspace";
 import { useVaults } from "./VaultProvider";
 import { registerPendingToolSave } from "../lib/toolSaves";
 import type { WorkspaceRuntime } from "../lib/workspaceRegistry";
-import { defaultBoard, reconcileStickies, indentItem, loadStickies, moveItem, newItem, stickyColor, saveStickies, type StickyBoard, type StickyNote, type StickyItem } from "../lib/stickies";
+import { defaultBoard, stickyDisplayItems, reconcileStickies, indentItem, loadStickies, moveItem, newItem, stickyColor, saveStickies, type StickyBoard, type StickyNote, type StickyItem } from "../lib/stickies";
 import "./stickies.css";
 const StickyRichText = lazy(() => import("./StickyRichText"));
 function useModel(runtime: WorkspaceRuntime) {
@@ -26,6 +26,8 @@ function useModel(runtime: WorkspaceRuntime) {
   const [saving, setSaving] = useState(false);
   const [loadAttempt, reload] = useState(0);
   const current = useRef(board), saved = useRef<StickyBoard | null>(null);
+  const undoStack = useRef<StickyBoard[]>([]), redoStack = useRef<StickyBoard[]>([]);
+  const clearHistory = () => { undoStack.current = []; redoStack.current = []; };
   const ready = useRef(false), pending = useRef<Promise<boolean> | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flush = async (): Promise<boolean> => {
@@ -39,16 +41,30 @@ function useModel(runtime: WorkspaceRuntime) {
     return job;
   };
   const flushRef = useRef(flush); flushRef.current = flush;
-  const update = (next: StickyBoard) => {
+  const apply = (next: StickyBoard) => {
     if (!ready.current) return;
     current.current = next; render(next);
     clearTimeout(timer.current); timer.current = setTimeout(() => { void flushRef.current(); }, 600);
+  };
+  const update = (next: StickyBoard) => {
+    if (!ready.current || JSON.stringify(next) === JSON.stringify(current.current)) return;
+    undoStack.current = [...undoStack.current.slice(-99), current.current];
+    redoStack.current = [];
+    apply(next);
+  };
+  const travel = (backward: boolean) => {
+    const from = backward ? undoStack : redoStack, to = backward ? redoStack : undoStack;
+    const next = from.current.pop();
+    if (!next) return;
+    to.current.push(current.current);
+    apply(next);
   };
   useEffect(() => {
     let gone = false;
     setLoading(true); setError("");
     void loadStickies().then(value => {
       if (gone) return;
+      clearHistory();
       saved.current = value; current.current = value ?? defaultBoard(); render(current.current); ready.current = true; setLoading(false);
     }).catch(e => { if (!gone) { setError(String(e)); setLoading(false); } });
     return () => { gone = true; clearTimeout(timer.current); };
@@ -58,6 +74,7 @@ function useModel(runtime: WorkspaceRuntime) {
     const reconcile = (event: Event) => {
       const { board, previous } = (event as CustomEvent<{ board: StickyBoard; previous: StickyBoard | null }>).detail;
       clearTimeout(timer.current);
+      clearHistory();
       const next = reconcileStickies(previous, current.current, board);
       saved.current = board; current.current = next; render(next);
       timer.current = setTimeout(() => { void flushRef.current(); }, 600);
@@ -70,6 +87,7 @@ function useModel(runtime: WorkspaceRuntime) {
   useEffect(() => {
     const imported = (event: Event) => { void loadStickies().then(raw => {
       const value = raw ?? defaultBoard();
+      clearHistory();
       clearTimeout(timer.current);
       if ((event as CustomEvent).detail?.mode === "replace") {
         saved.current = raw; current.current = value; render(value); return;
@@ -85,7 +103,7 @@ function useModel(runtime: WorkspaceRuntime) {
     return () => window.removeEventListener("octode-app-data-imported", imported);
   }, []);
   useEffect(() => { if (notes.visible || vault.visible) show(false); }, [notes.visible, vault.visible]);
-  return { board, update, listView, setListView, listWidth, setListWidth, selectedNoteId, setSelectedNoteId, visible, setVisible: (value: boolean) => { if (value) { notes.setVisible(false); vault.setVisible(false); } show(value); }, loading, error, saving, ready: ready.current, dirty: JSON.stringify(current.current) !== JSON.stringify(saved.current ?? defaultBoard()), retry: () => { if (!ready.current) { reload(attempt => attempt + 1); return Promise.resolve(false); } return flushRef.current(); } };
+  return { board, update, undo: () => travel(true), redo: () => travel(false), canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0, listView, setListView, listWidth, setListWidth, selectedNoteId, setSelectedNoteId, visible, setVisible: (value: boolean) => { if (value) { notes.setVisible(false); vault.setVisible(false); } show(value); }, loading, error, saving, ready: ready.current, dirty: JSON.stringify(current.current) !== JSON.stringify(saved.current ?? defaultBoard()), retry: () => { if (!ready.current) { reload(attempt => attempt + 1); return Promise.resolve(false); } return flushRef.current(); } };
 }
 const Context = createContext<ReturnType<typeof useModel> | null>(null);
 export function StickiesProvider({ runtime, children }: { runtime: WorkspaceRuntime; children: ReactNode }) { return <Context.Provider value={useModel(runtime)}>{children}</Context.Provider>; }
@@ -162,7 +180,7 @@ export default function StickiesWorkspace() {
   };
   const add = () => { const note: StickyNote = { id: crypto.randomUUID(), title: "Untitled note", color: "#e7d175", items: [newItem()] }; update({ ...board, notes: [...board.notes, note] }); setSelectedNoteId(note.id); setEditingNotes(old => ({ ...old, [note.id]: true })); requestAnimationFrame(() => { boardRef.current?.scrollTo?.({ left: boardRef.current.scrollWidth, behavior: "smooth" }); document.getElementById(`sticky-title-${note.id}`)?.focus(); if (listView) document.querySelector(`[data-sticky-note="${note.id}"]`)?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }); };
   return <section className={`stickies-workspace${listView ? " stickies-list-view" : ""}`} style={{ "--sticky-list-width": `${listWidth}px` } as CSSProperties} aria-label="Stickies workspace">
-    <header className="stickies-toolbar"><div className="section-label"><StickyIcon size={16}/> Stickies <span className="count">{board.notes.length}</span></div><span className="stickies-hint">A little space for what’s next.</span><div className="stickies-actions"><button disabled={model.loading || !!model.error} onClick={add}><Plus size={14}/> Add note</button><button disabled={model.loading || !model.ready} onClick={() => setEditingTags(true)}><Tags size={14}/> Edit tags</button><button aria-pressed={listView} onClick={() => setListView(value => !value)} title="Toggle compact list view"><List size={14}/> List View</button></div><span className="stickies-save-state" aria-live="polite">{model.loading ? "Loading…" : model.error ? "Unsaved" : (model.saving || model.dirty) ? "Saving…" : "Autosaved"}</span></header>
+    <header className="stickies-toolbar"><div className="section-label"><StickyIcon size={16}/> Stickies <span className="count">{board.notes.length}</span></div><span className="stickies-hint">A little space for what’s next.</span><div className="stickies-actions"><button aria-label="Undo Stickies change" title="Undo Stickies change" disabled={!model.canUndo || model.loading} onClick={model.undo}><Undo2 size={14}/></button><button aria-label="Redo Stickies change" title="Redo Stickies change" disabled={!model.canRedo || model.loading} onClick={model.redo}><Redo2 size={14}/></button><button aria-label="Add sticky note" disabled={model.loading || !!model.error} onClick={add}><Plus size={14}/> Add note</button><button aria-label="Edit sticky tags" disabled={model.loading || !model.ready} onClick={() => setEditingTags(true)}><Tags size={14}/> Edit tags</button><button aria-pressed={listView} onClick={() => setListView(value => !value)} title="Toggle compact list view"><List size={14}/> List View</button></div><span className="stickies-save-state" aria-live="polite">{model.loading ? "Loading…" : model.error ? "Unsaved" : (model.saving || model.dirty) ? "Saving…" : "Autosaved"}</span></header>
     {model.error && <div className="error-banner" role="alert">{model.error}<button onClick={() => void model.retry()}>Retry</button></div>}
     {listView && board.notes.length > 0 && <div className="stickies-list-tabs" role="tablist" aria-label="Sticky lists">{board.notes.map((note, index) => <button key={note.id} id={`sticky-tab-${note.id}`} role="tab" data-sticky-note={note.id} aria-selected={selectedNote?.id === note.id} aria-controls={`sticky-panel-${note.id}`} tabIndex={selectedNote?.id === note.id ? 0 : -1} style={{ "--sticky-color": stickyColor(note.color) } as CSSProperties} onClick={() => setSelectedNoteId(note.id)} onKeyDown={event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -177,7 +195,8 @@ export default function StickiesWorkspace() {
       {board.notes.map((note, noteIndex) => <article hidden={listView && note.id !== selectedNote?.id} id={`sticky-panel-${note.id}`} role={listView ? "tabpanel" : undefined} aria-labelledby={listView ? `sticky-tab-${note.id}` : undefined} key={note.id} data-sticky-note={note.id} className={`sticky-card ${drop.startsWith(note.id + ":") ? `drop-${drop.split(":")[1]}` : ""}`} style={{ "--sticky-width": `${note.width ?? 370}px`, "--sticky-color": stickyColor(note.color) } as CSSProperties}>
         <header className="sticky-heading"><button className="sticky-grip" aria-label={`Move ${note.title}`} title={listView ? "Drag section · Up/Down arrows to reorder" : "Drag note · Left/Right arrows to reorder"} onPointerDown={e => startDrag(e, note)} onKeyDown={e => { if (e.key === (listView ? "ArrowUp" : "ArrowLeft") || e.key === (listView ? "ArrowDown" : "ArrowRight")) { e.preventDefault(); const after = e.key === (listView ? "ArrowDown" : "ArrowRight"); const next = board.notes[noteIndex + (after ? 1 : -1)]; if (next) reorderNote(note.id, next.id, after); } }}><GripVertical size={14}/></button>{editingNotes[note.id] ? <input id={`sticky-title-${note.id}`} aria-label="Note title" value={note.title} maxLength={200} onChange={e => changeNote(note.id, { title: e.target.value })} onFocus={e => e.currentTarget.select()}/> : <h3 title={note.title} onDoubleClick={() => setEditingNotes(old => ({ ...old, [note.id]: true }))}>{note.title || "Untitled note"}</h3>}<button aria-label={editingNotes[note.id] ? "Finish editing note" : "Edit note"} title={editingNotes[note.id] ? "Finish editing" : "Edit title and color"} aria-pressed={!!editingNotes[note.id]} onClick={() => setEditingNotes(old => ({ ...old, [note.id]: !old[note.id] }))}><Pencil size={13}/></button><button aria-label={`Delete ${note.title}`} title="Delete note" onClick={async () => { if (await confirmAction(`Delete “${note.title || "Untitled note"}” and its list items?`, "Delete sticky note")) update({ ...board, notes: board.notes.filter(n => n.id !== note.id) }); }}><Trash2 size={13}/></button></header>
         {editingNotes[note.id] && <div className="sticky-colors" aria-label="Note color">{projectColors.map(([label, color]) => <button key={color} title={label} aria-label={`${label} note`} aria-pressed={stickyColor(note.color) === color} style={{ background: color }} onClick={() => changeNote(note.id, { color })}/>)}<label className="project-custom-color" title="Custom note color" data-selected={!projectColors.some(([, color]) => color === stickyColor(note.color))} style={!projectColors.some(([, color]) => color === stickyColor(note.color)) ? { background: stickyColor(note.color), "--project-color": stickyColor(note.color) } as CSSProperties : undefined}><input type="color" aria-label="Custom note color" value={stickyColor(note.color)} onChange={e => changeNote(note.id, { color: e.target.value })}/><Plus size={9}/></label></div>}
-        <div className="sticky-list">{note.items.map((item, index) => {
+        <div className="sticky-list">{stickyDisplayItems(note.items).map(item => {
+          const index = note.items.indexOf(item);
           // Closed parents remain as context when they contain open descendants.
           let end = index + 1; while (end < note.items.length && note.items[end].depth > item.depth) end++;
           if (!closedVisibility[note.id] && item.tagId === "closed" && !note.items.slice(index + 1, end).some(i => i.tagId !== "closed")) return null;

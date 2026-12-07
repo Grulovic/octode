@@ -11,6 +11,7 @@ const harness = vi.hoisted(() => ({
 vi.mock("../lib/bridge", () => ({
   desktop: true,
   invoke: (...args: any[]) => harness.invoke(...args),
+  listDirectory: async () => [{ path: "/project/api/example.ts", name: "example.ts", directory: false }],
 }));
 vi.mock("../editor/runtime", () => ({
   monaco: {
@@ -444,6 +445,7 @@ it("renders recent commits as read-only per-file before/after comparisons", asyn
   const dialog = document.querySelector('[aria-label="Git diff"]')!;
   expect(dialog.querySelector('[aria-label="Code changes before and after"]')).not.toBeNull();
   expect(dialog.textContent).toContain("example.ts");
+  expect([...dialog.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Open in Code")?.disabled).toBe(false);
   expect(dialog.textContent).toContain("oldValue"); expect(dialog.textContent).toContain("newValue");
   expect(document.querySelectorAll(".git-commit-file-row")).toHaveLength(2);
   const previousReview = dialog.querySelector<HTMLElement>(".git-hunk-review")!;
@@ -452,6 +454,7 @@ it("renders recent commits as read-only per-file before/after comparisons", asyn
   expect(dialog.querySelector(".git-hunk-review")).not.toBe(previousReview);
   expect(dialog.querySelector<HTMLElement>(".git-hunk-review")!.scrollTop).toBe(0);
   expect(dialog.textContent).toContain("Binary files");
+  expect([...dialog.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Open in Code")?.disabled).toBe(true);
   expect(dialog.textContent).not.toContain("oldValue");
   expect(document.querySelector(".git-history[aria-pressed='true']")).not.toBeNull();
   expect(document.querySelector('[aria-label="Commit message"]')).not.toBeNull();

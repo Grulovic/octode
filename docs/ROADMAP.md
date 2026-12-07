@@ -67,7 +67,9 @@ Gate: backend/frontend project roots and single-window project navigation restor
 - [x] Double-Shift Search Everywhere for filenames, classes and functions with declaration-line navigation.
 - [ ] Search acceleration and persistent semantic navigation index.
 - [x] Cmd/Ctrl-click and F12 for bounded project declarations and relative file references, candidate selection, and back/forward history.
-- [ ] Semantic disambiguation, inheritance/aliases, dependency navigation, and references through a navigation-only index.
+- [x] Share context targeting between Cmd/Ctrl-click/F12 and global search: PHP namespaces/import aliases/class ownership and relative JS/TS imports, with live-buffer local targeting and existing bounded scans.
+- [x] On-demand literal Laravel config/view/translation targeting, static nested array keys, PHP/JSON language files and locale selection, without PHP execution or persistent indexing.
+- [ ] Deeper semantic disambiguation, inheritance, configured JS/TS path aliases, dependency navigation, and references through a navigation-only index.
 - [ ] Index dependencies only when required for navigation; provide no completion, parameter hints, or automated refactoring.
 - [x] Per-root Compose service/container directory/formatter settings; temporary-copy PHP formatting inside Compose, expected-source replacement and stopped-service refusal.
 - [ ] Verify against a real Sail/Pint container; general host/container path maps beyond one project-root mapping.

@@ -20,15 +20,19 @@ import {
 
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
-import { Search, ChevronDown } from "./DesignIcons";
+import { Search, ChevronDown, RefreshCw } from "./DesignIcons";
 export default function RemoteTerminal({
   session,
   visible,
   onError,
+  onReconnect,
+  reconnecting,
 }: {
   session: string;
   visible: boolean;
   onError: (error: string) => void;
+  onReconnect: () => void;
+  reconnecting: boolean;
 }) {
   const activity = useTerminalActivity(visible);
   const host = useRef<HTMLDivElement>(null);
@@ -278,6 +282,7 @@ export default function RemoteTerminal({
           <button type="button" aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
           <span className="terminal-search-result" role="status">{searchStatus}</span>
         </div>
+        <button type="button" disabled={reconnecting} onClick={onReconnect} title="Reconnect to the server and open a fresh shell. Running commands are not replayed."><RefreshCw size={13}/>{reconnecting ? "Reconnecting…" : "Reconnect"}</button>
         <span className="remote-terminal-status">{activity.active && <span className="terminal-output-dot" role="img" aria-label="New terminal output" />}{status}</span>
         <button
           type="button"

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 /** Reconnect sessions only; never replay the operation that detected a loss. */
 export function useConnectionRecovery(options: {
   sessions: Record<string, string>;
+  active?: boolean;
   check: (session: string) => Promise<boolean>;
   reconnect: (key: string, session: string, isCurrent: () => boolean) => Promise<void>;
   onError: (message: string) => void;
@@ -11,11 +12,12 @@ export function useConnectionRecovery(options: {
   const latest = useRef(options);
   latest.current = options;
   const exhausted = useRef(new Set<string>());
+  const checkNow = useRef<() => void>(() => {});
   const [recovering, setRecovering] = useState<string[]>([]);
   useEffect(() => {
     let disposed = false;
     const checking = new Set<string>();
-    const timer = setInterval(() => {
+    const checkSessions = () => {
       for (const [key, session] of Object.entries(latest.current.sessions)) {
         if (checking.has(session) || exhausted.current.has(session)) continue;
         checking.add(session);
@@ -48,9 +50,19 @@ export function useConnectionRecovery(options: {
           }
         })();
       }
-    }, 5000);
-    return () => { disposed = true; clearInterval(timer); };
+    };
+    checkNow.current = checkSessions;
+    const timer = setInterval(checkSessions, 5000);
+    const resume = () => { if (document.visibilityState !== "hidden") checkSessions(); };
+    window.addEventListener("focus", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      disposed = true; clearInterval(timer); checkNow.current = () => {};
+      window.removeEventListener("focus", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
   }, []);
+  useEffect(() => { if (options.active) checkNow.current(); }, [options.active]);
   return { recovering, retry: (key: string) => {
     const session = latest.current.sessions[key];
     if (session) exhausted.current.delete(session);

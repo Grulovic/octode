@@ -78,7 +78,7 @@
 .git-repository-heading, .git-pane-heading { border-bottom-color: var(--oc-border-strong); }
 .git-repository-history .git-commit-graph { height: 26px; }
 .git-repository-history { container-type: inline-size; }
-@container (min-width: 520px) { .git-repository-history .git-history > small { display: block; flex: 0 0 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--oc-muted); } }
+@container (min-width: 520px) { .git-repository-history .git-history > small { display: block; flex: 0 1 150px; text-align: right; margin-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; color: var(--oc-muted); } }
 
 .git-commit-folder-row { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 24px; padding: 3px 4px; text-align: left; color: var(--oc-muted); font-size: 11px; }
 .git-commit-folder-row:hover { background: var(--oc-surface); }

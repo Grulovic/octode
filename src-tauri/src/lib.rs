@@ -17,6 +17,7 @@ mod file_ops;
 mod file_watch;
 mod git_tools;
 mod navigation;
+mod laravel_navigation;
 mod search_options;
 mod symbol_search;
 mod transfer;
@@ -588,6 +589,7 @@ pub fn run() {
             file_watch::watch_project_files,
             file_watch::unwatch_project_files,
             navigation_targets,
+            laravel_navigation_targets,
             search_everywhere_index,
             git_snapshot,
             git_file_status,

@@ -156,6 +156,24 @@ pub async fn navigation_targets(
         .await
         .map_err(|e| e.to_string())?
 }
+#[tauri::command]
+pub async fn laravel_navigation_targets(
+    window: WebviewWindow,
+    store: State<'_, Store>,
+    project_id: String,
+    path: String,
+    kind: String,
+    query: String,
+) -> Result<navigation::Targets, String> {
+    crate::require_project(&window, &project_id)?;
+    let source = store.authorize_path(&project_id, &path)?;
+    let roots = store.get(&project_id)?.roots;
+    tauri::async_runtime::spawn_blocking(move || {
+        crate::laravel_navigation::find(&roots, &source, &kind, &query)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
 fn repo(
     window: &WebviewWindow,
     store: &Store,
@@ -595,8 +613,21 @@ pub async fn search_everywhere_index(
     window: WebviewWindow,
     store: State<'_, Store>,
     project_id: String,
+    source_path: Option<String>,
+    source_text: Option<String>,
 ) -> Result<crate::symbol_search::Index, String> {
     crate::require_project(&window, &project_id)?;
+    if let (Some(path), Some(text)) = (source_path, source_text) {
+        let path = store
+            .authorize_path(&project_id, &path)?
+            .to_string_lossy()
+            .into_owned();
+        return tauri::async_runtime::spawn_blocking(move || {
+            crate::symbol_search::source_symbols(&path, &text)
+        })
+        .await
+        .map_err(|error| error.to_string());
+    }
     let roots = store.get(&project_id)?.roots;
     tauri::async_runtime::spawn_blocking(move || crate::symbol_search::index(&roots))
         .await

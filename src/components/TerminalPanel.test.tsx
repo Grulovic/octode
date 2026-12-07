@@ -435,14 +435,14 @@ it("launches saved commands in named new terminals using the active Code folder,
     expect(tabs()).toHaveLength(2);
     expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("api 1");
     expect(tabs()[1].classList.contains("selected")).toBe(true);
-    expect(tabs()[1].querySelector(".terminal-tab-label")?.textContent).toBe("Dev server");
-    expect(tabs()[1].querySelector("button")?.title).toBe("Dev server\n/frontend");
+    expect(tabs()[1].querySelector(".terminal-tab-label")?.textContent).toBe("Dev server / frontend");
+    expect(tabs()[1].querySelector("button")?.title).toBe("Dev server / frontend\n/frontend");
     expect(host.querySelectorAll(".local-terminal-session")[1].textContent).toContain("npm run dev");
     for (const number of [1, 2]) await act(async () => host.querySelector<HTMLButtonElement>(`[aria-label="Close terminal ${number}"]`)!.click());
     expect(tabs()).toHaveLength(0);
     await chooseCommand("pwd");
     expect(tabs()).toHaveLength(1);
-    expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("pwd");
+    expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("pwd / frontend");
     expect(host.querySelector(".local-terminal-session")?.textContent).toContain("pwd");
   } finally {
     confirm.mockRestore();

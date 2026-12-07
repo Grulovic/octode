@@ -1,3 +1,4 @@
+import type { NavigationContext } from "../lib/symbolTargeting";
 import { watchProjectFiles, openFilesChanged } from "../lib/fileNotifications";
 import { createPortal } from "react-dom";
 import { registerMcpState } from "../lib/mcpState";
@@ -245,6 +246,20 @@ export default function CodeWorkspace({
   documentsRef.current = documents;
   useEffect(() => registerMcpState(`editors:${project.id}`, () => documentsRef.current.map(({ path, text, saved }) => ({ path, text, dirty: text !== saved }))), [project.id]);
   const document = documents.find((item) => item.path === active);
+  const navigationSnapshot = useRef<NavigationContext | undefined>(undefined);
+  const editorPosition = useRef<(() => { lineNumber: number; column: number } | null) | undefined>(undefined);
+  navigationSnapshot.current = document ? { path: document.path, text: document.text } : undefined;
+  useEffect(() => {
+    if (!visible) return;
+    const context = (event: Event) => {
+      const request = (event as CustomEvent).detail;
+      if (request.projectId !== project.id || !navigationSnapshot.current) return;
+      const position = editorPosition.current?.();
+      request.accept({ ...navigationSnapshot.current, line: position?.lineNumber, column: position?.column });
+    };
+    window.addEventListener("octode-navigation-context", context);
+    return () => window.removeEventListener("octode-navigation-context", context);
+  }, [visible, project.id]);
   const dirty = !canClose(documents);
   const pathsKey = JSON.stringify(documents.map((item) => item.path));
   useEffect(
@@ -722,14 +737,14 @@ export default function CodeWorkspace({
     setHistoryPosition({ index, total: history.current.length });
     void open(target.path, target.line, false);
   };
-  const navigateTo = async (query: string, line = 1) => {
+  const navigateTo = async (query: string, line = 1, column?: number) => {
     if (!document || navigationBusy) return;
     recordHistory(document.path, line);
     setNavigationNotice("");
     setTargets(null);
     setNavigationBusy(true);
     try {
-      const result = await navigationTargets(project, document.path, query);
+      const result = await navigationTargets(project, document.path, query, { path: document.path, text: document.text, line, column });
       if (!mounted.current) return;
       if (result.targets.length === 1)
         await open(result.targets[0].path, result.targets[0].line);
@@ -1422,7 +1437,11 @@ export default function CodeWorkspace({
                       onFindHandled={() => setFindToken(0)}
                       selection={selection}
                       readOnly={fileBusy || gitBusy}
-                      onNavigate={(query, line) => void navigateTo(query, line)}
+                      onReady={(editor) => {
+                        editorPosition.current = () => editor.getPosition();
+                        return () => { editorPosition.current = undefined; };
+                      }}
+                      onNavigate={(query, line, column) => void navigateTo(query, line, column)}
                       onChange={(text) => editDocument(document.path, text)}
                     />
                   </Suspense>
@@ -1720,8 +1739,8 @@ export default function CodeWorkspace({
             <header>
               <strong>
                 {targets.targets.length
-                  ? "Choose a declaration"
-                  : "No declaration found"}
+                  ? "Choose a target"
+                  : "No target found"}
               </strong>
               <button
                 aria-label="Close navigation"
@@ -1731,8 +1750,7 @@ export default function CodeWorkspace({
               </button>
             </header>
             <p className="git-help">
-              Finds declarations and relative file references in project source.
-              Dynamic calls and dependency symbols may require Search.
+              Choose the file, declaration, or translation locale to open.
             </p>
             {targets.truncated && (
               <p>Search limit reached. Narrow the project or use Search.</p>

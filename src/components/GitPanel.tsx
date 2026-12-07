@@ -21,7 +21,7 @@ import {
   useState,
 } from "react";
 import { GitBranch, Plus, RefreshCw, Download, Upload, X, RotateCcw, ArrowRight, ChevronDown, ChevronRight, AlertTriangle } from "./DesignIcons";
-import { desktop, invoke } from "../lib/bridge";
+import { desktop, invoke, listDirectory } from "../lib/bridge";
 import { registerTabCloser } from "../lib/closeTab";
 import { confirmAction, EmptyTool } from "./ToolLayout";
 import type { GitEntry, GitSnapshot, GitConflict, GitCommit, GitComparison, GitHistoryPage } from "../devTypes";
@@ -139,6 +139,19 @@ export default function GitPanel({
     compared?: boolean;
     commitDiff?: { header: string; files: CommitDiffFile[] };
   } | null>(null);
+  const historicalPath = view?.historical ? view.commitDiff?.files[view.fileIndex ?? 0]?.path : undefined;
+  const [availableHistoricalPath, setAvailableHistoricalPath] = useState<string>();
+  useEffect(() => {
+    let cancelled = false;
+    setAvailableHistoricalPath(undefined);
+    if (historicalPath) {
+      const absolute = `${root}/${historicalPath}`;
+      void listDirectory(project, absolute.slice(0, absolute.lastIndexOf("/"))).then(entries => {
+        if (!cancelled && entries.some(entry => entry.path === absolute && !entry.directory)) setAvailableHistoricalPath(absolute);
+      }).catch(() => {});
+    }
+    return () => { cancelled = true; };
+  }, [historicalPath, root, project, revision]);
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const [chosenHunks, setChosenHunks] = useState<number[]>([]);
   const [merge, setMerge] = useState<{
@@ -1399,6 +1412,13 @@ export default function GitPanel({
                     Cherry-pick…
                   </button>
                 )}
+                {view.historical && <button className="secondary-button" disabled={busy || !availableHistoricalPath}
+                  title={availableHistoricalPath ? "Open the current file in Code" : "This file is unavailable in the working folder"}
+                  onClick={() => void task("Couldn’t open the file", async () => {
+                    if (!availableHistoricalPath) return;
+                    await (onOpenInCode ?? onOpen)(availableHistoricalPath);
+                    setView(null);
+                  })}>Open in Code</button>}
                 {view.historical && <button className="secondary-button" disabled={busy || hasChanges || inProgress} onClick={() => { const hash = view.path; setView(null); void act("revert", "", hash); }}>Revert commit…</button>}
                 {!view.stash && !view.historical && !view.compared && (
                   <>

@@ -46,7 +46,7 @@ export default function EditorPane({
   selection?: EditorSelection;
   findToken?: number;
   onFindHandled?: () => void;
-  onNavigate?: (query: string, line?: number) => void;
+  onNavigate?: (query: string, line?: number, column?: number) => void;
   onExecute?: (text: string) => void;
   readOnly?: boolean;
   modelPath?: string;
@@ -218,6 +218,15 @@ export default function EditorPane({
             endColumn: (literal.index ?? 0) + literal[0].length,
           },
         };
+      if (editorLanguage === "php") {
+        const qualified = [...line.matchAll(/\\?[\p{L}_][\p{L}\p{N}_]*(?:\\[\p{L}_][\p{L}\p{N}_]*)+/gu)].find(
+          (match) => offset >= match.index && offset < match.index + match[0].length,
+        );
+        if (qualified) return { query: qualified[0], range: {
+          startLineNumber: position.lineNumber, endLineNumber: position.lineNumber,
+          startColumn: qualified.index + 1, endColumn: qualified.index + qualified[0].length + 1,
+        } };
+      }
       const word = model.getWordAtPosition(position);
       if (!word || !/[\p{L}_$]/u.test(word.word)) return null;
       return {
@@ -288,6 +297,7 @@ export default function EditorPane({
         latest.current.onNavigate(
           token.query,
           event.target.position.lineNumber,
+          token.range.startColumn,
         );
       }
     });
@@ -297,9 +307,9 @@ export default function EditorPane({
       keybindings: [monaco.KeyCode.F12],
       run: () => {
         const position = instance.getPosition();
-        const query = position && model.getWordAtPosition(position)?.word;
-        if (query && position)
-          latest.current.onNavigate?.(query, position.lineNumber);
+        const token = position && navigationToken(position);
+        if (token && position)
+          latest.current.onNavigate?.(token.query, position.lineNumber, token.range.startColumn);
       },
     });
     return () => {

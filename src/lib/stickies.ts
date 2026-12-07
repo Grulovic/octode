@@ -63,3 +63,24 @@ export function reconcileStickies(base: StickyBoard | null, local: StickyBoard, 
   }
   return { notes: merge(base?.notes ?? [], local.notes, remote.notes), tags: merge(base?.tags ?? [], local.tags, remote.tags) };
 }
+
+/** Stable sibling ordering: move a closed item with its subtree, never orphan children. */
+export function stickyDisplayItems(items: StickyItem[]): StickyItem[] {
+  const roots: { item: StickyItem; children: number[] }[] = [];
+  const top: number[] = [], stack: number[] = [];
+  for (const item of items) {
+    while (stack.length && roots[stack[stack.length - 1]].item.depth >= item.depth) stack.pop();
+    const index = roots.length;
+    roots.push({ item, children: [] });
+    (stack.length ? roots[stack[stack.length - 1]].children : top).push(index);
+    stack.push(index);
+  }
+  const result: StickyItem[] = [];
+  const visit = (siblings: number[]) => {
+    for (const index of [...siblings].sort((a, b) => Number(roots[a].item.tagId === "closed") - Number(roots[b].item.tagId === "closed"))) {
+      result.push(roots[index].item); visit(roots[index].children);
+    }
+  };
+  visit(top);
+  return result;
+}

@@ -1,3 +1,4 @@
+import { createSymbolTargeting, type NavigationContext } from "./symbolTargeting";
 import type { Project } from "../types";
 import { desktop, invoke, listDirectory, readFile } from "./bridge";
 export interface SearchEntry {
@@ -24,6 +25,10 @@ export interface SearchEntry {
   };
   line: number;
   preview?: string;
+  qualified?: string | null;
+  owner?: string | null;
+  defaultExport?: boolean;
+  symbols?: string[];
 }
 export interface SearchIndex {
   entries: SearchEntry[];
@@ -104,6 +109,7 @@ export function matchingEntries(
   entries: SearchEntry[],
   query: string,
   limit = 100,
+  context?: NavigationContext,
 ): SearchEntry[] {
   // Unquoted terms can span names, folders and extensions in any order.
   // Quotes keep a multiword name together; slash/backslash paths also work.
@@ -130,8 +136,18 @@ export function matchingEntries(
       labels.push(normalize(entry.label));
       symbols.set(entry.path, labels);
     }
+  const targetQuery = createSymbolTargeting(context, true);
+  const targeting = targetQuery(query.trim());
+  const termTargeting = terms.map((term) => targetQuery(term.text));
+  const qualifiedSymbols = new Map<string, string[]>();
+  for (const entry of entries) if (entry.qualified) {
+    const names = qualifiedSymbols.get(entry.path) ?? [];
+    names.push(entry.qualified);
+    qualifiedSymbols.set(entry.path, names);
+  }
   return entries
-    .map((entry) => {
+    .map((original) => {
+      const entry = original.kind === "file" ? { ...original, symbols: qualifiedSymbols.get(original.path) } : original;
       const label = normalize(entry.label);
       const stem = entry.kind === "file" ? label.replace(/\.[^.]+$/, "") : label;
       const labelWords = words(entry.label);
@@ -139,14 +155,14 @@ export function matchingEntries(
       // which otherwise makes "user" match every file in every project.
       const rootName = entry.root.split(/[\\/]/).filter(Boolean).pop() ?? "";
       const location = normalize(`${rootName}/${entry.relative}`);
-      const segments = words(entry.relative + " " + rootName);
+      const segments = words(entry.relative + " " + rootName + " " + (entry.qualified ?? ""));
       // A file can be found by its declarations, but a symbol must match its
       // own name/location, never borrow an unrelated sibling declaration.
       const declarations = entry.kind === "file"
         ? symbols.get(entry.path) ?? []
         : [];
       let rank = 0;
-      for (const term of terms) {
+      for (const [termIndex, term] of terms.entries()) {
         const labelRank = term.path
           ? Infinity
           : term.phrase
@@ -166,21 +182,23 @@ export function matchingEntries(
         const symbolRank = !term.path && declarations.some((name) => name.includes(term.text))
           ? 45
           : Infinity;
-        const best = Math.min(labelRank, pathRank, symbolRank);
+        const contextRank = context && !term.phrase && termTargeting[termIndex].score(entry) === 0 ? 0 : Infinity;
+        const best = Math.min(labelRank, pathRank, symbolRank, contextRank);
         if (!Number.isFinite(best)) return null;
         // Repeated occurrences don't make a weaker name outrank an exact one.
         // Every term must match; a fuzzy abbreviation is only a fallback.
         rank += best;
       }
-      return { entry, rank };
+      return { entry: original, rank, contextRank: targeting.score(entry) };
     })
     .filter(
-      (value): value is { entry: SearchEntry; rank: number } => value !== null,
+      (value): value is { entry: SearchEntry; rank: number; contextRank: number } => value !== null,
     )
     .sort(
       (a, b) =>
         categoryOrder[a.entry.kind] - categoryOrder[b.entry.kind] ||
         a.rank - b.rank ||
+        a.contextRank - b.contextRank ||
         a.entry.label.length - b.entry.label.length ||
         a.entry.label.localeCompare(b.entry.label) ||
         a.entry.path.localeCompare(b.entry.path) ||

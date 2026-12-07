@@ -139,7 +139,7 @@ export default function TerminalPanel({
         number: nextTabNumber.current++,
         generation: 0,
         startupCommand: command,
-        title,
+        title: title ? `${title} / ${filename(root)}` : undefined,
       };
       setTabs((previous) => [...previous, tab]);
       setActive(tab.id);

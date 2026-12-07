@@ -53,3 +53,21 @@ it("ends recovery after a successful reconnect without replaying other work", as
     expect(onError).not.toHaveBeenCalled();
   } finally { await act(async () => root.unmount()); }
 });
+
+it("checks immediately when returning to a terminal or refocusing the app", async () => {
+  vi.useFakeTimers();
+  const check = vi.fn(async () => true);
+  const root = createRoot(document.createElement("div"));
+  function Harness({ active }: { active: boolean }) {
+    useConnectionRecovery({ sessions: { ssh: "session" }, active, check, reconnect: vi.fn(), onError: vi.fn() });
+    return null;
+  }
+  try {
+    await act(async () => root.render(<Harness active={false}/>));
+    expect(check).not.toHaveBeenCalled();
+    await act(async () => root.render(<Harness active/>));
+    expect(check).toHaveBeenCalledOnce();
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(check).toHaveBeenCalledTimes(2);
+  } finally { await act(async () => root.unmount()); }
+});

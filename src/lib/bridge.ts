@@ -306,7 +306,41 @@ export async function navigationTargets(
   project: Project,
   path: string,
   query: string,
+  context?: import("./symbolTargeting").NavigationContext,
 ): Promise<import("../devTypes").NavigationTargets> {
+  if (desktop && context) {
+    const { laravelLiteral } = await import("./laravelNavigation");
+    const literal = laravelLiteral(query, context);
+    if (literal) return invoke("laravel_navigation_targets", { projectId: project.id, path, ...literal });
+  }
+  if (desktop && context && !query.includes("/") && !query.startsWith(".")) {
+    const [{ loadSearchIndex }, { declarationTargets, symbolTargeting }] = await Promise.all([
+      import("./searchEverywhere"), import("./symbolTargeting"),
+    ]);
+    const targeting = symbolTargeting(query, context);
+    // Retain the existing direct-import fast path. The shared resolver verifies
+    // its destination against the live import before accepting a disk-based jump.
+    if (targeting.paths) {
+      const direct = await invoke<import("../devTypes").NavigationTargets>("navigation_targets", { projectId: project.id, path, query });
+      if (direct.targets.length === 1 && targeting.paths.includes(direct.targets[0].path)) return direct;
+    }
+    if (context.text.length <= 1024 * 1024) {
+      const local = await invoke<import("./searchEverywhere").SearchIndex>("search_everywhere_index", {
+        projectId: project.id, sourcePath: path, sourceText: context.text,
+      });
+      const resolved = declarationTargets(local.entries, query, context);
+      if (resolved.length && resolved.every((entry) => targeting.score(entry) <= 2)) {
+        return { targets: resolved.map((entry) => ({ path: entry.path, line: entry.line,
+          label: entry.qualified ?? entry.label, preview: entry.qualified ?? entry.label })), truncated: local.truncated };
+      }
+    }
+    const index = await loadSearchIndex(project);
+    const matches = declarationTargets(index.entries, query, context);
+    return { targets: matches.slice(0, 100).map((entry) => ({
+      path: entry.path, line: entry.line, label: entry.qualified ?? entry.label,
+      preview: entry.qualified ?? entry.label,
+    })), truncated: index.truncated || matches.length > 100 };
+  }
   if (desktop)
     return invoke("navigation_targets", { projectId: project.id, path, query });
   const targets: import("../devTypes").NavigationTarget[] = [];

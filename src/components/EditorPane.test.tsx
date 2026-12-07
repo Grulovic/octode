@@ -71,7 +71,9 @@ vi.mock("../editor/runtime", () => ({
             this.mouseLeave = fn;
             return { dispose: vi.fn() };
           },
-          addAction: () => ({ dispose: vi.fn() }),
+          actions: [] as any[],
+          getPosition: () => ({ lineNumber: 1, column: 2 }),
+          addAction(action: any) { this.actions.push(action); return { dispose: vi.fn() }; },
           updateOptions: vi.fn(),
           dispose: vi.fn(),
           setPosition: vi.fn(),
@@ -209,11 +211,21 @@ describe("file-bound editor events", () => {
       endColumn: 5,
     });
     instance.mouseDown({ ...event, event: { ...event.event, metaKey: true } });
-    expect(navigate).toHaveBeenCalledWith("Room", 1);
+    expect(navigate).toHaveBeenCalledWith("Room", 1, 1);
     window.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta" }));
     expect(instance.decorations.set).toHaveBeenLastCalledWith([]);
     instance.mouseLeave();
     expect(instance.decorations.clear).toHaveBeenCalled();
+  });
+  it("uses the same qualified PHP target and range for modifier-click and F12", async () => {
+    const navigate = vi.fn();
+    await act(async () => root.render(<EditorPane document={file("/qualified.php", "App\\Models\\Room::find()")} onChange={vi.fn()} onNavigate={navigate} />));
+    const instance = harness.instances[0];
+    instance.model.getLineContent = () => "App\\Models\\Room::find()";
+    instance.mouseDown({ target: { type: 6, position: { lineNumber: 1, column: 2 } },
+      event: { metaKey: true, ctrlKey: false, preventDefault: vi.fn() } });
+    instance.actions.find((action: any) => action.id === "octode.navigate").run();
+    expect(navigate.mock.calls).toEqual([["App\\Models\\Room", 1, 1], ["App\\Models\\Room", 1, 1]]);
   });
   it("changes note language in place without replacing the editor or losing text", async () => {
     const change = vi.fn();

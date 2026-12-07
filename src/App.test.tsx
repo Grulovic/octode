@@ -3082,7 +3082,7 @@ it("opens Stickies and Vault with Cmd/Ctrl+7/8 in rail order from home, projects
 
 it("switches Stickies to a persistent compact list while retaining edits, tags, ordering and board widths", async () => {
   await click('[aria-label="Stickies"]');
-  await click('.stickies-actions button');
+  await click('[aria-label="Add sticky note"]');
   await type('.sticky-heading input', 'First');
   await type('.sticky-row [contenteditable]', 'Keep my task');
   const editor = document.querySelector('.sticky-row [contenteditable]');
@@ -3091,7 +3091,7 @@ it("switches Stickies to a persistent compact list while retaining edits, tags, 
   expect(document.querySelector('.sticky-row [contenteditable]')).toBe(editor);
   await click('.sticky-tag');
   await click('[role="option"][data-index="1"]');
-  await click('.stickies-actions button');
+  await click('[aria-label="Add sticky note"]');
   await type('.sticky-card:last-child .sticky-heading input', 'Second');
   await act(async () => document.querySelector('[aria-label="Move Second"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })));
   expect(Array.from(document.querySelectorAll('.stickies-list-tabs [role="tab"] > span:nth-child(2)')).map(tab => tab.textContent)).toEqual(['Second', 'First']);
@@ -3112,7 +3112,7 @@ it("switches Stickies to a persistent compact list while retaining edits, tags, 
 
 it("keeps Stickies global, autosaves lists, supports nesting and hides closed items", async () => {
   await click('[aria-label="Stickies"]');
-  await click('.stickies-toolbar .stickies-actions button');
+  await click('[aria-label="Add sticky note"]');
   await type('.sticky-heading input', 'Release checklist');
   await type('.sticky-row [contenteditable]', 'Ship it');
   await click('.sticky-add-item');
@@ -3128,7 +3128,7 @@ it("keeps Stickies global, autosaves lists, supports nesting and hides closed it
   expect(document.querySelectorAll('.sticky-row')).toHaveLength(0);
   await click('.sticky-footer input');
   expect(document.querySelectorAll('.sticky-row')).toHaveLength(2);
-  await click('.stickies-actions button:nth-child(2)');
+  await click('[aria-label="Edit sticky tags"]');
   await click('.stickies-tags-dialog > button');
   await type('.stickies-tag-editor:last-of-type input:not([type=color])', 'Blocked');
   await click('[aria-label="Close tag editor"]');
