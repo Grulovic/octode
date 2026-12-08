@@ -24,7 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Files } from "lucide-react";
+import { Files, Pin } from "lucide-react";
 import { FoldVertical, LocateFixed, WandSparkles } from "./DesignIcons";
 import { Check, Code2, GitBranch, ArrowLeft, ArrowRight, FilePlus, FolderPlus, Pencil, Trash2, Search, RefreshCw, X } from "./DesignIcons";
 import {
@@ -262,6 +262,7 @@ export default function CodeWorkspace({
   }, [visible, project.id]);
   const dirty = !canClose(documents);
   const pathsKey = JSON.stringify(documents.map((item) => item.path));
+  const pinnedPathsKey = JSON.stringify(documents.filter((item) => item.pinned).map((item) => item.path));
   useEffect(
     () => () => {
       if (desktop) {
@@ -278,15 +279,22 @@ export default function CodeWorkspace({
   );
   const updateDocuments = useCallback(
     (update: (items: Document[]) => Document[]) => {
-      const next = update(documentsRef.current);
+      const updated = update(documentsRef.current);
+      const next = [...updated.filter((item) => item.pinned), ...updated.filter((item) => !item.pinned)];
       documentsRef.current = next;
       setDocuments(next);
     },
     [],
   );
 
+  const togglePin = (path: string) => {
+    updateDocuments((items) => items.map((item) => item.path === path ? { ...item, pinned: !item.pinned } : item));
+  };
   const tabReorder = useTabReorder((source, target, after) => {
-    updateDocuments((items) => moveTab(items, source, target, after, (item) => item.path));
+    updateDocuments((items) => {
+      if (!!items.find((item) => item.path === source)?.pinned !== !!items.find((item) => item.path === target)?.pinned) return items;
+      return moveTab(items, source, target, after, (item) => item.path);
+    });
   });
 
   useEffect(() => {
@@ -299,7 +307,7 @@ export default function CodeWorkspace({
         const results = await Promise.allSettled(
           paths.map(async (path) => {
             const text = await readFile(project, path);
-            return { path, name: filename(path), text, saved: text };
+            return { path, name: filename(path), text, saved: text, pinned: initial.pinnedFiles?.includes(path) ?? false };
           }),
         );
         if (disposed) return;
@@ -376,11 +384,12 @@ export default function CodeWorkspace({
     if (!restoring)
       onSessionChange({
         openFiles: JSON.parse(pathsKey) as string[],
+        pinnedFiles: JSON.parse(pinnedPathsKey) as string[],
         activeFile: active,
         activeRoot: root,
         terminalVisible: terminal,
       });
-  }, [pathsKey, active, root, terminal, restoring, onSessionChange]);
+  }, [pathsKey, pinnedPathsKey, active, root, terminal, restoring, onSessionChange]);
 
   useEffect(() => {
     const manager = createCodeAutosave({
@@ -967,6 +976,10 @@ export default function CodeWorkspace({
     const entry = fileMenu?.entry;
     setFileMenu(null);
     if (!entry || fileBusy || gitBusy) return;
+    if (action === "pin") {
+      togglePin(entry.path);
+      return;
+    }
     if (action === "copy" || action === "cut") {
       setFileClipboard({ entry, projectId: project.id, cut: action === "cut" });
       return;
@@ -1284,7 +1297,7 @@ export default function CodeWorkspace({
           <div className="document-tabs" ref={tabReorder.container}>
             {documents.map((item) => (
               <div
-                className={`document-tab ${active === item.path ? "active" : ""}`}
+                className={`document-tab ${active === item.path ? "active" : ""}${item.pinned ? " pinned" : ""}`}
                 key={item.path}
                 {...tabReorder.tabProps(item.path)}
                 onContextMenu={(event) => {
@@ -1328,11 +1341,13 @@ export default function CodeWorkspace({
                   {item.text !== item.saved && <span className="dirty-dot" />}
                 </button>
                 <button
-                  aria-label={`Close ${item.name}`}
+                  aria-label={`${item.pinned ? "Unpin" : "Close"} ${item.name}`}
+                  title={item.pinned ? "Unpin file" : "Close file"}
                   disabled={fileBusy || gitBusy}
-                  onClick={() => void close(item.path)}
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onClick={() => item.pinned ? togglePin(item.path) : void close(item.path)}
                 >
-                  <X size={12} />
+                  {item.pinned ? <Pin size={12} /> : <X size={12} />}
                 </button>
               </div>
             ))}
@@ -1488,6 +1503,7 @@ export default function CodeWorkspace({
       {fileMenu && visible && (
         <FileContextMenu
           entry={fileMenu.entry}
+          pinState={documents.find((item) => item.path === fileMenu.entry.path)?.pinned ?? (documents.some((item) => item.path === fileMenu.entry.path) ? false : undefined)}
           point={fileMenu.point}
           canPaste={fileClipboard?.projectId === project.id}
           isRoot={project.roots.includes(fileMenu.entry.path)}

@@ -11,8 +11,8 @@ const destinations = [
   { id: "servers", name: "Servers", number: "3", icon: Server, project: true },
   { id: "database", name: "Database", number: "4", icon: Database, project: true },
   { id: "api", name: "API", number: "5", icon: ArrowDownUp, project: true },
-  { id: "notes", name: "Notes", number: "6", icon: FileText, global: true },
-  { id: "stickies", name: "Stickies", number: "7", icon: StickyNote, global: true },
+  { id: "stickies", name: "Stickies", number: "6", icon: StickyNote, global: true },
+  { id: "notes", name: "Notes", number: "7", icon: FileText, global: true },
   { id: "vault", name: "Vault", number: "8", icon: LockKeyhole, global: true },
   { id: "projects", name: "Projects", number: "0", icon: Grid2X2 },
 ] as const;

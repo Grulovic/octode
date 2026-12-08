@@ -87,6 +87,9 @@ export function normalizeSession(
     version: 1,
     tool: allowed.includes(data.tool as Tool) ? (data.tool as Tool) : "home",
     openFiles,
+    pinnedFiles: Array.isArray(data.pinnedFiles)
+      ? [...new Set(data.pinnedFiles.filter((path): path is string => typeof path === "string" && openFiles.includes(path)))]
+      : [],
     activeFile: openFiles.includes(data.activeFile ?? "")
       ? data.activeFile!
       : (openFiles[0] ?? ""),

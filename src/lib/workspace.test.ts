@@ -75,6 +75,7 @@ describe("workspace behavior", () => {
         version: 1,
         tool: "code",
         openFiles: ["/work/app/a.php", "/elsewhere/private", "/work/app/a.php"],
+        pinnedFiles: ["/work/app/a.php", "/work/app/a.php", "/elsewhere/private", "/work/app/missing.php"],
         activeFile: "/elsewhere/private",
         activeRoot: "/elsewhere",
         terminalVisible: true,
@@ -82,6 +83,7 @@ describe("workspace behavior", () => {
       project,
     );
     expect(restored.openFiles).toEqual(["/work/app/a.php"]);
+    expect(restored.pinnedFiles).toEqual(["/work/app/a.php"]);
     expect(restored.activeFile).toBe("/work/app/a.php");
     expect(restored.activeRoot).toBe("/work/app");
     expect(restored.tool).toBe("code");

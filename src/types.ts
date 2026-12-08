@@ -12,6 +12,7 @@ export interface FileEntry {
   directory: boolean;
 }
 export interface Document {
+  pinned?: boolean;
   path: string;
   name: string;
   text: string;
@@ -49,6 +50,7 @@ export interface WorkspaceSession {
   version: 1;
   tool: Tool;
   openFiles: string[];
+  pinnedFiles?: string[];
   activeFile: string;
   activeRoot: string;
   terminalVisible: boolean;

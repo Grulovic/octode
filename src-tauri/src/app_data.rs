@@ -251,6 +251,11 @@ impl Store {
                         .contains(&session.tool.as_str())
                     || !project.roots.contains(&session.active_root)
                     || session.open_files.len() > 100
+                    || session.pinned_files.len() > 100
+                    || session
+                        .pinned_files
+                        .iter()
+                        .any(|path| !session.open_files.contains(path))
                 {
                     return Err("Invalid workspace state in app data".into());
                 }
@@ -671,6 +676,7 @@ mod tests {
             version: 1,
             tool: "api".into(),
             open_files: vec![],
+            pinned_files: vec![],
             active_file: String::new(),
             active_root: project.roots[0].clone(),
             terminal_visible: true,

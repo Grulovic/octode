@@ -543,13 +543,13 @@ describe("browser sandbox workflows", () => {
     await key("Control", "keyup");
     const terminal = await waitFor(() => document.querySelector(".local-terminal-session"));
     await key("Tab");
-    await key("6");
+    await key("7");
     await key("Escape");
     await key("Control", "keyup");
     expect(document.querySelector(".main-workspace.notes-open")).toBeNull();
     expect(document.querySelector(".local-terminal-session")).toBe(terminal);
     await key("Tab");
-    await key("6");
+    await key("7");
     await key("Control", "keyup");
     await waitFor(() => document.querySelector(".main-workspace.notes-open"));
     await key("Tab");
@@ -605,7 +605,7 @@ describe("browser sandbox workflows", () => {
       await key("2");
       expect((dock as HTMLElement).style.display).not.toBe("none");
     }
-    for (const [shortcut, section] of [["6", "notes"], ["7", "stickies"], ["8", "vault"]]) {
+    for (const [shortcut, section] of [["6", "stickies"], ["7", "notes"], ["8", "vault"]]) {
       await key(shortcut);
       await waitFor(() => document.querySelector(`.main-workspace.${section}-open`));
       expect((dock as HTMLElement).style.display).toBe("none");
@@ -2500,8 +2500,8 @@ describe("browser sandbox workflows", () => {
         await act(async () => button.click());
       };
       await context(`.file-tree [title="${source}"]`);
-      expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(10);
-      expect(document.activeElement?.textContent).toBe("New File");
+      expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(11);
+      expect(document.activeElement?.textContent).toBe("Pin File");
       await act(async () =>
         document.activeElement!.dispatchEvent(
           new KeyboardEvent("keydown", {
@@ -2511,7 +2511,7 @@ describe("browser sandbox workflows", () => {
           }),
         ),
       );
-      expect(document.activeElement?.textContent).toBe("New Folder");
+      expect(document.activeElement?.textContent).toBe("New File");
       await action("New Folder");
       expect(document.querySelector(".file-operation-modal header strong")?.textContent).toBe("New Folder");
       expect(document.querySelector(".file-operation-modal > p")?.textContent).toBe(folder);
@@ -2812,7 +2812,7 @@ it("Cmd+2 opens the shared terminal over the Settings page", async () => {
 });
 
 it("opens global notes with Cmd+6 from Projects and preserves saved notes and drafts across sections", async () => {
-  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "6", metaKey: true, bubbles: true, cancelable: true })));
+  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "7", metaKey: true, bubbles: true, cancelable: true })));
   await waitFor(() => document.querySelector('[aria-label="Global notes"]'));
   const newNote = [...document.querySelectorAll<HTMLButtonElement>(".notes-sidebar button")].find((button) => button.textContent?.includes("New note"))!;
   await act(async () => newNote.click());
@@ -3050,7 +3050,7 @@ it("navigates out of Settings by rail and shortcuts while retaining unsaved pref
   expect(settingsPage().style.display).toBe("none");
   expect(document.querySelector('.rail [aria-label="API"]')?.classList.contains("active")).toBe(true);
   await open();
-  await press("6");
+  await press("7");
   expect(settingsPage().style.display).toBe("none");
   expect(document.querySelector('.rail [aria-label="Notes"]')?.classList.contains("active")).toBe(true);
   await open();
@@ -3059,11 +3059,11 @@ it("navigates out of Settings by rail and shortcuts while retaining unsaved pref
   expect(JSON.parse(localStorage.getItem("octode-editor-settings")!).fontSize).toBe(19);
 });
 
-it("opens Stickies and Vault with Cmd/Ctrl+7/8 in rail order from home, projects and Settings", async () => {
-  expect(Array.from(document.querySelectorAll('.rail-bottom > button')).slice(0, 3).map(button => button.getAttribute("aria-label"))).toEqual(["Notes", "Stickies", "Vault"]);
+it("opens Stickies and Vault with Cmd/Ctrl+6/8 in rail order from home, projects and Settings", async () => {
+  expect(Array.from(document.querySelectorAll('.rail-bottom > button')).slice(0, 3).map(button => button.getAttribute("aria-label"))).toEqual(["Stickies", "Notes", "Vault"]);
   for (const modifiers of [{ metaKey: true }, { ctrlKey: true }]) {
     await click('[aria-label="Notes"]');
-    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "7", ...modifiers, bubbles: true, cancelable: true })));
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "6", ...modifiers, bubbles: true, cancelable: true })));
     expect(document.querySelector('.stickies-workspace')).not.toBeNull();
     expect(document.querySelector('.rail [aria-label="Stickies"]')?.classList.contains("active")).toBe(true);
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "8", ...modifiers, bubbles: true, cancelable: true })));
@@ -3072,7 +3072,7 @@ it("opens Stickies and Vault with Cmd/Ctrl+7/8 in rail order from home, projects
   }
   await enterCode();
   await click('.rail [aria-label="Settings"]');
-  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "7", metaKey: true, bubbles: true, cancelable: true })));
+  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "6", metaKey: true, bubbles: true, cancelable: true })));
   expect(document.querySelector('.main-workspace')?.classList.contains("stickies-open")).toBe(true);
   expect(document.querySelector('.rail [aria-label="Stickies"]')?.classList.contains("active")).toBe(true);
   await click('.rail [aria-label="Settings"]');
@@ -3153,4 +3153,55 @@ it("keeps Stickies global, autosaves lists, supports nesting and hides closed it
   expect((document.querySelector('.sticky-card') as HTMLElement).style.getPropertyValue('--sticky-width')).toBe('390px');
   for (let i = 0; i < 3; i++) await act(async () => document.querySelector('[aria-label="Resize Release checklist"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
   expect((document.querySelector('.sticky-card') as HTMLElement).style.getPropertyValue('--sticky-width')).toBe('370px');
+});
+
+
+it("remembers pinned tab order, keeps dragging inside groups and drops missing pins on reopen", async () => {
+  const paths = ["/welcome/a.ts", "/welcome/b.ts", "/welcome/c.ts", "/welcome/missing.ts"];
+  vi.spyOn(bridge, "readFile").mockImplementation(async (_project, path) => {
+    if (path === paths[3]) throw new Error("File is unavailable");
+    return "// fixture";
+  });
+  vi.spyOn(bridge, "loadSession").mockResolvedValue({ version: 1, tool: "code", openFiles: paths, pinnedFiles: [paths[3]], activeFile: paths[0], activeRoot: "/welcome", terminalVisible: false });
+  const save = vi.spyOn(bridge, "saveSession").mockResolvedValue();
+  await enterCode();
+  const order = () => Array.from(document.querySelectorAll<HTMLElement>(".document-tab")).map(tab => tab.dataset.reorderTab);
+  await waitFor(() => order().length === 3);
+  const pin = async (path: string) => {
+    await act(async () => document.querySelector(`.document-tab [title="${path}"]`)!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+    expect(document.querySelector('[role="menuitem"]')?.textContent).toBe("Pin File");
+    await act(async () => (document.querySelector('[role="menuitem"]') as HTMLButtonElement).click());
+  };
+  await pin(paths[1]);
+  await pin(paths[2]);
+  expect(order()).toEqual([paths[1], paths[2], paths[0]]);
+  const drag = async (source: string, target: string) => {
+    const from = document.querySelector<HTMLElement>(`[data-reorder-tab="${source}"]`)!;
+    const to = document.querySelector<HTMLElement>(`[data-reorder-tab="${target}"]`)!;
+    const point = vi.spyOn(document, "elementFromPoint").mockReturnValue(to);
+    await act(async () => {
+      from.querySelector("button")!.dispatchEvent(new MouseEvent("mousedown", { button: 0, clientX: 10, bubbles: true }));
+      window.dispatchEvent(new MouseEvent("mousemove", { clientX: -10, bubbles: true }));
+      window.dispatchEvent(new MouseEvent("mouseup", { clientX: -10, bubbles: true }));
+    });
+    point.mockRestore();
+  };
+  // jsdom has no hit testing; provide the same API the native WebView uses.
+  Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => null });
+  await drag(paths[2], paths[1]);
+  expect(order()).toEqual([paths[2], paths[1], paths[0]]);
+  await drag(paths[0], paths[2]);
+  expect(order()).toEqual([paths[2], paths[1], paths[0]]);
+  await waitFor(() => save.mock.calls.at(-1)?.[1].pinnedFiles?.join() === [paths[2], paths[1]].join());
+  const saved = save.mock.calls.at(-1)![1];
+  await act(async () => root.unmount());
+  vi.mocked(bridge.loadSession).mockResolvedValue(saved);
+  root = createRoot(document.getElementById("root")!);
+  await act(async () => root.render(<App />));
+  await enterCode();
+  await waitFor(() => document.querySelectorAll(".document-tab.pinned").length === 2);
+  expect(order()).toEqual([paths[2], paths[1], paths[0]]);
+  await click('[aria-label="Unpin c.ts"]');
+  expect(order()).toEqual([paths[1], paths[2], paths[0]]);
+  expect(document.querySelector('[aria-label="Close c.ts"]')).not.toBeNull();
 });

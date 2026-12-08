@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { Files } from "lucide-react";
+import { Files, Pin, PinOff } from "lucide-react";
 import { Copy, ClipboardPaste, Scissors, Link, Pencil, FolderOpen, FilePlus, FolderPlus, Trash2 } from "./DesignIcons";
 import type { FileEntry } from "../types";
 import { desktop } from "../lib/bridge";
 export type FileMenuAction =
+  | "pin"
   | "create-file"
   | "create-folder"
   | "delete"
@@ -44,6 +45,7 @@ export default function FileContextMenu({
   entry,
   point,
   canPaste,
+  pinState,
   isRoot,
   onAction,
   onClose,
@@ -51,6 +53,7 @@ export default function FileContextMenu({
   entry: FileEntry;
   point: { x: number; y: number };
   canPaste: boolean;
+  pinState?: boolean;
   isRoot: boolean;
   onAction: (action: FileMenuAction) => void;
   onClose: () => void;
@@ -81,6 +84,7 @@ export default function FileContextMenu({
     };
   }, [onClose]);
   const actions = [
+    ...(pinState === undefined ? [] : [{ id: "pin" as const, label: pinState ? "Unpin File" : "Pin File", Icon: pinState ? PinOff : Pin, disabled: false }]),
     { id: "create-file", label: "New File", Icon: FilePlus, disabled: false },
     { id: "create-folder", label: "New Folder", Icon: FolderPlus, disabled: false },
     { id: "copy", label: "Copy", Icon: Copy, disabled: entry.directory },

@@ -23,6 +23,8 @@ pub struct WorkspaceSession {
     pub version: u8,
     pub tool: String,
     pub open_files: Vec<String>,
+    #[serde(default)]
+    pub pinned_files: Vec<String>,
     pub active_file: String,
     pub active_root: String,
     pub terminal_visible: bool,
@@ -286,6 +288,11 @@ impl Store {
             || !["home", "code", "servers", "database", "api"].contains(&session.tool.as_str())
             || !project.roots.contains(&session.active_root)
             || session.open_files.len() > 100
+            || session.pinned_files.len() > 100
+            || session
+                .pinned_files
+                .iter()
+                .any(|path| !session.open_files.contains(path))
             || session.open_files.iter().any(|path| path.len() > 4096)
         {
             return Err("Invalid workspace state".into());
@@ -572,6 +579,7 @@ mod tests {
             version: 1,
             tool: "code".into(),
             open_files: vec![],
+            pinned_files: vec![],
             active_file: String::new(),
             active_root: project.roots[0].clone(),
             terminal_visible: false,
@@ -581,6 +589,26 @@ mod tests {
             store.load_session(&project.id).unwrap().unwrap().tool,
             "code"
         );
+        session.open_files = vec![format!("{}/pinned.txt", project.roots[0])];
+        session.pinned_files = session.open_files.clone();
+        store.save_session(&project.id, &session).unwrap();
+        assert_eq!(
+            store
+                .load_session(&project.id)
+                .unwrap()
+                .unwrap()
+                .pinned_files,
+            session.pinned_files
+        );
+        session.pinned_files.push("/missing.txt".into());
+        assert!(store.save_session(&project.id, &session).is_err());
+        session.pinned_files.pop();
+        let mut legacy = serde_json::to_value(&session).unwrap();
+        legacy.as_object_mut().unwrap().remove("pinnedFiles");
+        assert!(serde_json::from_value::<WorkspaceSession>(legacy)
+            .unwrap()
+            .pinned_files
+            .is_empty());
         session.active_root = "/outside-project".into();
         assert!(store.save_session(&project.id, &session).is_err());
         assert_eq!(

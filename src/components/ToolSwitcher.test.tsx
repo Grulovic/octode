@@ -79,9 +79,9 @@ it("keeps global destinations available without a project and skips unavailable 
   await key("1");
   expect(selected()).toContain("Terminal");
   await key("Tab");
-  expect(selected()).toContain("Notes");
+  expect(selected()).toContain("Stickies");
   await key("Control", { ctrlKey: false }, "keyup");
-  expect(choose).toHaveBeenCalledExactlyOnceWith("notes");
+  expect(choose).toHaveBeenCalledExactlyOnceWith("stickies");
 });
 
 it("does not intercept Cmd+Tab, plain Tab, composing input, or shortcuts behind a modal", async () => {

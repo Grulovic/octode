@@ -556,8 +556,8 @@ function WorkspaceApp({
         window.dispatchEvent(new Event("octode-dismiss-popovers"));
         setSettings(false);
         terminal.value.hide();
-        if (event.key === "6") notes.setVisible(true);
-        else if (event.key === "7") stickies.setVisible(true);
+        if (event.key === "6") stickies.setVisible(true);
+        else if (event.key === "7") notes.setVisible(true);
         else vault.setVisible(true);
         return;
       }
@@ -900,10 +900,10 @@ function WorkspaceApp({
               </Fragment>
             ))}
             <div className="rail-bottom">
-              <button className={`rail-button ${notes.visible && !settings ? "active" : ""}`} aria-label="Notes" title={`Notes (${modifier}6)`} onClick={() => { setSettings(false); notes.setVisible(true); }}>
+              <button className={`rail-button ${stickies.visible && !settings ? "active" : ""}`} aria-label="Stickies" title={`Stickies (${modifier}6)`} onClick={() => { setSettings(false); stickies.setVisible(true); }}><span className="rail-icon-box"><StickyNote size={20}/></span></button>
+              <button className={`rail-button ${notes.visible && !settings ? "active" : ""}`} aria-label="Notes" title={`Notes (${modifier}7)`} onClick={() => { setSettings(false); notes.setVisible(true); }}>
                 <span className="rail-icon-box"><FileText size={20} />{notes.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved notes" />}</span>
               </button>
-              <button className={`rail-button ${stickies.visible && !settings ? "active" : ""}`} aria-label="Stickies" title={`Stickies (${modifier}7)`} onClick={() => { setSettings(false); stickies.setVisible(true); }}><span className="rail-icon-box"><StickyNote size={20}/></span></button>
               <button className={`rail-button ${vault.visible && !settings ? "active" : ""}`} aria-label="Vault" title={`Vault (${modifier}8)`} onClick={() => { setSettings(false); vault.setVisible(true); }}><span className="rail-icon-box"><LockKeyhole size={20}/>{vault.dirty && <span className="rail-unsaved-dot" aria-label="Unsaved vault"/>}</span></button>
               <button
                 className={`rail-button ${settings ? "active" : ""}`}
@@ -1432,7 +1432,7 @@ function WorkspaceApp({
 
               <div className="shortcut-columns">
                 {[
-                  {title: "Sections", items: [["Section switcher", "Ctrl Tab"], ["Projects", "0"], ["Code / next folder in Files", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Notes", "6"], ["Stickies", "7"], ["Vault", "8"]]},
+                  {title: "Sections", items: [["Section switcher", "Ctrl Tab"], ["Projects", "0"], ["Code / next folder in Files", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Stickies", "6"], ["Notes", "7"], ["Vault", "8"]]},
                   {title: "Git", items: [["Update project", "T"], ["Commit", "K"], ["Commit and push", "Alt K"], ["Push", "Shift K"]]},
                   {title: "Edit & search", items: [["Save current section", "S"], ["New note in Notes", "N"], ["Cycle selected text case", "Option Shift U"], ["Find in file", "F"], ["Quick open file", "P"], ["Search project", "Shift F"], ["Search all sections", "Shift Shift"], ["Close active tab", "W"], ["New tab in focused terminal", "T"], ["Run terminal launch command", "2 2"]]},
                 ].map((group) => <section className="shortcut-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([title, key]) => (
