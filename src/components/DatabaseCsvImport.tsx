@@ -1,9 +1,9 @@
+import { callTool } from "../lib/nativeCommands";
 import CustomSelect from "./CustomSelect";
 import { useEffect, useState } from "react";
 import { X } from "./DesignIcons";
 import { parseCsv, csvInserts } from "../lib/csv";
 import { invoke } from "../lib/bridge";
-import { nativeTool } from "../lib/toolsBridge";
 import { confirmAction } from "./ToolLayout";
 import type { TableMetadata } from "../lib/databaseRows";
 import "./code-tools.css";
@@ -74,7 +74,7 @@ export default function DatabaseCsvImport({
     setBusy(true);
     try {
       setPlan(
-        await nativeTool<Plan>("database_row_plan", {
+        await callTool("database_row_plan", {
           id: session,
           request: {
             schema,
@@ -100,7 +100,7 @@ export default function DatabaseCsvImport({
         ))
       )
         return;
-      await nativeTool("database_apply_rows", {
+      await callTool("database_apply_rows", {
         id: session,
         request: {
           schema,

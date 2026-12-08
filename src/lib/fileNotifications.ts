@@ -1,4 +1,5 @@
-import { desktop, invoke } from "./bridge";
+import { callNative } from "./nativeCommands";
+import { desktop } from "./bridge";
 import type { Project } from "../types";
 
 export interface FileChanges {
@@ -40,7 +41,7 @@ export function watchProjectFiles(project: Project, listener: Listener): () => v
           emit(payload);
         });
         if (stopped) return;
-        await invoke("watch_project_files", { projectId: project.id, subscriptionId });
+        await callNative("watch_project_files", { projectId: project.id, subscriptionId });
         // Reconcile changes made while the watcher was being registered.
         emit(rescan);
       } catch {
@@ -53,7 +54,7 @@ export function watchProjectFiles(project: Project, listener: Listener): () => v
       unlisten?.();
       void ready.finally(() => {
         unlisten?.();
-        if (desktop) void invoke("unwatch_project_files", { subscriptionId }).catch(() => {});
+        if (desktop) void callNative("unwatch_project_files", { subscriptionId }).catch(() => {});
       });
     } };
     subscriptions.set(key, subscription);

@@ -1,6 +1,7 @@
+import { callNative } from "../lib/nativeCommands";
 import { useEffect, useState } from "react";
 import { X } from "./DesignIcons";
-import { desktop, invoke } from "../lib/bridge";
+import { desktop } from "../lib/bridge";
 import type { Project } from "../types";
 export interface FormatOptions {
   service: string;
@@ -31,7 +32,7 @@ export default function FormatPhp({
   useEffect(() => {
     let gone = false;
     if (desktop)
-      void invoke<FormatOptions | null>("load_format_options", {
+      void callNative("load_format_options", {
         projectId: project.id,
         root,
       })
@@ -107,7 +108,7 @@ export default function FormatPhp({
             onClick={async () => {
               setBusy(true);
               try {
-                await invoke("save_format_options", {
+                await callNative("save_format_options", {
                   projectId: project.id,
                   root,
                   options,

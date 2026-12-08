@@ -88,8 +88,10 @@ export function useProjectTerminal(
       setLaunches((previous) => [...previous, { id: ++launchId.current, root: folder, command }]);
     });
   }, [project]);
+  const value = useMemo(() => ({ visible, hasOutput, active, toggle, show, hide, launch, host }),
+    [visible, hasOutput, active, toggle, show, hide, launch, host]);
   return {
-    value: { visible, hasOutput, active, toggle, show, hide, launch, host },
+    value,
     portal:
       project && visited
         ? createPortal(

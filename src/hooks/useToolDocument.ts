@@ -22,6 +22,10 @@ export function useToolDocument<T extends ToolDocument>(
   onError: (error: string) => void,
   onDirty: (dirty: boolean) => void,
 ) {
+  const identity = useMemo(() => ({ id: project.id }), [project.id]);
+  const fallback = useRef(empty);
+  fallback.current = empty;
+  const generation = useRef(0);
   const [document, render] = useState<T>(empty);
   const [saved, setSaved] = useState<T>(empty);
   const [loading, setLoading] = useState(true);
@@ -36,7 +40,7 @@ export function useToolDocument<T extends ToolDocument>(
   dirtyRef.current = onDirty;
   const errorRef = useRef(onError);
   errorRef.current = onError;
-  const dirty = dirtyDraft(document, saved);
+  const dirty = useMemo(() => dirtyDraft(document, saved), [document, saved]);
   const changes = useMemo(
     () => toolChanges(document, saved),
     [document, saved],
@@ -44,14 +48,17 @@ export function useToolDocument<T extends ToolDocument>(
   const persist = useCallback((selectSnapshot?: (current: T, saved: T) => T): Promise<boolean> => {
     if (queue.current && !selectSnapshot) return queue.current;
     const previous = queue.current;
+    const scope = generation.current;
     if (!loaded.current) return Promise.resolve(false);
     const job = (async () => {
       if (previous && !(await previous)) return false;
-      if (alive.current) setSaving(true);
+      if (!alive.current || scope !== generation.current) return false;
+      setSaving(true);
       try {
         const snapshot = selectSnapshot ? selectSnapshot(current.current, baseline.current) : current.current;
         if (dirtyDraft(snapshot, baseline.current)) {
-          const result = await saveTool(project, tool, snapshot);
+          const result = await saveTool(identity, tool, snapshot);
+          if (!alive.current || scope !== generation.current) return true;
           baseline.current = result;
           if (alive.current) setSaved(result);
           current.current = acknowledgeToolSave(current.current, snapshot, result);
@@ -62,13 +69,14 @@ export function useToolDocument<T extends ToolDocument>(
           dirtyRef.current(dirtyDraft(current.current, baseline.current));
         return true;
       } catch (reason) {
-        if (alive.current) setSaveError(String(reason));
+        if (!alive.current || scope !== generation.current) return false;
+        setSaveError(String(reason));
         errorRef.current(
           `Could not save ${tool}: ${String(reason)}. Your changes are still open; use Save to retry.`,
         );
         return false;
       } finally {
-        if (alive.current) setSaving(false);
+        if (alive.current && scope === generation.current) setSaving(false);
       }
     })();
     queue.current = job;
@@ -76,7 +84,7 @@ export function useToolDocument<T extends ToolDocument>(
       if (queue.current === job) queue.current = null;
     });
     return job;
-  }, [project, tool]);
+  }, [identity, tool]);
   const save = useCallback(() => persist(), [persist]);
   useEffect(() => {
     const reconcile = (event: Event) => {
@@ -107,9 +115,14 @@ export function useToolDocument<T extends ToolDocument>(
   useEffect(() => {
     alive.current = true;
     loaded.current = false;
+    queue.current = null;
+    const fresh = fallback.current();
+    current.current = fresh;
+    baseline.current = fresh;
+    render(fresh); setSaved(fresh); setSaving(false); setSaveError("");
     setLoading(true);
     let gone = false;
-    void loadTool(project, tool, empty)
+    void loadTool(identity, tool, fallback.current)
       .then((value) => {
         if (gone) return;
         current.current = value;
@@ -135,16 +148,17 @@ export function useToolDocument<T extends ToolDocument>(
       gone = true;
       unregister();
       alive.current = false;
+      ++generation.current;
     };
-  }, [project, tool, empty, save]);
+  }, [identity, tool]);
   useEffect(() => {
     if (!loading && loaded.current)
       return registerSearchDocument(project.id, tool, () => current.current);
   }, [project.id, tool, loading]);
   useEffect(() => {
     onDirty(dirty);
-    return () => onDirty(false);
   }, [dirty, onDirty]);
+  useEffect(() => () => dirtyRef.current(false), []);
   return {
     document,
     savedDocument: saved,

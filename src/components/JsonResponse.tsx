@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useMemo, useState } from "react";
 
 class JsonNumber {
@@ -94,7 +95,7 @@ function Value({ value, depth = 0 }: { value: Json; depth?: number }) {
     </span>
   );
 }
-export default function JsonResponse({
+export default memo(function JsonResponse({
   body,
   formatted,
 }: {
@@ -115,4 +116,4 @@ export default function JsonResponse({
   ) : (
     <pre className="response-body">{body}</pre>
   );
-}
+});

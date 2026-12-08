@@ -1,3 +1,7 @@
+import { useEventCallback } from "../hooks/useEventCallback";
+import { memo } from "react";
+import CodeRecovery from "./CodeRecovery";
+import CodeNavigationTargets from "./CodeNavigationTargets";
 import type { NavigationContext } from "../lib/symbolTargeting";
 import { watchProjectFiles, openFilesChanged } from "../lib/fileNotifications";
 import { createPortal } from "react-dom";
@@ -82,7 +86,7 @@ const MarkdownPreview = lazy(() => import("./MarkdownPreview"));
 const FormatPhp = lazy(() => import("./FormatPhp"));
 import { WorkspaceTerminalContext } from "./WorkspaceTerminal";
 
-export default function CodeWorkspace({
+export default memo(function CodeWorkspace({
   project,
   visible,
   onError,
@@ -182,10 +186,8 @@ export default function CodeWorkspace({
   }, []);
 
   const [documents, setDocuments] = useState<Document[]>([]);
-  const localFileChanges = useMemo(
-    () => documents.filter((item) => item.text !== item.saved).map((item) => item.path),
-    [documents],
-  );
+  const localFileChangesKey = JSON.stringify(documents.filter(item => item.text !== item.saved).map(item => item.path));
+  const localFileChanges = useMemo(() => JSON.parse(localFileChangesKey) as string[], [localFileChangesKey]);
   const [active, setActive] = useState("");
   const [formatter, setFormatter] = useState(false);
   const [blameEnabled, setBlameEnabled] = useState(false);
@@ -1053,6 +1055,8 @@ export default function CodeWorkspace({
       setFileBusy(false);
     }
   };
+  const openFromTree = useEventCallback((path: string) => { void open(path); });
+  const contextMenuFromTree = useEventCallback(showFileMenu);
   return (
     <div className="code-workspace">
       {breadcrumbHost && createPortal(<>
@@ -1203,11 +1207,11 @@ export default function CodeWorkspace({
             onRevealDone={revealDone}
             visible={visible}
             onSelect={setSelectedEntry}
-            onContextMenu={showFileMenu}
+            onContextMenu={contextMenuFromTree}
             cutPath={fileClipboard?.cut ? fileClipboard.entry.path : undefined}
             project={project}
             active={active}
-            onOpen={(path) => void open(path)}
+            onOpen={openFromTree}
             onError={onError}
           />
         ) : null}
@@ -1562,80 +1566,8 @@ export default function CodeWorkspace({
           />
         </Suspense>
       )}
-      {!!recoveredDrafts.length && (
-        <div className="recovery-banner" role="status">
-          <strong>Recovered Code drafts</strong>
-          <span>
-            {recoveredDrafts.length} unsaved file(s) from the previous session.
-            Review before restoring.
-          </span>
-          {recoveredDrafts.map((draft) => (
-            <div key={draft.path}>
-              <span title={draft.path}>{filename(draft.path)}</span>
-              <button
-                onClick={() => {
-                  setRecoveryReview(draft);
-                }}
-              >
-                Review
-              </button>
-              <button onClick={() => void restoreDraft(draft)}>Restore</button>
-              <button
-                onClick={async () => {
-                  if (
-                    await confirmAction(
-                      `Discard the recovery draft for ${filename(draft.path)}?`,
-                    )
-                  )
-                    setRecoveredDrafts((previous) =>
-                      previous.filter((item) => item.path !== draft.path),
-                    );
-                }}
-              >
-                Discard
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-      {recoveryReview && (
-        <div className="code-modal-backdrop">
-          <section
-            className="code-review-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Review recovered draft"
-          >
-            <header>
-              <strong>
-                Last saved baseline (left) / recovered draft (right) ·{" "}
-                {filename(recoveryReview.path)}
-              </strong>
-              <button
-                aria-label="Close recovery review"
-                onClick={() => setRecoveryReview(null)}
-              >
-                <X size={17} />
-              </button>
-            </header>
-            <ReadOnlyDiff
-              before={recoveryReview.saved}
-              after={recoveryReview.text}
-              path={recoveryReview.path}
-            />
-            <footer>
-              <button
-                onClick={() => {
-                  void restoreDraft(recoveryReview);
-                  setRecoveryReview(null);
-                }}
-              >
-                Restore recovered draft
-              </button>
-            </footer>
-          </section>
-        </div>
-      )}
+      <CodeRecovery recoveredDrafts={recoveredDrafts} recoveryReview={recoveryReview}
+        setRecoveryReview={setRecoveryReview} setRecoveredDrafts={setRecoveredDrafts} restoreDraft={restoreDraft} />
       {filePrompt && (
         <div className="code-modal-backdrop">
           <form
@@ -1744,52 +1676,7 @@ export default function CodeWorkspace({
           </section>
         </div>
       )}
-      {targets && (
-        <div className="code-modal-backdrop">
-          <section
-            className="navigation-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation targets"
-          >
-            <header>
-              <strong>
-                {targets.targets.length
-                  ? "Choose a target"
-                  : "No target found"}
-              </strong>
-              <button
-                aria-label="Close navigation"
-                onClick={() => setTargets(null)}
-              >
-                <X size={17} />
-              </button>
-            </header>
-            <p className="git-help">
-              Choose the file, declaration, or translation locale to open.
-            </p>
-            {targets.truncated && (
-              <p>Search limit reached. Narrow the project or use Search.</p>
-            )}
-            {targets.targets.map((item) => (
-              <button
-                className="navigation-result"
-                key={`${item.path}:${item.line}`}
-                onClick={() => {
-                  void open(item.path, item.line);
-                  setTargets(null);
-                }}
-              >
-                <strong>
-                  {item.label} · {filename(item.path)}:{item.line}
-                </strong>
-                <code>{item.preview}</code>
-                <small>{item.path}</small>
-              </button>
-            ))}
-          </section>
-        </div>
-      )}
+      <CodeNavigationTargets targets={targets} setTargets={setTargets} open={open} />
       {navigationBusy && (
         <span className="navigation-status" role="status">
           Finding declaration…
@@ -1805,4 +1692,4 @@ export default function CodeWorkspace({
       )}
     </div>
   );
-}
+});

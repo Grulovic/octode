@@ -1,116 +1,19 @@
+import StickyItemEditor from "./StickyItemEditor";
+import { useStickyItemActions } from "../hooks/useStickyItemActions";
+import { useStickies } from "./StickiesProvider";
+export { StickiesProvider, useStickies } from "./StickiesProvider";
 import { projectColors } from "../lib/projectColors";
-import { registerMcpState } from "../lib/mcpState";
-import { lazy, Suspense, createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { StickyNote as StickyIcon, GripVertical, Tags, ArrowLeft, ArrowRight, CornerDownRight, List, Undo2, Redo2 } from "lucide-react";
 import { Plus, Trash2, X, Pencil } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
 import { confirmAction } from "./ToolLayout";
-import { useNotes } from "./NotesWorkspace";
-import { useVaults } from "./VaultProvider";
-import { registerPendingToolSave } from "../lib/toolSaves";
-import type { WorkspaceRuntime } from "../lib/workspaceRegistry";
-import { defaultBoard, stickyDisplayItems, reconcileStickies, indentItem, loadStickies, moveItem, newItem, stickyColor, saveStickies, type StickyBoard, type StickyNote, type StickyItem } from "../lib/stickies";
+import { stickyDisplayItems, indentItem, moveItem, newItem, stickyColor, type StickyNote, type StickyItem } from "../lib/stickies";
 import "./stickies.css";
-const StickyRichText = lazy(() => import("./StickyRichText"));
-function useModel(runtime: WorkspaceRuntime) {
-  const notes = useNotes(), vault = useVaults();
-  const [visible, show] = useState(false);
-  const [listView, setListView] = useState(() => localStorage.getItem("octode-stickies-list-view") === "true");
-  const [selectedNoteId, setSelectedNoteId] = useState(() => localStorage.getItem("octode-stickies-selected-note") ?? "");
-  useEffect(() => { localStorage.setItem("octode-stickies-selected-note", selectedNoteId); }, [selectedNoteId]);
-  const [listWidth, setListWidth] = useState(() => Math.max(520, Math.min(1100, Number(localStorage.getItem("octode-stickies-list-width")) || 800)));
-  useEffect(() => { localStorage.setItem("octode-stickies-list-view", String(listView)); }, [listView]);
-  useEffect(() => { localStorage.setItem("octode-stickies-list-width", String(listWidth)); }, [listWidth]);
-  const [board, render] = useState<StickyBoard>(defaultBoard);
-  const [loading, setLoading] = useState(true), [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [loadAttempt, reload] = useState(0);
-  const current = useRef(board), saved = useRef<StickyBoard | null>(null);
-  const undoStack = useRef<StickyBoard[]>([]), redoStack = useRef<StickyBoard[]>([]);
-  const clearHistory = () => { undoStack.current = []; redoStack.current = []; };
-  const ready = useRef(false), pending = useRef<Promise<boolean> | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const flush = async (): Promise<boolean> => {
-    clearTimeout(timer.current);
-    if (pending.current) { if (!(await pending.current)) return false; return flush(); }
-    if (!ready.current || JSON.stringify(current.current) === JSON.stringify(saved.current ?? defaultBoard())) return true;
-    const snapshot = current.current;
-    setSaving(true);
-    const job = saveStickies(snapshot, saved.current).then(() => { saved.current = snapshot; setError(""); return true; }).catch(e => { setError(`Could not save Stickies: ${String(e)}. Your edits are kept.`); return false; }).finally(() => { pending.current = null; setSaving(false); });
-    pending.current = job;
-    return job;
-  };
-  const flushRef = useRef(flush); flushRef.current = flush;
-  const apply = (next: StickyBoard) => {
-    if (!ready.current) return;
-    current.current = next; render(next);
-    clearTimeout(timer.current); timer.current = setTimeout(() => { void flushRef.current(); }, 600);
-  };
-  const update = (next: StickyBoard) => {
-    if (!ready.current || JSON.stringify(next) === JSON.stringify(current.current)) return;
-    undoStack.current = [...undoStack.current.slice(-99), current.current];
-    redoStack.current = [];
-    apply(next);
-  };
-  const travel = (backward: boolean) => {
-    const from = backward ? undoStack : redoStack, to = backward ? redoStack : undoStack;
-    const next = from.current.pop();
-    if (!next) return;
-    to.current.push(current.current);
-    apply(next);
-  };
-  useEffect(() => {
-    let gone = false;
-    setLoading(true); setError("");
-    void loadStickies().then(value => {
-      if (gone) return;
-      clearHistory();
-      saved.current = value; current.current = value ?? defaultBoard(); render(current.current); ready.current = true; setLoading(false);
-    }).catch(e => { if (!gone) { setError(String(e)); setLoading(false); } });
-    return () => { gone = true; clearTimeout(timer.current); };
-  }, [loadAttempt]);
-  useEffect(() => registerMcpState("stickies", () => ({ board: current.current, savedBoard: saved.current, loading: !ready.current, dirty: JSON.stringify(current.current) !== JSON.stringify(saved.current ?? defaultBoard()) })), []);
-  useEffect(() => {
-    const reconcile = (event: Event) => {
-      const { board, previous } = (event as CustomEvent<{ board: StickyBoard; previous: StickyBoard | null }>).detail;
-      clearTimeout(timer.current);
-      clearHistory();
-      const next = reconcileStickies(previous, current.current, board);
-      saved.current = board; current.current = next; render(next);
-      timer.current = setTimeout(() => { void flushRef.current(); }, 600);
-    };
-    window.addEventListener("octode-mcp-stickies-saved", reconcile);
-    return () => window.removeEventListener("octode-mcp-stickies-saved", reconcile);
-  }, []);
-  useEffect(() => registerPendingToolSave("global-stickies", () => flushRef.current()), []);
-  useEffect(() => runtime.register("global-stickies", { saveCode: () => flushRef.current(), flushLayout: async () => { if (!(await flushRef.current())) throw new Error("Could not save Stickies"); }, hasUnsavedSettings: () => ready.current && JSON.stringify(current.current) !== JSON.stringify(saved.current ?? defaultBoard()) }), [runtime]);
-  useEffect(() => {
-    const imported = (event: Event) => { void loadStickies().then(raw => {
-      const value = raw ?? defaultBoard();
-      clearHistory();
-      clearTimeout(timer.current);
-      if ((event as CustomEvent).detail?.mode === "replace") {
-        saved.current = raw; current.current = value; render(value); return;
-      }
-      const previous = saved.current;
-      const editedNotes = current.current.notes.filter(note => JSON.stringify(note) !== JSON.stringify(previous?.notes.find(n => n.id === note.id)));
-      const deleted = new Set(previous?.notes.filter(note => !current.current.notes.some(n => n.id === note.id)).map(n => n.id));
-      const next = { notes: [...value.notes.filter(note => !deleted.has(note.id)).map(note => editedNotes.find(n => n.id === note.id) ?? note), ...editedNotes.filter(note => !value.notes.some(n => n.id === note.id))], tags: current.current.tags === previous?.tags ? value.tags : [...current.current.tags, ...value.tags.filter(tag => !current.current.tags.some(t => t.id === tag.id))] };
-      saved.current = raw; current.current = next; render(next);
-      timer.current = setTimeout(() => { void flushRef.current(); }, 600);
-    }).catch(e => setError(String(e))); };
-    window.addEventListener("octode-app-data-imported", imported);
-    return () => window.removeEventListener("octode-app-data-imported", imported);
-  }, []);
-  useEffect(() => { if (notes.visible || vault.visible) show(false); }, [notes.visible, vault.visible]);
-  return { board, update, undo: () => travel(true), redo: () => travel(false), canUndo: undoStack.current.length > 0, canRedo: redoStack.current.length > 0, listView, setListView, listWidth, setListWidth, selectedNoteId, setSelectedNoteId, visible, setVisible: (value: boolean) => { if (value) { notes.setVisible(false); vault.setVisible(false); } show(value); }, loading, error, saving, ready: ready.current, dirty: JSON.stringify(current.current) !== JSON.stringify(saved.current ?? defaultBoard()), retry: () => { if (!ready.current) { reload(attempt => attempt + 1); return Promise.resolve(false); } return flushRef.current(); } };
-}
-const Context = createContext<ReturnType<typeof useModel> | null>(null);
-export function StickiesProvider({ runtime, children }: { runtime: WorkspaceRuntime; children: ReactNode }) { return <Context.Provider value={useModel(runtime)}>{children}</Context.Provider>; }
-export const useStickies = () => { const value = useContext(Context); if (!value) throw new Error("StickiesProvider missing"); return value; };
 const defaultTags = new Set(["todo", "testing", "review", "closed"]);
 export default function StickiesWorkspace() {
   const model = useStickies(), { board, update, listView, setListView, listWidth, setListWidth, selectedNoteId, setSelectedNoteId } = model;
+  const itemActions = useStickyItemActions(board, update);
   const selectedNote = board.notes.find(note => note.id === selectedNoteId) ?? board.notes[0];
   const [editingTags, setEditingTags] = useState(false), [closedVisibility, setClosedVisibility] = useState<Record<string, boolean>>({});
   const [drop, setDrop] = useState("");
@@ -203,7 +106,7 @@ export default function StickiesWorkspace() {
           const tag = board.tags.find(t => t.id === item.tagId);
           const label = (id: string, name: string) => <span className="sticky-tag-label"><i style={{ background: board.tags.find(t => t.id === id)?.color }}/>{name}</span>;
           return <div key={item.id} data-sticky-item={item.id} className={`sticky-row ${item.tagId === "closed" ? "is-closed" : ""} ${drop.startsWith(item.id + ":") ? `drop-${drop.split(":")[1]}` : ""}`}>
-            <div className="sticky-item-main" style={{ paddingLeft: item.depth * 18 }}><button className="sticky-grip" aria-label="Move item" title="Drag to reorder or right to nest · Tab/Shift+Tab to indent" onPointerDown={e => startDrag(e, note, item)} onKeyDown={e => { if (e.key === "Tab") { e.preventDefault(); changeNote(note.id, { items: indentItem(note.items, item.id, e.shiftKey ? -1 : 1) }); } if (e.key === "ArrowUp" && index > 0 || e.key === "ArrowDown" && index < note.items.length - 1) { e.preventDefault(); const target = note.items[index + (e.key === "ArrowUp" ? -1 : 1)]; changeNote(note.id, { items: moveItem(note.items, item.id, target.id, item.depth, e.key === "ArrowDown") }); } }}><GripVertical size={12}/></button><Suspense fallback={<div className="sticky-rich-editor sticky-rich-document">{item.text || "Write an item…"}</div>}><StickyRichText item={item} onChange={patch => changeItem(note, item.id, patch)} onIndent={direction => changeNote(note.id, { items: indentItem(note.items, item.id, direction) })} onNewItem={() => { const next = { ...newItem(), depth: item.depth }; const items = [...note.items]; items.splice(end, 0, next); changeNote(note.id, { items }); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-sticky-item="${next.id}"] [contenteditable]`)?.focus()); }}/></Suspense></div>
+            <div className="sticky-item-main" style={{ paddingLeft: item.depth * 18 }}><button className="sticky-grip" aria-label="Move item" title="Drag to reorder or right to nest · Tab/Shift+Tab to indent" onPointerDown={e => startDrag(e, note, item)} onKeyDown={e => { if (e.key === "Tab") { e.preventDefault(); changeNote(note.id, { items: indentItem(note.items, item.id, e.shiftKey ? -1 : 1) }); } if (e.key === "ArrowUp" && index > 0 || e.key === "ArrowDown" && index < note.items.length - 1) { e.preventDefault(); const target = note.items[index + (e.key === "ArrowUp" ? -1 : 1)]; changeNote(note.id, { items: moveItem(note.items, item.id, target.id, item.depth, e.key === "ArrowDown") }); } }}><GripVertical size={12}/></button><StickyItemEditor item={item} noteId={note.id} {...itemActions} /></div>
             <div className="sticky-item-tools"><button title="Outdent item" aria-label="Outdent item" disabled={item.depth === 0} onClick={() => changeNote(note.id, { items: indentItem(note.items, item.id, -1) })}><ArrowLeft size={11}/></button><button title="Indent item" aria-label="Indent item" disabled={!index || item.depth > note.items[index - 1].depth} onClick={() => changeNote(note.id, { items: indentItem(note.items, item.id, 1) })}><CornerDownRight size={11}/></button><button title="Delete item" aria-label="Delete item" onClick={async () => { if (await confirmAction("Delete this item and its sub-items?", "Delete list item")) changeNote(note.id, { items: note.items.filter((_, at) => at < index || at >= end) }); }}><X size={11}/></button></div>
             <CustomSelect className="sticky-tag" aria-label="Item tag" value={item.tagId} style={{ "--tag-color": tag?.color } as CSSProperties} onChange={e => changeItem(note, item.id, { tagId: e.target.value })} renderLabel={label} renderOptionLabel={label}>{board.tags.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</CustomSelect>
           </div>;

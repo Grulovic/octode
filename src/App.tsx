@@ -1,14 +1,14 @@
-import StickiesWorkspace, { StickiesProvider, useStickies } from "./components/StickiesWorkspace";
+import { useEventCallback } from "./hooks/useEventCallback";
+import { StickiesProvider, useStickiesStatus } from "./components/StickiesProvider";
 import CustomSelect from "./components/CustomSelect";
 import ToolSwitcher from "./components/ToolSwitcher";
 import { ArrowLeft } from "./components/DesignIcons";
 import McpBridge from "./components/McpBridge";
 import { registerMcpState } from "./lib/mcpState";
-import VaultWorkspace from "./components/VaultWorkspace";
-import { VaultProvider, useVaults } from "./components/VaultProvider";
+import { VaultProvider, useVaultStatus } from "./components/VaultProvider";
 import WindowLayoutControls from "./components/WindowLayoutControls";
 import { homeTerminalProject } from "./lib/terminalHome";
-import NotesWorkspace, { NotesProvider, useNotes } from "./components/NotesWorkspace";
+import { NotesProvider, useNotesStatus } from "./components/NotesProvider";
 import { LockKeyhole, FileText, StickyNote } from "lucide-react";
 import {
   createWorkspaceRuntime,
@@ -56,6 +56,9 @@ import type { Project, Tool } from "./types";
 import { useWorkspaceSession } from "./hooks/useWorkspaceSession";
 import { usePageHistory, type PageLocation } from "./hooks/usePageHistory";
 
+const NotesWorkspace = lazy(() => import("./components/NotesWorkspace"));
+const StickiesWorkspace = lazy(() => import("./components/StickiesWorkspace"));
+const VaultWorkspace = lazy(() => import("./components/VaultWorkspace"));
 const SearchEverywhere = lazy(() => import("./components/SearchEverywhere"));
 const SettingsModal = lazy(() => import("./components/SettingsModal"));
 const ApiWorkspace = lazy(() => import("./components/ApiWorkspace"));
@@ -243,9 +246,9 @@ function WorkspaceApp({
   onProjectRemoved: (id: string) => void;
   runtime: WorkspaceRuntime;
 }) {
-  const stickies = useStickies();
-  const notes = useNotes();
-  const vault = useVaults();
+  const stickies = useStickiesStatus();
+  const notes = useNotesStatus();
+  const vault = useVaultStatus();
   const [projects, setProjects] = useState<Project[]>([]);
   const projectRoots = JSON.stringify(initialProject?.roots);
   const project = useMemo(
@@ -517,8 +520,7 @@ function WorkspaceApp({
       ),
     [terminalProject, active, terminal.value.toggle, terminal.value.launch],
   );
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
+  const onWorkspaceKey = useEventCallback((event: KeyboardEvent) => {
       if (!active) return;
       if (!project && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
         const target = event.target instanceof Element ? event.target : null;
@@ -590,10 +592,13 @@ function WorkspaceApp({
         event.preventDefault();
         void leaveProject().catch((reason) => setError(String(reason)));
       }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [project, active, tool, projects, query, settings, notes.visible, stickies.visible, vault.visible, terminal.value.visible, onOpenProject, updateSession, terminal.value.toggle]);
+
+  });
+  useEffect(() => {
+    if (!active) return;
+    window.addEventListener("keydown", onWorkspaceKey, true);
+    return () => window.removeEventListener("keydown", onWorkspaceKey, true);
+  }, [active, onWorkspaceKey]);
 
   useEffect(() => {
     if (tool === "api" || tool === "servers" || tool === "database")
@@ -627,6 +632,11 @@ function WorkspaceApp({
       onProjects();
     }
   };
+  const showCode = useEventCallback(() => navigate("code"));
+  const openServerFile = useEventCallback((path: string, line: number) => {
+    setSearchTarget({ path, line, relative: path, root: project?.roots.find(root => path.startsWith(`${root}/`)) ?? "", label: path.split("/").pop() ?? path, kind: "file" });
+    navigate("code");
+  });
   const page = settings ? "settings" : stickies.visible ? "stickies" : vault.visible ? "vault" : notes.visible ? "notes" : project ? tool : "projects";
   const workspaceKey = project?.id ?? "dashboard";
   const restorePage = useRef<(location: PageLocation) => void>(() => {});
@@ -1069,7 +1079,7 @@ function WorkspaceApp({
                         breadcrumbHost={breadcrumbHost}
                         headerVisible={active && !settings}
                         onHeaderError={setError}
-                        onShowCode={() => navigate("code")}
+                        onShowCode={showCode}
                         filesRequest={codeFilesRequest}
                         searchTarget={searchTarget}
                         initialSession={session}
@@ -1109,10 +1119,7 @@ function WorkspaceApp({
                       fallback={<div className="loading">Opening Servers…</div>}
                     >
                       <ServersWorkspace
-                        onOpenFile={(path, line) => {
-                          setSearchTarget({ path, line, relative: path, root: project.roots.find(root => path.startsWith(`${root}/`)) ?? "", label: path.split("/").pop() ?? path, kind: "file" });
-                          navigate("code");
-                        }}
+                        onOpenFile={openServerFile}
                         searchTarget={searchTarget}
                         project={project}
                         visible={active && tool === "servers" && !notes.visible && !stickies.visible && !vault.visible && !settings}
@@ -1144,9 +1151,9 @@ function WorkspaceApp({
                 )}
               </>
             )}
-            {active && stickies.visible && <StickiesWorkspace />}
-            {active && vault.visible && <VaultWorkspace />}
-            {active && notes.visible && <NotesWorkspace />}
+            {active && stickies.visible && <Suspense fallback={<div className="loading">Opening Stickies…</div>}><StickiesWorkspace /></Suspense>}
+            {active && vault.visible && <Suspense fallback={<div className="loading">Opening Vault…</div>}><VaultWorkspace /></Suspense>}
+            {active && notes.visible && <Suspense fallback={<div className="loading">Opening Notes…</div>}><NotesWorkspace /></Suspense>}
             {settingsVisited && (
               <Suspense fallback={null}>
                 <SettingsModal visible={settings && active} beforeReplace={async () => {

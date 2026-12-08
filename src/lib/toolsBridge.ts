@@ -4,7 +4,7 @@ import type { SavedTool, ToolDocument } from "../toolTypes";
 
 const preview = new Map<string, ToolDocument>();
 export async function loadTool<T extends ToolDocument>(
-  project: Project,
+  project: Pick<Project, "id">,
   tool: SavedTool,
   fallback: () => T,
 ): Promise<T> {
@@ -17,7 +17,7 @@ export async function loadTool<T extends ToolDocument>(
   return value ? structuredClone(value as T) : fallback();
 }
 export async function saveTool<T extends ToolDocument>(
-  project: Project,
+  project: Pick<Project, "id">,
   tool: SavedTool,
   document: T,
 ): Promise<T> {

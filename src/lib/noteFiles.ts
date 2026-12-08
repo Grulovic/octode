@@ -1,4 +1,4 @@
-import { invoke } from "./bridge";
+import { callNative } from "./nativeCommands";
 import { filename } from "./workspace";
 import type { Note } from "./notes";
 const maxBytes = 2 * 1024 * 1024;
@@ -22,7 +22,7 @@ async function readCopies<T>(files: T[], name: (file: T) => string, read: (file:
   return { notes, errors };
 }
 export function readNotePaths(paths: string[]) {
-  return readCopies(paths, filename, (path) => invoke<string>("read_import_file", { path }));
+  return readCopies(paths, filename, (path) => callNative("read_import_file", { path }));
 }
 export function readNoteFiles(files: File[]) {
   return readCopies(files, (file) => file.name, async (file) => {

@@ -1,34 +1,9 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useStoredPreference } from "../hooks/useStoredPreference";
+import { useEffect, useRef, type RefObject } from "react";
 
+const validPanelSize = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 150 && value <= 1600;
 export function usePanelSize(key: string, fallback: number) {
-  const [size, setSize] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem(key));
-      return Number.isFinite(saved) && saved >= 150 && saved <= 1600
-        ? saved
-        : fallback;
-    } catch {
-      return fallback;
-    }
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(key, String(size));
-      } catch {
-        /* Layout remains usable without storage. */
-      }
-    }, 120);
-    return () => {
-      clearTimeout(timer);
-      try {
-        localStorage.setItem(key, String(size));
-      } catch {
-        /* Best effort. */
-      }
-    };
-  }, [key, size]);
-  return [size, setSize] as const;
+  return useStoredPreference(key, fallback, validPanelSize, 120);
 }
 
 export default function PanelResize({

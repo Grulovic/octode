@@ -1,14 +1,19 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useLatestRequest } from "../hooks/useLatestRequest";
+import { createGlobalToolStatus } from "./GlobalToolStatus";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { listProjects, desktop, previewProject } from "../lib/bridge";
 import { deleteVault, registerVaultBackup, listVaults, loadVault, saveVault, type VaultDocument } from "../lib/vaults";
 import type { Project } from "../types";
 import type { WorkspaceRuntime } from "../lib/workspaceRegistry";
 import { registerPendingToolSave } from "../lib/toolSaves";
 import { useSaveShortcut } from "../lib/saveShortcut";
-import { useNotes } from "./NotesWorkspace";
+import { useNotesVisibility } from "./NotesProvider";
 import { confirmAction } from "./ToolLayout";
+const shell = createGlobalToolStatus("Vault");
+export const useVaultStatus = shell.useStatus;
+export const useVaultVisibility = shell.useVisibility;
 function useModel(runtime: WorkspaceRuntime) {
-  const notes = useNotes();
+  const notes = useNotesVisibility();
   const [visible, show] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
   const [catalog, setCatalog] = useState<VaultDocument[]>([]);
@@ -20,7 +25,7 @@ function useModel(runtime: WorkspaceRuntime) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const pending = useRef<Promise<unknown> | null>(null);
-  const loadingId = useRef(0);
+  const reads = useLatestRequest();
   const dirty = Object.values(drafts).some((doc) => JSON.stringify(doc) !== JSON.stringify(saved[doc.id]));
   const latest = useRef({ dirty, drafts }); latest.current = { dirty, drafts };
   useEffect(() => registerVaultBackup(() => Object.values(latest.current.drafts)), []);
@@ -34,26 +39,26 @@ function useModel(runtime: WorkspaceRuntime) {
   useEffect(() => { if (notes.visible) show(false); }, [notes.visible]);
   useEffect(() => {
     const imported = (event: Event) => {
-      ++loadingId.current; setLoading(false);
+      reads.invalidate(); setLoading(false);
       if ((event as CustomEvent).detail?.mode === "replace") { setDrafts({}); setSaved({}); setActive(""); setEditing({}); }
       void refresh().catch((e) => setError(String(e)));
     };
     window.addEventListener("octode-app-data-imported", imported);
     return () => window.removeEventListener("octode-app-data-imported", imported);
   }, []);
-  const setVisible = (value: boolean) => { if (value) notes.setVisible(false); show(value); };
+  const setVisible = useCallback((value: boolean) => { if (value) notes.setVisible(false); show(value); }, [notes.setVisible]);
   const select = async (meta: VaultDocument) => {
     if (saving) return;
-    setActive(meta.id); setError(""); const request = ++loadingId.current;
+    setActive(meta.id); setError(""); const isCurrent = reads.begin();
     if (drafts[meta.id]) { setLoading(false); return; }
     setLoading(true);
     try {
       const doc = meta.revision ? await loadVault(meta.id) : meta;
-      if (request !== loadingId.current) return;
+      if (!isCurrent()) return;
       setDrafts((old) => ({ ...old, [doc.id]: doc }));
       setSaved((old) => ({ ...old, [doc.id]: doc }));
-    } catch (e) { if (request === loadingId.current) setError(String(e)); }
-    finally { if (request === loadingId.current) setLoading(false); }
+    } catch (e) { if (isCurrent()) setError(String(e)); }
+    finally { if (isCurrent()) setLoading(false); }
   };
   const update = (doc: VaultDocument) => setDrafts((old) => ({ ...old, [doc.id]: doc }));
   const save = async () => {
@@ -70,7 +75,7 @@ function useModel(runtime: WorkspaceRuntime) {
   useSaveShortcut(visible && !!editing[active] && !saving, save);
   const create = () => {
     if (saving) return;
-    ++loadingId.current; setLoading(false); setError("");
+    reads.invalidate(); setLoading(false); setError("");
     const doc: VaultDocument = { id: crypto.randomUUID(), name: "New vault", projectId: "", revision: "", items: [] };
     update(doc); setActive(doc.id); setEditing((old) => ({ ...old, [doc.id]: true }));
   };
@@ -78,10 +83,11 @@ function useModel(runtime: WorkspaceRuntime) {
     if (!(await confirmAction("Discard changes to this vault?", "Discard vault changes"))) return;
     let doc = saved[active];
     if (doc?.revision) {
+      const isCurrent = reads.begin();
       setLoading(true);
-      try { doc = await loadVault(doc.id); setSaved((old) => ({ ...old, [doc!.id]: doc! })); }
-      catch (e) { setError(`Could not reload vault: ${String(e)}. Your draft is kept.`); return; }
-      finally { setLoading(false); }
+      try { doc = await loadVault(doc.id); if (!isCurrent()) return; setSaved((old) => ({ ...old, [doc!.id]: doc! })); }
+      catch (e) { if (!isCurrent()) return; setError(`Could not reload vault: ${String(e)}. Your draft is kept.`); return; }
+      finally { if (isCurrent()) setLoading(false); }
     }
     if (doc) update(doc);
     else { setDrafts((old) => { const next = { ...old }; delete next[active]; return next; }); setActive(""); }
@@ -127,6 +133,6 @@ function useModel(runtime: WorkspaceRuntime) {
 const Context = createContext<ReturnType<typeof useModel> | null>(null);
 export function VaultProvider({ runtime, children }: { runtime: WorkspaceRuntime; children: ReactNode }) {
   const model = useModel(runtime);
-  return <Context.Provider value={model}>{children}</Context.Provider>;
+  return <shell.Provider visible={model.visible} setVisible={model.setVisible} dirty={model.dirty} saving={model.saving}><Context.Provider value={model}>{children}</Context.Provider></shell.Provider>;
 }
 export function useVaults() { const value = useContext(Context); if (!value) throw new Error("Missing VaultProvider"); return value; }

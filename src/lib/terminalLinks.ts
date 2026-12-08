@@ -1,5 +1,5 @@
+import { callNative } from "./nativeCommands";
 import type { Terminal, IBufferRange, ILink, ILinkHandler } from "@xterm/xterm";
-import { invoke } from "./bridge";
 export function terminalWebUrl(text: string): string | null {
   if (text.length > 8192 || /[\x00-\x20\x7f]/.test(text)) return null;
   try {
@@ -47,7 +47,7 @@ export function terminalLineLinks(term: Terminal, lineNumber: number): { text: s
 export function installTerminalLinks(
   term: Terminal,
   onError: (error: string) => void,
-  open: (url: string) => Promise<unknown> = (url) => invoke("open_terminal_url", { url }),
+  open: (url: string) => Promise<unknown> = (url) => callNative("open_terminal_url", { url }),
 ) {
   const modifier = /mac/i.test(navigator.platform) ? "Cmd" : "Ctrl";
   const previous = term.options.linkHandler;

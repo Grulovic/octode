@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useFileTreeChanges, type FileTreeChange } from "../hooks/useFileTreeChanges";
 import { watchProjectFiles, directoryChanged } from "../lib/fileNotifications";
 import { terminalPathsType } from "../lib/terminalDrop";
@@ -10,7 +11,7 @@ import type { FileEntry, Project } from "../types";
 
 const noLocalChanges: readonly string[] = [];
 
-export default function FileTree({
+export default memo(function FileTree({
   project,
   selectedRoot,
   onOpen,
@@ -85,7 +86,7 @@ export default function FileTree({
       ))}
     </div>
   );
-}
+});
 
 function TreeNode({
   changes,

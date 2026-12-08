@@ -4,14 +4,15 @@ export async function exportText(
   filename: string,
   title = "Export file",
 ) {
-  const { desktop, invoke } = await import("./bridge");
+  const { desktop } = await import("./bridge");
   if (!desktop) throw new Error("Open the desktop app to export files.");
   const path = await (
     await import("@tauri-apps/plugin-dialog")
   ).save({ title, defaultPath: filename });
   if (!path) return null;
   const text = typeof content === "function" ? await content() : content;
-  await invoke("save_export_file", { path, content: text });
+  const { callNative } = await import("./nativeCommands");
+  await callNative("save_export_file", { path, content: text });
   return path;
 }
 export function resultCsv(result: DbResult) {

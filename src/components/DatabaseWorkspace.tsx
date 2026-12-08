@@ -1,3 +1,9 @@
+import { callTool } from "../lib/nativeCommands";
+import { useDatabaseBrowser } from "../hooks/useDatabaseBrowser";
+import { useAsyncAction } from "../hooks/useAsyncAction";
+import { useEventCallback } from "../hooks/useEventCallback";
+import { memo, useMemo } from "react";
+import DatabaseTableList from "./DatabaseTableList";
 import { useConnectionRecovery } from "../hooks/useConnectionRecovery";
 import { registerMcpState } from "../lib/mcpState";
 import { useSaveShortcut } from "../lib/saveShortcut";
@@ -18,8 +24,8 @@ import {
   useState,
 } from "react";
 
-import { Database, Play, RefreshCw, Table2 } from "./DesignIcons";
-import { ChevronLeft, ArrowLeft, ChevronRight, Plus, Copy, Save, Search, X, Trash2 } from "./DesignIcons";
+import { Database, Play, RefreshCw } from "./DesignIcons";
+import { ChevronLeft, ArrowLeft, ChevronRight, Plus, Copy, Save, Trash2 } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import {
   databaseDocument,
@@ -27,7 +33,7 @@ import {
   serverDocument,
   id,
 } from "../lib/toolDefaults";
-import { loadTool, nativeTool } from "../lib/toolsBridge";
+import { loadTool } from "../lib/toolsBridge";
 import type {
   DatabaseConnection,
   DbResult,
@@ -49,7 +55,7 @@ import type { TableMetadata } from "../lib/databaseRows";
 import { desktop } from "../lib/bridge";
 const DatabaseTransfer = lazy(() => import("./DatabaseTransfer"));
 const SqlEditor = lazy(() => import("./EditorPane"));
-export default function DatabaseWorkspace({
+export default memo(function DatabaseWorkspace({
   project,
   visible,
   searchTarget,
@@ -105,13 +111,10 @@ export default function DatabaseWorkspace({
   const sessionRef = useRef<string | null>(null);
   const sshRef = useRef<string | null>(null);
   const alive = useRef(true);
-  const browseVersion = useRef(0);
   const [queryError, setQueryError] = useState("");
-  const dirtyConnections = changedIds(doc.connections, savedDocument.connections);
-  const [browseError, setBrowseError] = useState("");
-  const [metadataError, setMetadataError] = useState("");
-  const [loadingRows, setLoadingRows] = useState(false);
-  const [metadata, setMetadata] = useState<TableMetadata | null>(null);
+  const dirtyConnections = useMemo(() => changedIds(doc.connections, savedDocument.connections), [doc.connections, savedDocument.connections]);
+  const browser = useDatabaseBrowser();
+  const { metadata, setMetadata, browseError, setBrowseError, metadataError, setMetadataError, loadingRows, setLoadingRows, invalidateBrowse } = browser;
   const [tableInfo, setTableInfo] = useState(false);
   const [transferOpened, setTransferOpened] = useState(false);
   const [transferTarget, setTransferTarget] = useState<{ table: DbTable; columns: TableMetadata["columns"]; nonce: number } | null>(null);
@@ -126,12 +129,6 @@ export default function DatabaseWorkspace({
   const [servers, setServers] = useState<ServerConnection[]>([]);
   const [tables, setTables] = useState<DbTable[]>([]);
   const [tableSearch, setTableSearch] = useState("");
-  const tableSearchInput = useRef<HTMLInputElement>(null);
-  const filteredTables = tables.filter((item) =>
-    item.name
-      .toLocaleLowerCase()
-      .includes(tableSearch.trim().toLocaleLowerCase()),
-  );
   const [table, setTable] = useState<DbTable | null>(null);
   const [tab, setTab] = useToolView(
     project.id,
@@ -253,13 +250,13 @@ export default function DatabaseWorkspace({
     return () => {
       alive.current = false;
       if (sessionRef.current)
-        void nativeTool("database_close", { id: sessionRef.current }).catch(
+        void callTool("database_close", { id: sessionRef.current }).catch(
           () => {},
         );
       if (sshRef.current)
-        void nativeTool("ssh_close", { id: sshRef.current }).catch(() => {});
+        void callTool("ssh_close", { id: sshRef.current }).catch(() => {});
       if (operation.current)
-        void nativeTool("cancel_operation", {
+        void callTool("cancel_operation", {
           operationId: operation.current,
         }).catch(() => {});
     };
@@ -275,23 +272,23 @@ export default function DatabaseWorkspace({
     sessions: session ? { database: session } : {},
     check: (id) => operationBusy || cellEditing || loadingRows || !!operation.current
       ? Promise.resolve(true)
-      : nativeTool<boolean>("database_connected", { id }),
+      : callTool("database_connected", { id }),
     reconnect: async (_key, oldSession, isCurrent) => {
       if (operationBusy || cellEditing || loadingRows || operation.current) return;
       if (!current) throw new Error("Database connection no longer exists.");
       const oldSsh = sshRef.current;
       const next = await openConnection();
       if (!isCurrent()) {
-        await nativeTool("database_close", { id: next.databaseSession });
-        if (next.sshSession) await nativeTool("ssh_close", { id: next.sshSession });
+        await callTool("database_close", { id: next.databaseSession });
+        if (next.sshSession) await callTool("ssh_close", { id: next.sshSession });
         return;
       }
       setConnectionLost(false);
       sessionRef.current = next.databaseSession;
       sshRef.current = next.sshSession;
       setSession(next.databaseSession);
-      void nativeTool("database_close", { id: oldSession }).catch(() => {});
-      if (oldSsh) void nativeTool("ssh_close", { id: oldSsh }).catch(() => {});
+      void callTool("database_close", { id: oldSession }).catch(() => {});
+      if (oldSsh) void callTool("ssh_close", { id: oldSsh }).catch(() => {});
     },
     onExhausted: () => setConnectionLost(true),
     onError,
@@ -304,32 +301,23 @@ export default function DatabaseWorkspace({
         item.id === selected ? { ...item, ...value } : item,
       ),
     }));
-  const task = async (action: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
-    try {
-      await action();
-    } catch (error) {
-      if (alive.current) onError(String(error));
-    } finally {
-      if (alive.current) setBusy(false);
-    }
-  };
+  const actions = useAsyncAction({ onBusy: setBusy, blocked: busy });
+  const task = (job: () => Promise<void>) => actions.run(job, { error: error => onError(String(error)) });
   const disconnect = async () => {
     setSession(null);
     setTransferOpened(false);
     setTransferTarget(null);
     setTableInfo(false);
-    browseVersion.current++;
+    invalidateBrowse();
     setLoadingRows(false);
     setBrowseError("");
     setMetadataError("");
     setMetadata(null);
     if (operation.current)
-      await nativeTool("cancel_operation", { operationId: operation.current });
+      await callTool("cancel_operation", { operationId: operation.current });
     if (sessionRef.current)
-      await nativeTool("database_close", { id: sessionRef.current });
-    if (sshRef.current) await nativeTool("ssh_close", { id: sshRef.current });
+      await callTool("database_close", { id: sessionRef.current });
+    if (sshRef.current) await callTool("ssh_close", { id: sshRef.current });
     sessionRef.current = null;
     sshRef.current = null;
     setSession(null);
@@ -350,25 +338,25 @@ export default function DatabaseWorkspace({
       if (current.sshId) {
         const server = servers.find((item) => item.id === current.sshId);
         if (!server) throw new Error("Save the SSH connection in Servers first.");
-        sshSession = await nativeTool<string>("ssh_connect", { projectId: project.id, connection: server });
+        sshSession = await callTool("ssh_connect", { projectId: project.id, connection: server });
       }
-      databaseSession = await nativeTool<string>("database_connect", {
+      databaseSession = await callTool("database_connect", {
         projectId: project.id, connection: current, sshSession,
       });
       return { databaseSession, sshSession };
     } catch (error) {
-      if (databaseSession) await nativeTool("database_close", { id: databaseSession }).catch(() => {});
-      if (sshSession) await nativeTool("ssh_close", { id: sshSession }).catch(() => {});
+      if (databaseSession) await callTool("database_close", { id: databaseSession }).catch(() => {});
+      if (sshSession) await callTool("ssh_close", { id: sshSession }).catch(() => {});
       throw error;
     }
   };
   const connect = () => task(async () => {
     const next = await openConnection();
     try {
-      const metadata = await nativeTool<DbResult>("database_tables", { id: next.databaseSession });
+      const metadata = await callTool("database_tables", { id: next.databaseSession });
       if (!alive.current) {
-        await nativeTool("database_close", { id: next.databaseSession });
-        if (next.sshSession) await nativeTool("ssh_close", { id: next.sshSession });
+        await callTool("database_close", { id: next.databaseSession });
+        if (next.sshSession) await callTool("ssh_close", { id: next.sshSession });
         return;
       }
       setConnectionLost(false);
@@ -379,8 +367,8 @@ export default function DatabaseWorkspace({
       setTab("tables");
       setScreen("workspace");
     } catch (error) {
-      await nativeTool("database_close", { id: next.databaseSession }).catch(() => {});
-      if (next.sshSession) await nativeTool("ssh_close", { id: next.sshSession }).catch(() => {});
+      await callTool("database_close", { id: next.databaseSession }).catch(() => {});
+      if (next.sshSession) await callTool("ssh_close", { id: next.sshSession }).catch(() => {});
       throw error;
     }
   });
@@ -390,84 +378,22 @@ export default function DatabaseWorkspace({
     nextSort = sort,
     nextDescending = descending,
     nextFilter = nextTable ? tableFilters[filterKey(nextTable)]?.applied ?? "" : "",
+    reuseMetadata = false,
   ) => {
     if (!session || !nextTable) return;
-    const version = ++browseVersion.current;
-    const isCurrent = () => alive.current && version === browseVersion.current;
-    setTableInfo(false);
-    setTable(nextTable);
-    setTab("tables");
-    const sameTable =
-      tab === "tables" &&
-      table?.schema === nextTable.schema &&
-      table?.name === nextTable.name;
-    if (!sameTable) {
-      setResult(null);
-      setMetadata(null);
-    }
-    setBrowseError("");
-    setMetadataError("");
-    setLoadingRows(true);
-    // Schema information is optional for reading rows. A denied or slow metadata
-    // query must never hide a successful SELECT or block table pagination.
-    void nativeTool<TableMetadata>("database_metadata", {
-      id: session,
-      schema: nextTable.schema,
-      table: nextTable.name,
-    })
-      .then((info) => {
-        if (!isCurrent()) return;
-        setMetadata(info);
-        setResult((previous) =>
-          previous && !previous.columns.length
-            ? {
-                ...previous,
-                columns: info.columns.map((column) => ({
-                  name: column.name,
-                  dataType: column.dataType,
-                })),
-              }
-            : previous,
-        );
-      })
-      .catch((error) => {
-        if (isCurrent())
-          setMetadataError(
-            `Rows can still be browsed. Column/index metadata could not be loaded: ${String(error)}`,
-          );
-      });
-    try {
-      const value = await nativeTool<DbResult>("database_browse", {
-        id: session,
-        request: {
-          schema: nextTable.schema,
-          table: nextTable.name,
-          filter: nextFilter,
-          sort: nextSort,
-          descending: nextDescending,
-          page: nextPage,
-        },
-      });
-      if (!isCurrent()) return;
-      const key = filterKey(nextTable);
-      setTableFilters((previous) => ({ ...previous, [key]: { draft: previous[key]?.draft ?? nextFilter, applied: nextFilter } }));
-      setPage(nextPage);
-      setSort(nextSort);
-      setDescending(nextDescending);
-      setResult(value);
-    } catch (error) {
-      if (isCurrent())
-        setBrowseError(
-          `Could not load ${nextTable.schema}.${nextTable.name}: ${String(error)}`,
-        );
-    } finally {
-      if (isCurrent()) setLoadingRows(false);
-    }
+    setTableInfo(false); setTable(nextTable); setTab("tables");
+    const sameTable = tab === "tables" && table?.schema === nextTable.schema && table?.name === nextTable.name;
+    if (!sameTable) { setResult(null); setMetadata(null); }
+    const value = await browser.load(session, nextTable, { filter: nextFilter, sort: nextSort, descending: nextDescending, page: nextPage }, reuseMetadata && sameTable);
+    if (!value) return;
+    const key = filterKey(nextTable);
+    setTableFilters(previous => ({ ...previous, [key]: { draft: previous[key]?.draft ?? nextFilter, applied: nextFilter } }));
+    setPage(nextPage); setSort(nextSort); setDescending(nextDescending); setResult(value);
   };
   const showDataTab = (value: string) => {
     if (value === "database") setTransferOpened(true);
     setTableInfo(false);
-    browseVersion.current++;
+    invalidateBrowse();
     setLoadingRows(false);
     setTab(value);
     setResult(null);
@@ -477,7 +403,7 @@ export default function DatabaseWorkspace({
     task(async () => {
       setQueryError("");
       if (!session) return;
-      browseVersion.current++;
+      invalidateBrowse();
       setMetadata(null);
       setLoadingRows(false);
       if (
@@ -492,7 +418,7 @@ export default function DatabaseWorkspace({
       operation.current = operationId;
       setResult(null);
       try {
-        const value = await nativeTool<DbResult>("database_query", {
+        const value = await callTool("database_query", {
           id: session,
           request: { sql: statement, operationId },
         });
@@ -501,7 +427,7 @@ export default function DatabaseWorkspace({
           setResult(value);
           if (/^\s*(?:ALTER|DROP|CREATE|RENAME)\b/i.test(statement)) {
             // Refresh metadata after successful DDL without turning a refresh error into a failed write.
-            void nativeTool<DbResult>("database_tables", { id: session }).then((info) => {
+            void callTool("database_tables", { id: session }).then((info) => {
               if (!alive.current || sessionRef.current !== session) return;
               const next = info.rows.map((row) => ({ schema: row[0].value, name: row[1].value }));
               setTables(next);
@@ -592,6 +518,7 @@ export default function DatabaseWorkspace({
     setTab("settings");
     setScreen("connections");
   };
+  const browseFromSidebar = useEventCallback((item: DbTable) => { setResult(null); void task(() => browse(item, 0, "", false)); });
   return (
     <ToolLayout
       title="Database"
@@ -675,55 +602,8 @@ export default function DatabaseWorkspace({
             ))}
           </div>
           {session && screen === "workspace" && tab === "tables" && (
-            <div className="database-table-list" aria-label="Tables">
-              <div className="database-table-search">
-                <Search size={14} aria-hidden="true" />
-                <input
-                  ref={tableSearchInput}
-                  aria-label="Search tables"
-                  placeholder="Search tables…"
-                  value={tableSearch}
-                  onChange={(event) => setTableSearch(event.target.value)}
-                />
-                <span className="search-count">{filteredTables.length}</span>
-                {tableSearch && (
-                  <button
-                    type="button"
-                    className="database-search-clear"
-                    aria-label="Clear table search"
-                    title="Clear table search"
-                    onClick={() => {
-                      setTableSearch("");
-                      tableSearchInput.current?.focus();
-                    }}
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-              <div className="database-table-scroll">
-                {filteredTables.map((item) => (
-                  <button
-                    key={`${item.schema}.${item.name}`}
-                    disabled={busy}
-                    className={`service-list-item ${table?.name === item.name && table.schema === item.schema && tab === "tables" ? "selected" : ""}`}
-                    onClick={() => {
-                      setResult(null);
-                      void task(() => browse(item, 0, "", false));
-                    }}
-                  >
-                    <Table2 size={13} />
-                    <span>
-                      {item.name}
-                      <small>{item.schema}</small>
-                    </span>
-                  </button>
-                ))}
-                {tableSearch.trim() && !filteredTables.length && (
-                  <div className="database-table-search-empty">No matching tables.<button className="search-empty-clear" onClick={() => setTableSearch("")}>Clear search</button></div>
-                )}
-              </div>
-            </div>
+            <DatabaseTableList tables={tables} selected={table} busy={busy} search={tableSearch} onSearch={setTableSearch}
+              onBrowse={browseFromSidebar} />
           )}
           {session && screen === "workspace" && tab === "database" && <p className="service-hint">Import and export data for this connection. Choose formats and tables on the right.</p>}
           <div
@@ -757,7 +637,7 @@ export default function DatabaseWorkspace({
                   className="service-list-item"
                   disabled={busy}
                   onClick={() => {
-                    browseVersion.current++;
+                    invalidateBrowse();
                     setLoadingRows(false);
                     setQueryId(query.id);
                     setQueryName(query.name);
@@ -918,7 +798,7 @@ export default function DatabaseWorkspace({
               <DatabaseTransfer key={selected} session={session} initialTable={table} importTarget={transferTarget} name={current.name} readOnly={current.readOnly}
                 tables={tables} disabled={busy || connectionLost} onBusy={setBusy}
                 onImported={async () => {
-                  const info = await nativeTool<DbResult>("database_tables", { id: session });
+                  const info = await callTool("database_tables", { id: session });
                   const next = info.rows.map((row) => ({ schema: row[0].value, name: row[1].value }));
                   setTables(next); setMetadata(null); setResult(null);
                   setTable((previous) => previous && next.some((item) => item.schema === previous.schema && item.name === previous.name) ? previous : null);
@@ -1086,7 +966,7 @@ export default function DatabaseWorkspace({
                     <button
                       aria-label="Previous page"
                       disabled={busy || !result || page === 0}
-                      onClick={() => void task(() => browse(table, page - 1))}
+                      onClick={() => void task(() => browse(table, page - 1, sort, descending, appliedFilter, true))}
                     >
                       <ChevronLeft size={16} />
                     </button>
@@ -1094,7 +974,7 @@ export default function DatabaseWorkspace({
                     <button
                       aria-label="Next page"
                       disabled={busy || !result?.truncated}
-                      onClick={() => void task(() => browse(table, page + 1))}
+                      onClick={() => void task(() => browse(table, page + 1, sort, descending, appliedFilter, true))}
                     >
                       <ChevronRight size={16} />
                     </button>
@@ -1159,11 +1039,7 @@ export default function DatabaseWorkspace({
                 </button>
                 {busy && operation.current && (
                   <button
-                    onClick={() =>
-                      void nativeTool("cancel_operation", {
-                        operationId: operation.current,
-                      }).catch((error) => onError(String(error)))
-                    }
+                    onClick={() => { const operationId = operation.current; if (operationId) void callTool("cancel_operation", { operationId }).catch(error => onError(String(error))); }}
                   >
                     Stop
                   </button>
@@ -1339,6 +1215,8 @@ export default function DatabaseWorkspace({
                         0,
                         column,
                         sort === column ? !descending : false,
+                        appliedFilter,
+                        true,
                       ),
                     )
                   }
@@ -1357,4 +1235,4 @@ export default function DatabaseWorkspace({
       )}
     </ToolLayout>
   );
-}
+});

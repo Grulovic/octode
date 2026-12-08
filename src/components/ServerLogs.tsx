@@ -1,16 +1,15 @@
+import { callTool } from "../lib/nativeCommands";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Download, Pause, Play, Search, Square, X } from "lucide-react";
 import { Plus, Trash2 } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
 import { Field, confirmAction } from "./ToolLayout";
-import { nativeTool } from "../lib/toolsBridge";
 import { registerMcpState } from "../lib/mcpState";
 import type { LogSource, ServerConnection } from "../toolTypes";
 import { exportText } from "../lib/export";
 import "./ServerLogs.css";
 
-interface Cursor { path: string; offset: number; anchor: number[] }
-interface Chunk { cursor: Cursor; bytes: number[]; reset: boolean; skipped: boolean }
+import type { NativeLogCursor as Cursor } from "../lib/nativeCommands";
 export function appendLog(previous: string, next: string) { return (previous + next).slice(-512 * 1024).split("\n").slice(-3000).join("\n"); }
 export function logLevel(text: string) { return /\b(emergency|alert|critical|fatal|error)\b/i.test(text) ? "error" : /\bwarn(?:ing)?\b/i.test(text) ? "warning" : "info"; }
 export function logGroups(text: string) {
@@ -64,7 +63,7 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
     let decoder = new TextDecoder();
     const read = async () => {
       try {
-        const chunk = await nativeTool<Chunk>("ssh_log_read", { id: watch.session, path: watch.path, cursor });
+        const chunk = await callTool("ssh_log_read", { id: watch.session, path: watch.path, cursor });
         if (stopped) return;
         cursor = chunk.cursor;
         if (chunk.reset || chunk.skipped) decoder = new TextDecoder();
@@ -97,7 +96,7 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
     if (!session || scanning) return;
     setScanning(true); setError("");
     try {
-      const result = await nativeTool<{ sources: LogSource[]; warnings: string[] }>("ssh_log_discover", { id: session, root: connection.logRoot ?? "" });
+      const result = await callTool("ssh_log_discover", { id: session, root: connection.logRoot ?? "" });
       if (!alive.current) return;
       const fresh = result.sources.filter(s => !sources.some(existing => existing.path === s.path));
       setDiscovery({ ...result, sources: fresh }); setChecked(new Set(fresh.map(s => s.id)));

@@ -1,7 +1,8 @@
+import { callNative } from "./nativeCommands";
 import { waitForPendingToolSaves } from "./toolSaves";
 import { vaultsForBackup, type VaultDocument } from "./vaults";
 import { notesForBackup, type Note } from "./notes";
-import { desktop, invoke } from "./bridge";
+import { desktop } from "./bridge";
 import { setTerminalHighlightEnabled } from "./terminalHighlight";
 import { exportText } from "./export";
 
@@ -29,14 +30,14 @@ export async function exportAppData(includeCredentials = true) {
   if (!desktop) throw new Error("Open the desktop app to export app data.");
   return exportText(async () => {
     if (!(await waitForPendingToolSaves())) throw new Error("A pending save failed. Retry it before exporting app data.");
-    const data = await invoke<Omit<Backup, "preferences">>("export_app_data", { includeCredentials });
+    const data = await callNative("export_app_data", { includeCredentials });
     return JSON.stringify({ ...data, vaults: vaultsForBackup(data.vaults ?? [], includeCredentials), ...notesForBackup(), preferences: appPreferences() }, null, 2);
   }, `octode-app-data-${new Date().toISOString().slice(0, 10)}.json`, "Export app data");
 }
 export async function importAppData(raw: string, mode: ImportMode = "merge") {
   if (!desktop) throw new Error("Open the desktop app to import app data.");
   const data = parseAppData(raw);
-  const ids = await invoke<Record<string, string>>("import_app_data", { data, mode });
+  const ids = await callNative("import_app_data", { data, mode });
   if (mode === "replace") for (const key of Object.keys(appPreferences())) localStorage.removeItem(key);
   for (const [key, value] of Object.entries(data.preferences)) {
     let target = key;

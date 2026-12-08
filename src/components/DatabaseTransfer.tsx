@@ -1,3 +1,4 @@
+import { callTool, requireNativeCommand } from "../lib/nativeCommands";
 import { useEffect, useRef, useState } from "react";
 import { Channel } from "@tauri-apps/api/core";
 import type { DbTable } from "../toolTypes";
@@ -39,11 +40,11 @@ export default function DatabaseTransfer({ session, name, readOnly, tables, disa
     alive.current = true;
     return () => {
       alive.current = false;
-      if (activeOperation.current) void nativeTool("cancel_operation", { operationId: activeOperation.current }).catch(() => {});
+      if (activeOperation.current) void callTool("cancel_operation", { operationId: activeOperation.current }).catch(() => {});
     };
   }, []);
   useEffect(() => () => {
-    if (source) void nativeTool("database_release_import", { token: source.token }).catch(() => {});
+    if (source) void callTool("database_release_import", { token: source.token }).catch(() => {});
   }, [source]);
   const chosen = tables.filter((table) => selected.has(tableKey(table)));
   const filtered = tables.filter((table) => `${table.schema}.${table.name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
@@ -60,7 +61,7 @@ export default function DatabaseTransfer({ session, name, readOnly, tables, disa
     setProgress({ phase: "Starting transfer", rows: 0, bytes: 0, totalBytes: null, table: "" });
     const channel = new Channel<TransferProgress>();
     channel.onmessage = (value) => { if (alive.current && activeOperation.current === operationId) setProgress(value); };
-    return nativeTool<T>(command, inRequest
+    return nativeTool<T>(requireNativeCommand(command), inRequest
       ? { id: session, request: { ...args, operationId }, progress: channel }
       : { id: session, ...args, operationId, progress: channel });
   };
@@ -75,7 +76,7 @@ export default function DatabaseTransfer({ session, name, readOnly, tables, disa
     const path = await (await import("@tauri-apps/plugin-dialog")).open({ title: `Choose ${importFormat.toUpperCase()} import file`, multiple: false, filters: [{ name: importFormat.toUpperCase(), extensions: [importFormat] }] });
     if (typeof path !== "string") return;
     const preview = await transfer<ImportPreview>("database_prepare_import", { path, format: importFormat }, false);
-    if (!alive.current) { void nativeTool("database_release_import", { token: preview.token }).catch(() => {}); return; }
+    if (!alive.current) { void callTool("database_release_import", { token: preview.token }).catch(() => {}); return; }
     setSource(preview); setMapping(preview.headers.map((header) => columns.find((c) => c.name === header && !c.generated)?.name ?? ""));
   });
   const chooseTarget = async (value: string) => {
@@ -83,7 +84,7 @@ export default function DatabaseTransfer({ session, name, readOnly, tables, disa
     const table = tables.find((t) => tableKey(t) === value);
     if (!table) return;
     await run(async () => {
-      const metadata = await nativeTool<TableMetadata>("database_metadata", { id: session, schema: table.schema, table: table.name });
+      const metadata = await callTool("database_metadata", { id: session, schema: table.schema, table: table.name });
       setColumns(metadata.columns);
       setMapping(source?.headers.map((header) => metadata.columns.find((c) => c.name === header && !c.generated)?.name ?? "") ?? []);
     });
@@ -139,7 +140,7 @@ export default function DatabaseTransfer({ session, name, readOnly, tables, disa
         <div><button className="primary-button" disabled={locked || readOnly || (importFormat === "csv" && !validMapping)} onClick={() => void importData()}><Upload size={14} />{working ? "Importing…" : `Import ${importFormat.toUpperCase()}`}</button></div>
       </>}
     </fieldset>}
-    {working && <div className="database-transfer-progress" role="status"><span>{progress ? `${progress.phase} · ${progress.rows.toLocaleString()} rows · ${transferSize(progress.bytes)}${progress.totalBytes ? ` / ${transferSize(progress.totalBytes)}` : ""}${progress.table ? ` · ${progress.table}` : ""}` : "Preparing transfer…"}</span>{activeOperation.current && <button className="secondary-button" onClick={() => void nativeTool("cancel_operation", { operationId: activeOperation.current }).catch((reason) => setError(String(reason)))}>Cancel transfer</button>}</div>}
+    {working && <div className="database-transfer-progress" role="status"><span>{progress ? `${progress.phase} · ${progress.rows.toLocaleString()} rows · ${transferSize(progress.bytes)}${progress.totalBytes ? ` / ${transferSize(progress.totalBytes)}` : ""}${progress.table ? ` · ${progress.table}` : ""}` : "Preparing transfer…"}</span>{activeOperation.current && <button className="secondary-button" onClick={() => { const operationId = activeOperation.current; if (operationId) void callTool("cancel_operation", { operationId }).catch(reason => setError(String(reason))); }}>Cancel transfer</button>}</div>}
     {error && <div className="sql-inline-error" role="alert"><strong>Transfer stopped</strong><p>{error}</p>{mode === "import" && importFormat === "sql" && <p>Verify the database before retrying; SQL statements may have partially applied.</p>}</div>}
     {status && <p className="database-transfer-status" role="status">{status}</p>}
   </div>;

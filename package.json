@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "desktop": "tauri dev",
     "test": "vitest run",
+    "benchmark:refactor": "node scripts/benchmark-refactor.mjs",
     "test:search-core": "node scripts/test-native-core.mjs search_core",
     "test:native-core": "node scripts/test-native-core.mjs",
     "doctor": "node scripts/doctor.mjs",

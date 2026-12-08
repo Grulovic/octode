@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { FileText } from "lucide-react";
-import { Copy, ChevronDown, ChevronRight, FolderOpen, FolderPlus, FoldVertical, Pencil, Plus, Search, Trash2, X } from "./DesignIcons";
+import { usePointerDrag } from "../hooks/usePointerDrag";
+import NotesListRow from "./NotesListRow";
+import { useEventCallback } from "../hooks/useEventCallback";
+import SearchField from "./SearchField";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { ChevronDown, ChevronRight, FolderOpen, FolderPlus, FoldVertical, Pencil, Plus, Trash2 } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
-import FileIcon from "./FileIcon";
 import { desktop } from "../lib/bridge";
 import { canMoveFolder, folderAncestors, orderedFolders } from "../lib/apiFolders";
 import { moveTab } from "../hooks/useTabReorder";
 import type { Note, NoteFolder } from "../lib/notes";
-import type { useNotes } from "./NotesWorkspace";
+import type { useNotes } from "./NotesProvider";
 
 type Drop = { id: string; kind: "note" | "folder"; edge: "before" | "after" | "inside" };
 type Drag = { id: string; kind: "note" | "folder"; x: number; y: number; moved: boolean };
@@ -85,9 +87,7 @@ export default function NotesSidebar({ model, importing, onOpen }: { model: Retu
       reveal(destination.parentId ?? "");
     }
   };
-  const latest = useRef({ place, folders: model.folders }); latest.current = { place, folders: model.folders };
-  useEffect(() => {
-    const targetAt = (event: globalThis.MouseEvent): Drop | null => {
+  const targetAt = (event: { clientX: number; clientY: number }): Drop | null => {
       const element = document.elementFromPoint(event.clientX, event.clientY);
       const item = drag.current;
       if (!element || !item) return null;
@@ -119,40 +119,12 @@ export default function NotesSidebar({ model, importing, onOpen }: { model: Retu
         else if (event.clientY > rect.bottom - rect.height / 3) edge = "after";
       }
       if (item.kind === "folder") {
-        const parent = edge === "inside" ? id : latest.current.folders.find((folder) => folder.id === id)?.parentId ?? "";
-        if (!canMoveFolder(latest.current.folders, item.id, parent)) return null;
+        const parent = edge === "inside" ? id : model.folders.find((folder) => folder.id === id)?.parentId ?? "";
+        if (!canMoveFolder(model.folders, item.id, parent)) return null;
       }
       return { kind: "folder", id, edge };
     };
-    const moving = (event: globalThis.MouseEvent) => {
-      const item = drag.current;
-      if (!item || (!item.moved && Math.hypot(event.clientX - item.x, event.clientY - item.y) < 6)) return;
-      item.moved = true; event.preventDefault();
-      const bounds = list.current?.getBoundingClientRect();
-      if (bounds && list.current) {
-        if (event.clientY < bounds.top + 24) list.current.scrollTop -= 20;
-        else if (event.clientY > bounds.bottom - 24) list.current.scrollTop += 20;
-      }
-      setDrop(targetAt(event));
-    };
-    const finish = (event: globalThis.MouseEvent) => {
-      const item = drag.current;
-      const target = item?.moved ? targetAt(event) : null;
-      drag.current = null;
-      if (item?.moved) {
-        if (target) latest.current.place(item, target);
-        suppressClick.current = true; setTimeout(() => { suppressClick.current = false; }, 0);
-      }
-      setDrop(null);
-    };
-    const cancel = () => { drag.current = null; setDrop(null); };
-    window.addEventListener("mousemove", moving); window.addEventListener("mouseup", finish); window.addEventListener("blur", cancel);
-    window.addEventListener("pointermove", moving); window.addEventListener("pointerup", finish); window.addEventListener("pointercancel", cancel);
-    return () => {
-      window.removeEventListener("mousemove", moving); window.removeEventListener("mouseup", finish); window.removeEventListener("blur", cancel);
-      window.removeEventListener("pointermove", moving); window.removeEventListener("pointerup", finish); window.removeEventListener("pointercancel", cancel);
-    };
-  }, []);
+  usePointerDrag({ drag, scroll: list, suppressClick, targetAt, place, onTarget: setDrop });
   const start = (event: MouseEvent, id: string, kind: Drag["kind"]) => {
     if (busy || event.button !== 0 || (event.target as Element).closest("input,.folder-edit,.folder-delete,.notes-delete,.notes-duplicate,.notes-move")) return;
     event.preventDefault(); drag.current = { id, kind, x: event.clientX, y: event.clientY, moved: false };
@@ -165,15 +137,22 @@ export default function NotesSidebar({ model, importing, onOpen }: { model: Retu
   };
   const matchingFolder = (id: string) => [id, ...folderAncestors(model.folders, id)].some((id) => model.folders.find((folder) => folder.id === id)?.name.toLocaleLowerCase().includes(query));
   const visibleNotes = model.notes.filter((note) => !query || `${note.title}\n${note.text}`.toLocaleLowerCase().includes(query) || matchingFolder(note.folderId ?? ""));
-  const noteRow = (note: Note) => <div key={note.id} className={`notes-list-row sidebar-tree-row ${model.active === note.id ? "selected" : ""}`} data-note-id={note.id} data-note-drop={drop?.kind === "note" && drop.id === note.id ? drop.edge : undefined} draggable={false} onPointerDown={(event) => start(event, note.id, "note")} onMouseDown={(event) => start(event, note.id, "note")} title="Drag to sort or move to a folder">
-    <button className="notes-select sidebar-tree-select" onClick={() => { if (!suppressClick.current) { model.setActive(note.id); model.setCreationFolder(note.folderId ?? ""); } }}>{/\.[^.\s/\\]+$/.test(note.title.trim()) ? <FileIcon path={note.title.trim()} size={16} /> : <FileText size={16} />}<span>{note.title || "Untitled note"}<small>{note.text.split("\n").find((line) => line.trim()) || "Empty note"}</small></span>{model.isDirty(note) && <span className="tool-unsaved-dot" aria-label="Unsaved note" />}</button>
-    <CustomSelect className="notes-move" aria-label={`Move note ${note.title || "Untitled note"}`} title="Move note to folder" value={note.folderId ?? ""} triggerContent={<FolderOpen size={14} />} disabled={busy} onChange={(event) => move({ id: note.id, kind: "note" }, event.target.value)}><option value="">Unfiled</option>{orderedFolders(model.folders).map(({ folder, depth }) => <option key={folder.id} value={folder.id}>{`${"　".repeat(depth)}${folder.name}`}</option>)}</CustomSelect>
-    <button className="notes-duplicate sidebar-tree-action sidebar-tree-duplicate" aria-label={`Duplicate note ${note.title || "Untitled note"}`} title="Duplicate note" disabled={busy} onClick={() => model.addCopies([{ ...note, id: crypto.randomUUID() }])}><Copy size={14} /></button>
-    <button className="notes-delete sidebar-tree-action sidebar-tree-delete" aria-label={`Delete note ${note.title || "Untitled note"}`} title="Delete note" disabled={model.saving || model.deleting} onClick={() => void model.remove(note.id)}><Trash2 size={15} /></button>
-  </div>;
+  const folderOptions = useMemo(() => orderedFolders(model.folders), [model.folders]);
+  const startNote = useEventCallback((event: MouseEvent, id: string) => start(event, id, "note"));
+  const selectNote = useEventCallback((note: Note) => {
+    if (!suppressClick.current) { model.setActive(note.id); model.setCreationFolder(note.folderId ?? ""); }
+  });
+  const moveNote = useEventCallback((id: string, folder: string) => move({ id, kind: "note" }, folder));
+  const duplicateNote = useEventCallback((note: Note) => model.addCopies([{ ...note, id: crypto.randomUUID() }]));
+  const deleteNote = useEventCallback((id: string) => { void model.remove(id); });
+  const noteRow = (note: Note) => <NotesListRow key={note.id} note={note} selected={model.active === note.id}
+    dirty={model.isDirty(note)} busy={busy} deleteDisabled={model.saving || model.deleting}
+    drop={drop?.kind === "note" && drop.id === note.id ? drop.edge : undefined} folders={folderOptions}
+    onStart={startNote} onSelect={selectNote} onMove={moveNote} onDuplicate={duplicateNote} onDelete={deleteNote} />;
   return <>
     <header><strong>Notes <span>{model.notes.length}</span></strong><div className="notes-file-actions"><button className="secondary-button" disabled={busy} title="New note (Cmd/Ctrl+N)" onClick={() => addNote()}><Plus size={14} />New note</button><button className="secondary-button" disabled={busy} onClick={onOpen}><FolderOpen size={14} />{importing ? "Opening…" : "Open"}</button></div></header>
-    <div className="notes-search"><Search size={14} /><input spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" aria-label="Search notes" placeholder="Search notes…" value={model.search} onChange={(event) => model.setSearch(event.target.value)} />{model.search && <button aria-label="Clear notes search" onClick={() => model.setSearch("")}><X size={13} /></button>}</div>
+    <SearchField className="notes-search" label="Search notes" placeholder="Search notes…" value={model.search}
+      onValueChange={model.setSearch} clearLabel="Clear notes search" clearIconSize={13} />
     <div className={`service-subheading api-request-heading notes-folder-toolbar ${drop?.id === "" && drop.edge === "inside" ? "notes-folder-drop" : ""}`} role="toolbar" aria-label="Notes folders" data-note-folder="" onClick={(event) => { if (event.target === event.currentTarget) model.setCreationFolder(""); }}>
       <button className="notes-root" aria-pressed={!creationFolder} title="Select top level; drop here to move out of a folder" onClick={() => model.setCreationFolder("")}>All notes</button><span className="api-request-actions-spacer" />
       <button aria-label="Add note" title={creationFolder ? `Add note inside ${model.folders.find((folder) => folder.id === creationFolder)?.name}` : "Add note at top level"} disabled={busy} onClick={() => addNote()}><Plus size={14} /></button>

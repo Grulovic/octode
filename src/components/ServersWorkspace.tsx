@@ -1,3 +1,7 @@
+import { callTool } from "../lib/nativeCommands";
+import { useLatestRequest } from "../hooks/useLatestRequest";
+import { useAsyncAction } from "../hooks/useAsyncAction";
+import { memo, useMemo } from "react";
 import { useConnectionRecovery } from "../hooks/useConnectionRecovery";
 import { registerMcpState } from "../lib/mcpState";
 import { useSaveShortcut } from "../lib/saveShortcut";
@@ -10,7 +14,6 @@ import { ArrowUp, Download, Upload } from "lucide-react";
 import { Server, Copy, Folder, Plus, RefreshCw, Trash2 } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import { serverDocument, serverConnection } from "../lib/toolDefaults";
-import { nativeTool } from "../lib/toolsBridge";
 import type { RemoteEntry, ServerConnection } from "../toolTypes";
 import {
   ToolLayout,
@@ -24,7 +27,7 @@ import {
 import { useTransfers } from "../hooks/useTransfers";
 const ServerLogs = lazy(() => import("./ServerLogs"));
 const RemoteTerminal = lazy(() => import("./RemoteTerminal"));
-export default function ServersWorkspace({
+export default memo(function ServersWorkspace({
   project,
   visible,
   searchTarget,
@@ -44,7 +47,7 @@ export default function ServersWorkspace({
     save,
   } = useToolDocument(project, "servers", serverDocument, onError, onDirty);
   useSaveShortcut(visible && !loading && !saving, save);
-  const dirtyConnections = changedIds(doc.connections, savedDocument.connections);
+  const dirtyConnections = useMemo(() => changedIds(doc.connections, savedDocument.connections), [doc.connections, savedDocument.connections]);
   const [selected, select] = useToolView(
     project.id,
     "ServersWorkspace:selected",
@@ -71,6 +74,8 @@ export default function ServersWorkspace({
     select(searchTarget.target.id);
     setTab("settings");
   }, [searchTarget, loading]);
+  const directoryReads = useLatestRequest();
+  const selectedRef = useRef(selected); selectedRef.current = selected;
   const [path, setPath] = useState(".");
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [file, selectFile] = useState<RemoteEntry | null>(null);
@@ -85,22 +90,22 @@ export default function ServersWorkspace({
     return () => {
       alive.current = false;
       for (const session of Object.values(sessionsRef.current))
-        void nativeTool("ssh_close", { id: session }).catch(() => {});
+        void callTool("ssh_close", { id: session }).catch(() => {});
     };
   }, []);
   const { recovering: recovery } = useConnectionRecovery({
     sessions,
     active: visible && tab === "terminal",
-    check: (id) => nativeTool<boolean>("ssh_connected", { id }),
+    check: (id) => callTool("ssh_connected", { id }),
     reconnect: async (connectionId, oldSession, isCurrent) => {
       const connection = doc.connections.find((item) => item.id === connectionId);
       if (!connection) throw new Error("Server connection no longer exists.");
       transfers.cancelSession(oldSession);
-      const value = await nativeTool<string>("ssh_connect", { projectId: project.id, connection });
-      if (!isCurrent() || sessionsRef.current[connectionId] !== oldSession) { await nativeTool("ssh_close", { id: value }); return; }
+      const value = await callTool("ssh_connect", { projectId: project.id, connection });
+      if (!isCurrent() || sessionsRef.current[connectionId] !== oldSession) { await callTool("ssh_close", { id: value }); return; }
       sessionsRef.current = { ...sessionsRef.current, [connectionId]: value };
       setSessions(sessionsRef.current);
-      void nativeTool("ssh_close", { id: oldSession }).catch(() => {});
+      void callTool("ssh_close", { id: oldSession }).catch(() => {});
       if (selected === connectionId && tab === "files") await list(path, value);
     },
     onExhausted: (key) => {
@@ -130,47 +135,29 @@ export default function ServersWorkspace({
     select(connection.id);
     setTab("settings");
   };
-  const task = async (action: () => Promise<void>) => {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    setMessage("");
-    try {
-      await action();
-    } catch (error) {
-      if (alive.current) onError(String(error));
-    } finally {
-      working.current = false;
-      if (alive.current) setBusy(false);
-    }
-  };
+  const actions = useAsyncAction({ onBusy: setBusy, lock: working });
+  const task = (job: () => Promise<void>) => actions.run(job, { start: () => setMessage(""), error: error => onError(String(error)) });
   const list = async (location: string, sessionId = session) => {
     if (!sessionId) return;
-    const value = await nativeTool<{ path: string; entries: RemoteEntry[] }>(
-      "sftp_list",
-      { id: sessionId, path: location },
-    );
-    if (alive.current) {
+    const connectionId = selected, isLatest = directoryReads.begin();
+    const isCurrent = () => isLatest() && selectedRef.current === connectionId && sessionsRef.current[connectionId] === sessionId;
+    try {
+      const value = await callTool("sftp_list", { id: sessionId, path: location });
+      if (!isCurrent()) return;
       setPath(value.path);
-      setEntries(
-        value.entries.sort(
-          (a, b) =>
-            Number(b.directory) - Number(a.directory) ||
-            a.name.localeCompare(b.name),
-        ),
-      );
+      setEntries([...value.entries].sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)));
       selectFile(null);
-    }
+    } catch (error) { if (isCurrent()) throw error; }
   };
   const connect = (destination = "terminal") =>
     task(async () => {
       if (!current) return;
-      const value = await nativeTool<string>("ssh_connect", {
+      const value = await callTool("ssh_connect", {
         projectId: project.id,
         connection: current,
       });
       if (!alive.current) {
-        void nativeTool("ssh_close", { id: value });
+        void callTool("ssh_close", { id: value });
         return;
       }
       sessionsRef.current = { ...sessionsRef.current, [current.id]: value };
@@ -182,15 +169,15 @@ export default function ServersWorkspace({
     if (recovery.includes(connectionId)) return;
     const connection = doc.connections.find(item => item.id === connectionId);
     if (!connection) return;
-    const value = await nativeTool<string>("ssh_connect", { projectId: project.id, connection });
+    const value = await callTool("ssh_connect", { projectId: project.id, connection });
     if (!alive.current || sessionsRef.current[connectionId] !== oldSession) {
-      await nativeTool("ssh_close", { id: value });
+      await callTool("ssh_close", { id: value });
       return;
     }
     transfers.cancelSession(oldSession);
     sessionsRef.current = { ...sessionsRef.current, [connectionId]: value };
     setSessions(sessionsRef.current);
-    void nativeTool("ssh_close", { id: oldSession }).catch(() => {});
+    void callTool("ssh_close", { id: oldSession }).catch(() => {});
   });
   const disconnect = async () => {
     if (!session) return;
@@ -198,7 +185,7 @@ export default function ServersWorkspace({
     delete sessionsRef.current[selected];
     setSessions(sessionsRef.current);
     transfers.cancelSession(session);
-    await nativeTool("ssh_close", { id: session });
+    await callTool("ssh_close", { id: session });
     setSessions((previous) => {
       const next = { ...previous };
       delete next[selected];
@@ -449,7 +436,7 @@ export default function ServersWorkspace({
                       />
                       <button
                         onClick={() =>
-                          void nativeTool<string>("ssh_key_directory", {})
+                          void callTool("ssh_key_directory", {})
                             .then((directory) =>
                               chooseLocalFile("Select private key", directory),
                             )
@@ -626,7 +613,7 @@ export default function ServersWorkspace({
                   disabled={busy || !newName || newName.includes("/")}
                   onClick={() =>
                     void task(async () => {
-                      await nativeTool("sftp_mutate", {
+                      await callTool("sftp_mutate", {
                         id: session,
                         action: "mkdir",
                         path: `${path}/${newName}`,
@@ -644,7 +631,7 @@ export default function ServersWorkspace({
                   onClick={() =>
                     void task(async () => {
                       if (!file) return;
-                      await nativeTool("sftp_mutate", {
+                      await callTool("sftp_mutate", {
                         id: session,
                         action: "rename",
                         path: file.path,
@@ -667,7 +654,7 @@ export default function ServersWorkspace({
                           `Delete ${file.path}? This cannot be undone. Folders must be empty.`,
                         ))
                       ) {
-                        await nativeTool("sftp_mutate", {
+                        await callTool("sftp_mutate", {
                           id: session,
                           action: file.directory ? "rmdir" : "delete",
                           path: file.path,
@@ -687,4 +674,4 @@ export default function ServersWorkspace({
       )}
     </ToolLayout>
   );
-}
+});

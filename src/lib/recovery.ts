@@ -1,4 +1,5 @@
-import { desktop, invoke } from "./bridge";
+import { callNative } from "./nativeCommands";
+import { desktop } from "./bridge";
 import type { Document, Project } from "../types";
 export interface CodeDraft {
   path: string;
@@ -10,7 +11,7 @@ const queues = new Map<string, Promise<void>>();
 export async function loadDrafts(project: Project): Promise<CodeDraft[]> {
   await queues.get(project.id)?.catch(() => {});
   return desktop
-    ? invoke("load_code_drafts", { projectId: project.id })
+    ? callNative("load_code_drafts", { projectId: project.id })
     : structuredClone(memory.get(project.id) ?? []);
 }
 export function saveDrafts(
@@ -26,7 +27,7 @@ export function saveDrafts(
     .catch(() => {})
     .then(async () => {
       if (desktop)
-        await invoke("save_code_drafts", {
+        await callNative("save_code_drafts", {
           projectId: project.id,
           drafts: snapshot,
         });

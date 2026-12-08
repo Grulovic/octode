@@ -1,4 +1,5 @@
-import { desktop, invoke } from "./bridge";
+import { callNative } from "./nativeCommands";
+import { desktop } from "./bridge";
 import { language } from "./workspace";
 export function noteLanguage(title: string): string {
   const name = title.trim();
@@ -13,33 +14,33 @@ export interface Note { id: string; title: string; text: string; folderId?: stri
 export interface NoteFolder { id: string; name: string; parentId?: string }
 const key = "octode-global-notes";
 export async function loadNotes(): Promise<Note[]> {
-  if (desktop) return invoke("load_notes");
+  if (desktop) return callNative("load_notes", {});
   const notes: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
   if (!Array.isArray(notes) || !notes.every((note) => note && typeof note.id === "string" && typeof note.title === "string" && typeof note.text === "string")) throw new Error("Could not read saved notes");
   return notes;
 }
 export async function saveNote(note: Note): Promise<Note> {
-  if (desktop) return invoke("save_note", { note });
+  if (desktop) return callNative("save_note", { note });
   const previous = await loadNotes();
   localStorage.setItem(key, JSON.stringify(previous.some((item) => item.id === note.id) ? previous.map((item) => item.id === note.id ? note : item) : [note, ...previous]));
   return { ...note };
 }
 export async function deleteNote(id: string): Promise<void> {
-  if (desktop) return invoke("delete_note", { id });
+  if (desktop) return callNative("delete_note", { id });
   const previous = await loadNotes();
   localStorage.setItem(key, JSON.stringify(previous.filter((note) => note.id !== id)));
 }
 
 const foldersKey = "octode-global-note-folders";
 export async function loadNoteFolders(): Promise<NoteFolder[]> {
-  if (desktop) return invoke("load_note_folders");
+  if (desktop) return callNative("load_note_folders", {});
   const folders: unknown = JSON.parse(localStorage.getItem(foldersKey) ?? "[]");
   if (!Array.isArray(folders) || !folders.every((folder) => folder && typeof folder.id === "string" && typeof folder.name === "string" && (!folder.parentId || typeof folder.parentId === "string"))) throw new Error("Could not read saved note folders");
   return folders;
 }
 export async function saveNotesWorkspace(folders: NoteFolder[], notes: Note[], note?: Note): Promise<Note | undefined> {
   const locations = notes.map(({ id, folderId }) => ({ id, folderId: folderId ?? "" }));
-  if (desktop) return invoke("save_notes_workspace", { folders, locations, note: note ?? null });
+  if (desktop) return (await callNative("save_notes_workspace", { folders, locations, note: note ?? null })) ?? undefined;
   const previous = await loadNotes();
   const next: Note[] = previous.map((item) => ({ ...item, folderId: locations.find((location) => location.id === item.id)?.folderId ?? item.folderId }));
   if (note) {

@@ -1,0 +1,760 @@
+{
+  "activate_project": {
+    "arguments": {
+      "projectId": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "api_send": {
+    "arguments": {
+      "projectId": "String",
+      "operationId": "String",
+      "request": "http_client::ApiRequest",
+      "environment": "Vec<http_client::ValueRow>"
+    },
+    "result": "Result<http_client::ApiResponse, String>"
+  },
+  "apply_replacements": {
+    "arguments": {
+      "projectId": "String",
+      "changes": "Vec<crate::search_options::ApplyReplacement>"
+    },
+    "result": "Result<Vec<crate::search_options::Applied>, String>"
+  },
+  "cancel_operation": {
+    "arguments": {
+      "operationId": "String"
+    },
+    "result": "()"
+  },
+  "cancel_search": {
+    "arguments": {
+      "kind": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "close_project_services": {
+    "arguments": {},
+    "result": "()"
+  },
+  "create_project": {
+    "arguments": {
+      "name": "String",
+      "roots": "Vec<String>",
+      "color": "Option<String>"
+    },
+    "result": "Result<Project, String>"
+  },
+  "database_apply_rows": {
+    "arguments": {
+      "id": "String",
+      "request": "ApplyRows"
+    },
+    "result": "Result<u64, String>"
+  },
+  "database_browse": {
+    "arguments": {
+      "id": "String",
+      "request": "Browse"
+    },
+    "result": "Result<DbResult, String>"
+  },
+  "database_close": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "()"
+  },
+  "database_connect": {
+    "arguments": {
+      "projectId": "String",
+      "connection": "DatabaseConnection",
+      "sshSession": "Option<String>"
+    },
+    "result": "Result<String, String>"
+  },
+  "database_connected": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<bool, String>"
+  },
+  "database_export": {
+    "arguments": {
+      "id": "String",
+      "request": "crate::database::ExportRequest",
+      "progress": "Channel<crate::database::TransferProgress>"
+    },
+    "result": "Result<crate::database::TransferSummary, String>"
+  },
+  "database_import_file": {
+    "arguments": {
+      "id": "String",
+      "request": "crate::database::ImportRequest",
+      "progress": "Channel<crate::database::TransferProgress>"
+    },
+    "result": "Result<crate::database::TransferSummary, String>"
+  },
+  "database_metadata": {
+    "arguments": {
+      "id": "String",
+      "schema": "String",
+      "table": "String"
+    },
+    "result": "Result<crate::database::TableMetadata, String>"
+  },
+  "database_prepare_import": {
+    "arguments": {
+      "id": "String",
+      "path": "String",
+      "format": "String",
+      "operationId": "String",
+      "progress": "Channel<crate::database::TransferProgress>"
+    },
+    "result": "Result<crate::database::ImportPreview, String>"
+  },
+  "database_query": {
+    "arguments": {
+      "id": "String",
+      "request": "Query"
+    },
+    "result": "Result<DbResult, String>"
+  },
+  "database_release_import": {
+    "arguments": {
+      "token": "String"
+    },
+    "result": "()"
+  },
+  "database_row_plan": {
+    "arguments": {
+      "id": "String",
+      "request": "RowRequest"
+    },
+    "result": "Result<crate::database::RowPlan, String>"
+  },
+  "database_tables": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<DbResult, String>"
+  },
+  "delete_note": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "delete_vault": {
+    "arguments": {
+      "id": "String",
+      "expected": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "export_app_data": {
+    "arguments": {
+      "includeCredentials": "Option<bool>"
+    },
+    "result": "Result<AppData, String>"
+  },
+  "file_action": {
+    "arguments": {
+      "projectId": "String",
+      "request": "FileAction"
+    },
+    "result": "Result<String, String>"
+  },
+  "format_php_file": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "path": "String",
+      "expected": "String",
+      "options": "crate::formatting::FormatOptions"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_action": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "request": "git_tools::Action"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_apply_hunks": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "request": "git_tools::HunkRequest"
+    },
+    "result": "Result<(), String>"
+  },
+  "git_blame": {
+    "arguments": {
+      "projectId": "String",
+      "path": "String",
+      "content": "String"
+    },
+    "result": "Result<Vec<git_tools::BlameLine>, String>"
+  },
+  "git_branch_name": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_compare": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "kind": "String",
+      "name": "String"
+    },
+    "result": "Result<git_tools::Comparison, String>"
+  },
+  "git_compare_diff": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "baseHead": "String",
+      "targetHead": "String"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_conflict": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "path": "String"
+    },
+    "result": "Result<git_tools::Conflict, String>"
+  },
+  "git_diff": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "path": "String",
+      "staged": "bool"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_file_status": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String"
+    },
+    "result": "Result<Vec<git_tools::Entry>, String>"
+  },
+  "git_history": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "head": "String",
+      "exclude": "Option<String>",
+      "offset": "usize",
+      "query": "String"
+    },
+    "result": "Result<git_tools::HistoryPage, String>"
+  },
+  "git_hunks": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "path": "String",
+      "staged": "bool"
+    },
+    "result": "Result<git_tools::Hunks, String>"
+  },
+  "git_show_commit": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "hash": "String"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_show_stash": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "hash": "String"
+    },
+    "result": "Result<String, String>"
+  },
+  "git_snapshot": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String"
+    },
+    "result": "Result<git_tools::Snapshot, String>"
+  },
+  "git_status": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String"
+    },
+    "result": "Result<GitStatus, String>"
+  },
+  "import_app_data": {
+    "arguments": {
+      "data": "AppData",
+      "mode": "Option<ImportMode>"
+    },
+    "result": "Result<BTreeMap<String, String>, String>"
+  },
+  "inspect_files": {
+    "arguments": {
+      "projectId": "String",
+      "files": "Vec<InspectionRequest>"
+    },
+    "result": "Result<Vec<Inspection>, String>"
+  },
+  "laravel_navigation_targets": {
+    "arguments": {
+      "projectId": "String",
+      "path": "String",
+      "kind": "String",
+      "query": "String"
+    },
+    "result": "Result<navigation::Targets, String>"
+  },
+  "list_directory": {
+    "arguments": {
+      "projectId": "String",
+      "path": "String"
+    },
+    "result": "Result<Vec<files::FileEntry>, String>"
+  },
+  "list_projects": {
+    "arguments": {},
+    "result": "Result<Vec<Project>, String>"
+  },
+  "list_vaults": {
+    "arguments": {},
+    "result": "Result<Vec<VaultDocument>, String>"
+  },
+  "load_code_drafts": {
+    "arguments": {
+      "projectId": "String"
+    },
+    "result": "Result<Vec<crate::projects::CodeDraft>, String>"
+  },
+  "load_format_options": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String"
+    },
+    "result": "Result<Option<crate::formatting::FormatOptions>, String>"
+  },
+  "load_note_folders": {
+    "arguments": {},
+    "result": "Result<Vec<NoteFolder>, String>"
+  },
+  "load_notes": {
+    "arguments": {},
+    "result": "Result<Vec<Note>, String>"
+  },
+  "load_stickies": {
+    "arguments": {},
+    "result": "Result<Option<Value>, String>"
+  },
+  "load_tool_document": {
+    "arguments": {
+      "projectId": "String",
+      "tool": "String"
+    },
+    "result": "Result<Option<serde_json::Value>, String>"
+  },
+  "load_vault": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<VaultDocument, String>"
+  },
+  "load_workspace_state": {
+    "arguments": {
+      "projectId": "String"
+    },
+    "result": "Result<Option<WorkspaceSession>, String>"
+  },
+  "mcp_claim_request": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<BridgeRequest, String>"
+  },
+  "mcp_complete_request": {
+    "arguments": {
+      "id": "String",
+      "result": "Option<Value>",
+      "error": "Option<String>"
+    },
+    "result": "Result<(), String>"
+  },
+  "mcp_connect_codex": {
+    "arguments": {},
+    "result": "Result<Status, String>"
+  },
+  "mcp_delete_note": {
+    "arguments": {
+      "id": "String",
+      "expectedNote": "Note"
+    },
+    "result": "Result<(), String>"
+  },
+  "mcp_disconnect_codex": {
+    "arguments": {},
+    "result": "Result<Status, String>"
+  },
+  "mcp_save_note": {
+    "arguments": {
+      "note": "Note",
+      "expectedNote": "Option<Note>"
+    },
+    "result": "Result<Note, String>"
+  },
+  "mcp_save_tool_document": {
+    "arguments": {
+      "projectId": "String",
+      "tool": "String",
+      "document": "serde_json::Value",
+      "expectedDocument": "serde_json::Value"
+    },
+    "result": "Result<serde_json::Value, String>"
+  },
+  "mcp_set_access": {
+    "arguments": {
+      "allowActions": "bool",
+      "allowSecrets": "bool"
+    },
+    "result": "Result<Status, String>"
+  },
+  "mcp_status": {
+    "arguments": {},
+    "result": "Result<Status, String>"
+  },
+  "mcp_test_codex": {
+    "arguments": {},
+    "result": "Result<Status, String>"
+  },
+  "mcp_validate_request": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<bool, String>"
+  },
+  "navigation_targets": {
+    "arguments": {
+      "projectId": "String",
+      "path": "String",
+      "query": "String"
+    },
+    "result": "Result<navigation::Targets, String>"
+  },
+  "open_terminal_url": {
+    "arguments": {
+      "url": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "preview_replacements": {
+    "arguments": {
+      "projectId": "String",
+      "request": "ReplacePreview"
+    },
+    "result": "Result<Vec<crate::search_options::Replacement>, String>"
+  },
+  "read_file": {
+    "arguments": {
+      "projectId": "String",
+      "path": "String"
+    },
+    "result": "Result<String, String>"
+  },
+  "read_import_file": {
+    "arguments": {
+      "path": "String"
+    },
+    "result": "Result<String, String>"
+  },
+  "remove_project": {
+    "arguments": {
+      "projectId": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "restart_app": {
+    "arguments": {
+      "projectId": "Option<String>"
+    },
+    "result": "Result<(), String>"
+  },
+  "save_code_drafts": {
+    "arguments": {
+      "projectId": "String",
+      "drafts": "Vec<crate::projects::CodeDraft>"
+    },
+    "result": "Result<(), String>"
+  },
+  "save_export_file": {
+    "arguments": {
+      "path": "String",
+      "content": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "save_file": {
+    "arguments": {
+      "projectId": "String",
+      "path": "String",
+      "content": "String",
+      "expected": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "save_format_options": {
+    "arguments": {
+      "projectId": "String",
+      "root": "String",
+      "options": "crate::formatting::FormatOptions"
+    },
+    "result": "Result<(), String>"
+  },
+  "save_note": {
+    "arguments": {
+      "note": "Note"
+    },
+    "result": "Result<Note, String>"
+  },
+  "save_notes_workspace": {
+    "arguments": {
+      "folders": "Vec<NoteFolder>",
+      "locations": "Vec<NoteLocation>",
+      "note": "Option<Note>"
+    },
+    "result": "Result<Option<Note>, String>"
+  },
+  "save_stickies": {
+    "arguments": {
+      "board": "Value",
+      "expected": "Option<Value>"
+    },
+    "result": "Result<Value, String>"
+  },
+  "save_tool_document": {
+    "arguments": {
+      "projectId": "String",
+      "tool": "String",
+      "document": "serde_json::Value"
+    },
+    "result": "Result<serde_json::Value, String>"
+  },
+  "save_vault": {
+    "arguments": {
+      "document": "VaultDocument",
+      "expected": "String"
+    },
+    "result": "Result<VaultDocument, String>"
+  },
+  "save_workspace_state": {
+    "arguments": {
+      "projectId": "String",
+      "session": "WorkspaceSession"
+    },
+    "result": "Result<(), String>"
+  },
+  "search_everywhere_index": {
+    "arguments": {
+      "projectId": "String",
+      "sourcePath": "Option<String>",
+      "sourceText": "Option<String>"
+    },
+    "result": "Result<crate::symbol_search::Index, String>"
+  },
+  "search_workspace": {
+    "arguments": {
+      "projectId": "String",
+      "query": "String",
+      "kind": "String",
+      "matchCase": "bool",
+      "options": "Option<search_options::Options>"
+    },
+    "result": "Result<SearchResults, String>"
+  },
+  "sftp_list": {
+    "arguments": {
+      "id": "String",
+      "path": "String"
+    },
+    "result": "Result<ssh::Directory, String>"
+  },
+  "sftp_mutate": {
+    "arguments": {
+      "id": "String",
+      "action": "String",
+      "path": "String",
+      "destination": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "sftp_transfer": {
+    "arguments": {
+      "id": "String",
+      "request": "Transfer",
+      "progress": "Channel<crate::transfer::Progress>"
+    },
+    "result": "Result<u64, String>"
+  },
+  "ssh_ack": {
+    "arguments": {
+      "id": "String",
+      "bytes": "usize"
+    },
+    "result": "Result<(), String>"
+  },
+  "ssh_close": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "()"
+  },
+  "ssh_connect": {
+    "arguments": {
+      "projectId": "String",
+      "connection": "ServerConnection"
+    },
+    "result": "Result<String, String>"
+  },
+  "ssh_connected": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "bool"
+  },
+  "ssh_fingerprint": {
+    "arguments": {
+      "projectId": "String",
+      "connection": "ServerConnection"
+    },
+    "result": "Result<String, String>"
+  },
+  "ssh_key_directory": {
+    "arguments": {},
+    "result": "Result<String, String>"
+  },
+  "ssh_log_discover": {
+    "arguments": {
+      "id": "String",
+      "root": "String"
+    },
+    "result": "Result<crate::server_logs::Discovery, String>"
+  },
+  "ssh_log_read": {
+    "arguments": {
+      "id": "String",
+      "path": "String",
+      "cursor": "Option<crate::server_logs::Cursor>"
+    },
+    "result": "Result<crate::server_logs::Chunk, String>"
+  },
+  "ssh_resize": {
+    "arguments": {
+      "id": "String",
+      "cols": "u32",
+      "rows": "u32"
+    },
+    "result": "Result<(), String>"
+  },
+  "ssh_shell": {
+    "arguments": {
+      "id": "String",
+      "shellKey": "String",
+      "cols": "u32",
+      "rows": "u32",
+      "output": "Channel<tauri::ipc::Response>"
+    },
+    "result": "Result<(), String>"
+  },
+  "ssh_shell_close": {
+    "arguments": {
+      "id": "String",
+      "shellKey": "String"
+    },
+    "result": "()"
+  },
+  "ssh_write": {
+    "arguments": {
+      "id": "String",
+      "data": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "take_restart_state": {
+    "arguments": {},
+    "result": "Result<Option<restart_state::RestartState>, String>"
+  },
+  "terminal_ack": {
+    "arguments": {
+      "id": "String",
+      "bytes": "usize"
+    },
+    "result": "Result<(), String>"
+  },
+  "terminal_close": {
+    "arguments": {
+      "id": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "terminal_create": {
+    "arguments": {
+      "request": "TerminalStartRequest",
+      "output": "Channel<tauri::ipc::Response>"
+    },
+    "result": "Result<String, String>"
+  },
+  "terminal_home": {
+    "arguments": {},
+    "result": "Result<String, String>"
+  },
+  "terminal_resize": {
+    "arguments": {
+      "id": "String",
+      "rows": "u16",
+      "cols": "u16"
+    },
+    "result": "Result<(), String>"
+  },
+  "terminal_write": {
+    "arguments": {
+      "id": "String",
+      "data": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "unwatch_project_files": {
+    "arguments": {
+      "subscriptionId": "String"
+    },
+    "result": "Result<(), String>"
+  },
+  "update_project": {
+    "arguments": {
+      "projectId": "String",
+      "name": "String",
+      "roots": "Vec<String>",
+      "color": "Option<String>"
+    },
+    "result": "Result<crate::projects::Project, String>"
+  },
+  "watch_project_files": {
+    "arguments": {
+      "projectId": "String",
+      "subscriptionId": "String"
+    },
+    "result": "Result<(), String>"
+  }
+}

@@ -1,11 +1,15 @@
+import { usePointerDrag } from "../hooks/usePointerDrag";
+import { useApiExecution } from "../hooks/useApiExecution";
+import SearchField from "./SearchField";
+import { memo } from "react";
 import "./sidebar-tree.css";
 import { placeApiItem, type ApiDrop } from "../lib/apiOrdering";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import { folderAncestors, orderedFolders } from "../lib/apiFolders";
-import { environmentCredential, requestWithEnvironment } from "../lib/apiAuthorization";
+import { environmentCredential } from "../lib/apiAuthorization";
 import { inheritHeaders } from "../lib/apiHeaders";
 import { resolvedPublicUrl } from "../lib/resolvedPublicUrl";
-import { changedIds } from "../lib/toolChanges";
+import { useApiSidebar } from "../hooks/useApiSidebar";
 import CustomSelect from "./CustomSelect";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import type { SearchEntry } from "../lib/searchEverywhere";
@@ -13,20 +17,18 @@ import { useToolView } from "../hooks/useToolView";
 import JsonResponse from "./JsonResponse";
 import VariableInput from "./VariableInput";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { ArrowDownUp, Copy, Search, X, ChevronDown, ChevronRight, FolderPlus, FoldVertical, Plus, Send, Trash2, Pencil, ArrowLeft, Lock } from "./DesignIcons";
+import { ArrowDownUp, Copy, ChevronDown, ChevronRight, FolderPlus, FoldVertical, Plus, Send, Trash2, Pencil, ArrowLeft, Lock } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import { apiDocument, apiRequest, id, secret } from "../lib/toolDefaults";
-import { nativeTool } from "../lib/toolsBridge";
 import {
   exportCollection,
   importCollection,
   mergeCollection,
-  boundedHistory,
   duplicateRequest,
 } from "../lib/apiCollections";
 import { exportText } from "../lib/export";
 import { desktop, invoke } from "../lib/bridge";
-import type { ApiEnvironment, ApiRequest, ApiResponse } from "../toolTypes";
+import type { ApiEnvironment, ApiRequest } from "../toolTypes";
 import {
   ToolLayout,
   Field,
@@ -37,7 +39,7 @@ import {
   type ToolProps,
 } from "./ToolLayout";
 const RequestBodyEditor = lazy(() => import("./EditorPane"));
-export default function ApiWorkspace({
+export default memo(function ApiWorkspace({
   project,
   visible,
   onError,
@@ -57,40 +59,8 @@ export default function ApiWorkspace({
     savePartial,
   } = useToolDocument(project, "api", apiDocument, onError, onDirty);
   useSaveShortcut(visible && !loading && !saving, save);
-  const dirtyRequests = changedIds(doc.requests, savedDocument.requests);
-  const dirtyFolders = changedIds(doc.folders, savedDocument.folders);
-  for (const request of [...doc.requests, ...savedDocument.requests]) {
-    const before = savedDocument.requests.find(
-      (item) => item.id === request.id,
-    );
-    const after = doc.requests.find((item) => item.id === request.id);
-    if (JSON.stringify(before) !== JSON.stringify(after)) {
-      if (before?.folderId) dirtyFolders.add(before.folderId);
-      if (after?.folderId) dirtyFolders.add(after.folderId);
-    }
-  }
-  for (const folderId of [...dirtyFolders]) for (const ancestor of folderAncestors(doc.folders, folderId)) dirtyFolders.add(ancestor);
   const [requestSearch, setRequestSearch] = useState("");
-  const requestSearchInput = useRef<HTMLInputElement>(null);
-  const requestQuery = requestSearch.trim().toLocaleLowerCase();
-  const matchesRequest = (request: ApiRequest) =>
-    !requestQuery ||
-    `${request.name} ${request.method} ${request.url}`
-      .toLocaleLowerCase()
-      .includes(requestQuery);
-  const visibleRequests = doc.requests.filter(
-    (request) =>
-      matchesRequest(request) ||
-      (requestQuery &&
-        doc.folders.some(
-          (folder) =>
-            (folder.id === request.folderId || folderAncestors(doc.folders, request.folderId).includes(folder.id)) &&
-            folder.name.toLocaleLowerCase().includes(requestQuery),
-        )),
-  );
-  const visibleRequestIds = new Set(
-    visibleRequests.map((request) => request.id),
-  );
+  const { dirtyRequests, dirtyFolders, requestQuery, visibleRequests, visibleRequestIds } = useApiSidebar(doc, savedDocument, requestSearch);
   const responsePanel = useRef<HTMLDivElement>(null);
   const [responseHeight, setResponseHeight] = usePanelSize(
     "octode-layout:api-response-height",
@@ -158,7 +128,6 @@ export default function ApiWorkspace({
   };
   const moveFolder = (id: string, folder: string) => place({ id, kind: "folder" }, { id: folder, kind: "folder", edge: "inside" });
   const moveRequest = (id: string, folder: string) => place({ id }, { id: folder, kind: "folder", edge: "inside" });
-  const dragHandlers = useRef({ move: (_event: MouseEvent) => {}, finish: (_event: MouseEvent) => {} });
   const targetAt = (event: { clientX: number; clientY: number }): ApiDrop | null => {
     const element = window.document.elementFromPoint(event.clientX, event.clientY);
     const drag = pointerDrag.current;
@@ -183,68 +152,12 @@ export default function ApiWorkspace({
     const target: ApiDrop = { id, kind: "folder", edge };
     return placeApiItem(doc, drag, target) === doc ? null : target;
   };
-  const moving = (event: MouseEvent) => {
-    const drag = pointerDrag.current;
-    if (!drag || (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6)) return;
-    drag.moved = true; event.preventDefault();
-    const target = targetAt(event);
-    setSortDrop(target?.edge !== "inside" ? target : null);
-    setDropFolder(target?.edge === "inside" ? target.id : null);
-    const bounds = requestList.current?.getBoundingClientRect();
-    if (bounds && requestList.current) {
-      if (event.clientY > bounds.bottom - 24) requestList.current.scrollTop += 20;
-      else if (event.clientY < bounds.top + 24) requestList.current.scrollTop -= 20;
-    }
-  };
-  const finish = (event: MouseEvent) => {
-    const drag = pointerDrag.current;
-    const target = drag?.moved ? targetAt(event) : null;
-    pointerDrag.current = null;
-    if (drag?.moved) {
-      if (target) place(drag, target);
-      suppressRequestClick.current = true;
-      setTimeout(() => { suppressRequestClick.current = false; }, 0);
-    }
-    setDropFolder(null); setSortDrop(null);
-  };
-  dragHandlers.current = { move: moving, finish };
-  useEffect(() => {
-    const moving = (event: MouseEvent) => dragHandlers.current.move(event);
-    const finish = (event: MouseEvent) => dragHandlers.current.finish(event);
-    const cancel = () => { pointerDrag.current = null; setDropFolder(null); setSortDrop(null); };
-    window.addEventListener("mousemove", moving); window.addEventListener("mouseup", finish); window.addEventListener("blur", cancel);
-    return () => { window.removeEventListener("mousemove", moving); window.removeEventListener("mouseup", finish); window.removeEventListener("blur", cancel); };
-  }, []);
-
+  const dragInteraction = usePointerDrag({ drag: pointerDrag, scroll: requestList, suppressClick: suppressRequestClick, targetAt, place,
+    onTarget: target => { setSortDrop(target?.edge !== "inside" ? target : null); setDropFolder(target?.edge === "inside" ? target.id : null); } });
   const [tab, setTab] = useToolView(project.id, "ApiWorkspace:tab", "params");
   const [env, setEnv] = useToolView(project.id, "ApiWorkspace:env", "");
-  const [responses, setResponses] = useState<Record<string, ApiResponse>>({});
-  const [history, setHistory] = useState<
-    {
-      id: string;
-      requestId: string;
-      name: string;
-      method: string;
-      url: string;
-      time: string;
-      response: ApiResponse;
-    }[]
-  >([]);
   const [pretty, setPretty] = useState(true);
   const [responseTab, setResponseTab] = useState("body");
-  const [running, setRunning] = useState(false);
-  const operation = useRef<string | null>(null);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-      if (operation.current)
-        void nativeTool("cancel_operation", {
-          operationId: operation.current,
-        }).catch(() => {});
-    };
-  }, []);
   const handledSearch = useRef<SearchEntry | undefined>(undefined);
   useEffect(() => {
     if (
@@ -278,6 +191,7 @@ export default function ApiWorkspace({
     }
   }, [searchTarget, loading]);
   const current = doc.requests.find((item) => item.id === selected);
+  const { responses, setResponses, history, setHistory, running, requestError, setRequestError, send, cancel } = useApiExecution(project.id, current, doc.environments.find(item => item.id === env));
   const response = current ? responses[current.id] : undefined;
   const duplicate = (request: ApiRequest) => {
     const copy = duplicateRequest(
@@ -325,52 +239,6 @@ export default function ApiWorkspace({
     select(request.id);
     setCollapsedFolders((previous) => previous.filter((id) => id !== creationFolder && !folderAncestors(doc.folders, creationFolder).includes(id)));
     revealNewItem();
-  };
-  const [requestError, setRequestError] = useState("");
-  const send = async () => {
-    setRequestError("");
-    if (!current || running) return;
-    const operationId = id();
-    operation.current = operationId;
-    setRunning(true);
-    try {
-      const value = await nativeTool<ApiResponse>("api_send", {
-        projectId: project.id,
-        operationId,
-        request: requestWithEnvironment(current, doc.environments.find((item) => item.id === env)),
-        environment:
-          doc.environments.find((item) => item.id === env)?.variables ?? [],
-      });
-      if (alive.current) {
-        setHistory((previous) =>
-          boundedHistory([
-            {
-              id: id(),
-              requestId: current.id,
-              name: current.name,
-              method: current.method,
-              url: current.url,
-              time: new Date().toLocaleTimeString(),
-              response: value,
-            },
-            ...previous,
-          ]),
-        );
-        setResponses((previous) =>
-          Object.fromEntries([
-            ...Object.entries(previous)
-              .filter(([key]) => key !== current.id)
-              .slice(-3),
-            [current.id, value],
-          ]),
-        );
-      }
-    } catch (error) {
-      if (alive.current) setRequestError(String(error));
-    } finally {
-      operation.current = null;
-      if (alive.current) setRunning(false);
-    }
   };
   const importFile = async () => {
     try {
@@ -440,29 +308,8 @@ export default function ApiWorkspace({
         aria-labelledby="api-requests-tab"
         hidden={sidebarTab !== "requests"}
       >
-        <div className="api-sidebar-tools"><div className="api-request-search">
-          <Search size={14} aria-hidden="true" />
-          <input
-            ref={requestSearchInput}
-            aria-label="Search requests"
-            placeholder="Search requests…"
-            value={requestSearch}
-            onChange={(event) => setRequestSearch(event.target.value)}
-          />
-          {requestSearch && (
-            <button
-              type="button"
-              aria-label="Clear request search"
-              title="Clear request search"
-              onClick={() => {
-                setRequestSearch("");
-                requestSearchInput.current?.focus();
-              }}
-            >
-              <X size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        <div className="api-sidebar-tools"><SearchField className="api-request-search" label="Search requests"
+          placeholder="Search requests…" value={requestSearch} onValueChange={setRequestSearch} clearLabel="Clear request search" />
         <div
           className={`service-subheading api-request-heading ${dropFolder === "" ? "request-folder-drop" : ""}`}
           data-request-folder=""
@@ -718,20 +565,8 @@ export default function ApiWorkspace({
                           moved: false,
                         };
                       }}
-                      onPointerMove={(event) => {
-                        dragHandlers.current.move(event.nativeEvent);
-                      }}
-                      onPointerUp={(event) => {
-                        dragHandlers.current.finish(event.nativeEvent);
-                      }}
-                      onPointerCancel={() => {
-                        pointerDrag.current = null;
-                        setDropFolder(null);
-                      }}
-                      onLostPointerCapture={() => {
-                        pointerDrag.current = null;
-                        setDropFolder(null);
-                      }}
+                      onPointerCancel={dragInteraction.cancel}
+                      onLostPointerCapture={dragInteraction.cancel}
                       onDragStart={(event) => {
                         draggedRequest.current = request.id;
                         event.dataTransfer.effectAllowed = "move";
@@ -1030,9 +865,7 @@ export default function ApiWorkspace({
               {running && (
                 <button
                   onClick={() =>
-                    void nativeTool("cancel_operation", {
-                      operationId: operation.current,
-                    }).catch((error) => onError(String(error)))
+                    void cancel().catch((error) => onError(String(error)))
                   }
                 >
                   Cancel
@@ -1340,4 +1173,4 @@ export default function ApiWorkspace({
       )}
     </ToolLayout>
   );
-}
+});

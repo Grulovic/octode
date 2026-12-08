@@ -1,3 +1,4 @@
+import * as fileTreeChanges from "./hooks/useFileTreeChanges";
 import type { Editor } from "@tiptap/core";
 // @vitest-environment jsdom
 import { act } from "react";
@@ -887,6 +888,15 @@ describe("browser sandbox workflows", () => {
     ).toBeNull();
     await click(".database-table-list .service-list-item");
     await waitFor(() => document.querySelector(".data-grid td"));
+    const metadataCalls = () => native.mock.calls.filter(([command]) => command === "database_metadata").length;
+    const beforeSort = metadataCalls();
+    await click(".data-grid th button");
+    await waitFor(() => document.querySelector(".data-grid td"));
+    expect(metadataCalls()).toBe(beforeSort);
+    const load = [...document.querySelectorAll<HTMLButtonElement>("button")].find(button => button.textContent === "Load rows")!;
+    await act(async () => load.click());
+    await waitFor(() => metadataCalls() > beforeSort);
+    expect(metadataCalls()).toBe(beforeSort + 1);
     await act(async () =>
       document
         .querySelectorAll(".data-grid td")[1]
@@ -3064,6 +3074,7 @@ it("opens Stickies and Vault with Cmd/Ctrl+6/8 in rail order from home, projects
   for (const modifiers of [{ metaKey: true }, { ctrlKey: true }]) {
     await click('[aria-label="Notes"]');
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "6", ...modifiers, bubbles: true, cancelable: true })));
+    await waitFor(() => document.querySelector('.stickies-workspace'));
     expect(document.querySelector('.stickies-workspace')).not.toBeNull();
     expect(document.querySelector('.rail [aria-label="Stickies"]')?.classList.contains("active")).toBe(true);
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "8", ...modifiers, bubbles: true, cancelable: true })));
@@ -3204,4 +3215,16 @@ it("remembers pinned tab order, keeps dragging inside groups and drops missing p
   await click('[aria-label="Unpin c.ts"]');
   expect(order()).toEqual([paths[1], paths[2], paths[0]]);
   expect(document.querySelector('[aria-label="Close c.ts"]')).not.toBeNull();
+});
+
+
+it("does not rerender the file tree on further typing in an already-dirty file", async () => {
+  const tree = vi.spyOn(fileTreeChanges, "useFileTreeChanges");
+  await enterCode();
+  await click('.file-tree button[title$="README.md"]');
+  await type("textarea", "# First dirty version\n");
+  const rendered = tree.mock.calls.length;
+  await type("textarea", "# More typing in the same dirty file\n");
+  expect(tree.mock.calls.length).toBe(rendered);
+  expect(document.querySelector<HTMLTextAreaElement>("textarea")?.value).toContain("More typing");
 });

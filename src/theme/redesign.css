@@ -127,8 +127,6 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .service-empty p { font: var(--oc-text-body); color: var(--oc-muted); }
 .empty-state-icon { display: flex; flex-shrink: 0; width: 48px; height: 48px; margin: 0 auto var(--oc-space-6); align-items: center; justify-content: center; border: 1px solid var(--oc-border-strong); background: var(--oc-surface); color: var(--oc-accent); border-radius: var(--oc-radius-dialog); }
 .app-shell .api-sidebar-tabs { margin: -8px -8px 0; }
-.app-shell .api-request-search, .app-shell .database-table-search { height: 40px; margin: 0 -8px; padding: 0 var(--oc-space-5); gap: var(--oc-space-3); border-bottom: 1px solid var(--oc-border); }
-.app-shell .service-tool :is(.api-request-search,.database-table-search) > input { background: transparent; border: 0; padding: 0; height: var(--oc-control); flex: 1; }
 .app-shell .api-request-heading { height: var(--oc-tabstrip-h); min-height: var(--oc-tabstrip-h); margin: 0 -8px var(--oc-space-3); padding: 0 var(--oc-space-4); }
 .app-shell .folder-heading { min-height: var(--oc-row-tree); margin: 0; }
 .app-shell .folder-name-button { height: var(--oc-row-tree); font: var(--oc-text-label); letter-spacing: .3px; text-transform: uppercase; color: var(--oc-muted); }
@@ -340,7 +338,6 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .tool-changes-review > footer button { height: var(--oc-control-dialog); }
 @media (max-width: 1000px) { .app-shell .connection-header { flex-wrap: wrap; gap: var(--oc-space-5); } }
 .app-shell .api-sidebar-tools { display: flex; align-items: center; gap: var(--oc-space-4); padding: var(--oc-space-4); margin: 0 -8px var(--oc-space-4); border-bottom: 1px solid var(--oc-border); }
-.app-shell .api-sidebar-tools .api-request-search { flex: 1; min-width: 0; height: var(--oc-control); margin: 0; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); background: var(--oc-panel); }
 .app-shell .api-sidebar-tools .api-request-heading { margin: 0; padding: 0; border: 0; height: var(--oc-control); min-height: var(--oc-control); gap: var(--oc-space-2); }
 .app-shell .api-sidebar-tools .api-request-actions-spacer { display: none; }
 .app-shell .database-connection-back { font-weight: 600; }
@@ -418,9 +415,6 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
   margin-top: 3px;
 }
 
-/* Focus the entire composite search control, not its inner text field. */
-.app-shell .service-tool :is(.api-request-search,.database-table-search) > input:focus-visible { outline: none; box-shadow: none; }
-.app-shell :is(.api-request-search,.database-table-search):focus-within { outline: 1px solid var(--oc-accent); outline-offset: -1px; box-shadow: var(--oc-focus-ring); }
 .app-shell .service-api .folder-heading .folder-edit, .app-shell .service-api .folder-heading .folder-delete { display: none; opacity: 1; pointer-events: auto; }
 .app-shell .service-api .folder-heading:hover :is(.folder-edit,.folder-delete), .app-shell .service-api .folder-heading:focus-within :is(.folder-edit,.folder-delete) { display: inline-flex; }
 .app-shell .service-api .folder-heading :is(.folder-edit,.folder-delete) svg { width: 16px; height: 16px; }

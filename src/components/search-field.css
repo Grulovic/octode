@@ -1,0 +1,15 @@
+/* Component-owned foundation. Geometry variants retain the established tool layout. */
+.composite-search { display: flex; align-items: center; color: var(--oc-muted); }
+.composite-search > svg { flex-shrink: 0; }
+.composite-search > input { flex: 1; min-width: 0; border: 0; background: transparent; }
+.service-tool .composite-search { gap: 8px; height: 36px; margin: 0 -10px; padding: 0 13px; border-bottom: 1px solid var(--oc-border); }
+.service-tool .database-table-search { margin: -8px -10px 5px; }
+.service-tool .composite-search > input { width: 100%; padding: 0; border-radius: 0; font-size: 11px; }
+.service-tool .composite-search:focus-within { border-bottom-color: var(--oc-accent); }
+.service-tool .composite-search > button { display: flex; align-items: center; justify-content: center; flex: 0 0 22px; width: 22px; height: 24px; padding: 0; color: var(--oc-muted); }
+.service-tool .composite-search > button:hover { color: var(--oc-accent); }
+.app-shell .service-tool .composite-search { height: 40px; margin: 0 -8px; padding: 0 var(--oc-space-5); gap: var(--oc-space-3); }
+.app-shell .service-tool .composite-search > input { padding: 0; height: var(--oc-control); }
+.app-shell .api-sidebar-tools .api-request-search { flex: 1; min-width: 0; height: var(--oc-control); margin: 0; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); background: var(--oc-panel); }
+.app-shell :is(.service-tool,.notes-workspace) .composite-search > input:is(:focus,:focus-visible) { outline: none; outline-offset: 0; box-shadow: none; border: 0; background: transparent; }
+.app-shell .service-tool .composite-search:focus-within { outline: 1px solid var(--oc-accent); outline-offset: -1px; box-shadow: var(--oc-focus-ring); }

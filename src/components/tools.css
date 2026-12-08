@@ -1782,32 +1782,6 @@ fieldset.service-form-grid {
   gap: 10px;
 }
 
-.database-table-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: -8px -10px 5px;
-  padding: 0 13px;
-  height: 36px;
-  border-bottom: 1px solid var(--oc-border);
-  color: var(--oc-muted);
-}
-.service-tool .database-table-search > input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 11px;
-}
-.database-table-search:focus-within {
-  border-bottom-color: var(--oc-accent);
-}
-.database-table-search > svg {
-  flex-shrink: 0;
-}
 .database-table-search-empty {
   padding: 10px 4px;
   color: var(--oc-muted);
@@ -1845,59 +1819,7 @@ fieldset.service-form-grid {
   white-space: nowrap;
 }
 
-.database-table-search > .database-search-clear {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 24px;
-  padding: 0;
-  color: var(--oc-muted);
-}
-.database-table-search > .database-search-clear:hover {
-  color: var(--oc-accent);
-}
 
-.api-request-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  margin: 0 -10px;
-  padding: 0 13px;
-  border-bottom: 1px solid var(--oc-border);
-  color: var(--oc-muted);
-}
-.service-tool .api-request-search > input {
-  flex: 1;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  font-size: 11px;
-}
-.api-request-search > svg {
-  flex-shrink: 0;
-}
-.api-request-search:focus-within {
-  border-bottom-color: var(--oc-accent);
-}
-.api-request-search > button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 22px;
-  width: 22px;
-  height: 24px;
-  padding: 0;
-  color: var(--oc-muted);
-}
-.api-request-search > button:hover {
-  color: var(--oc-accent);
-}
 .api-request-search-empty {
   padding: 10px 4px;
   color: var(--oc-muted);

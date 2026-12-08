@@ -1,6 +1,7 @@
+import { callNative } from "./nativeCommands";
 import { createSymbolTargeting, type NavigationContext } from "./symbolTargeting";
 import type { Project } from "../types";
-import { desktop, invoke, listDirectory, readFile } from "./bridge";
+import { desktop, listDirectory, readFile } from "./bridge";
 export interface SearchEntry {
   path: string;
   relative: string;
@@ -42,7 +43,7 @@ export const cachedSearchIndex = (project: Project) =>
 export async function loadSearchIndex(project: Project): Promise<SearchIndex> {
   let index: SearchIndex;
   if (desktop)
-    index = await invoke("search_everywhere_index", { projectId: project.id });
+    index = await callNative("search_everywhere_index", { projectId: project.id });
   else {
     const entries: SearchEntry[] = [];
     const visit = async (directory: string, root: string) => {

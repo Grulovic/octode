@@ -1,3 +1,4 @@
+import { requireNativeCommand } from "./nativeCommands";
 import type { StickyBoard } from "./stickies";
 import { mcpReviewMessage } from "./mcpReview";
 import { Channel } from "@tauri-apps/api/core";
@@ -43,7 +44,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
   };
   const invoke = async <T = unknown>(command: string, arguments_: Record<string, unknown>): Promise<T> => {
     await authorize();
-    return nativeInvoke<T>(command, arguments_);
+    return nativeInvoke<T>(requireNativeCommand(command), arguments_);
   };
   await authorize();
   const source = async <T extends ToolDocument>(tool: SavedTool) => {

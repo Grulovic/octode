@@ -78,7 +78,7 @@ export function csvInserts(
   if (!selected.length || new Set(selected).size !== selected.length)
     throw new Error("Map each destination column at most once.");
   return rows.slice(1).map((row) => ({
-    kind: "insert",
+    kind: "insert" as const,
     original: {},
     values: Object.fromEntries(
       mapping.flatMap((column, index) =>

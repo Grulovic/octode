@@ -1,6 +1,6 @@
+import { callTool } from "../lib/nativeCommands";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Channel } from "@tauri-apps/api/core";
-import { nativeTool } from "../lib/toolsBridge";
 export interface TransferJob {
   id: string;
   session: string;
@@ -34,7 +34,7 @@ export function useTransfers(onComplete: () => void) {
     const progress = new Channel<{ bytes: number; total: number | null }>();
     progress.onmessage = (value) => update(job.id, value);
     try {
-      const bytes = await nativeTool<number>("sftp_transfer", {
+      const bytes = await callTool("sftp_transfer", {
         id: job.session,
         request: {
           operationId: job.id,
@@ -62,7 +62,7 @@ export function useTransfers(onComplete: () => void) {
       alive.current = false;
       pending.current = [];
       if (active.current)
-        void nativeTool("cancel_operation", {
+        void callTool("cancel_operation", {
           operationId: active.current.id,
         }).catch(() => {});
     };
@@ -93,7 +93,7 @@ export function useTransfers(onComplete: () => void) {
     pending.current = pending.current.filter((job) => job.id !== id);
     if (active.current?.id === id) {
       active.current.status = "cancelled";
-      void nativeTool("cancel_operation", { operationId: id }).catch(() => {});
+      void callTool("cancel_operation", { operationId: id }).catch(() => {});
     }
     update(id, { status: "cancelled" });
   }, []);

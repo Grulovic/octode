@@ -1,3 +1,8 @@
+import { callNative } from "../lib/nativeCommands";
+import { useGitHistory } from "../hooks/useGitHistory";
+import { useAsyncAction } from "../hooks/useAsyncAction";
+import { useEventCallback } from "../hooks/useEventCallback";
+import GitHistoryRow from "./GitHistoryRow";
 import { watchProjectFiles } from "../lib/fileNotifications";
 import GitBranchMenu, { type GitMenuAction } from "./GitBranchMenu";
 import { createPortal } from "react-dom";
@@ -7,7 +12,6 @@ import PanelResize, { usePanelSize } from "./PanelResize";
 import FileIcon from "./FileIcon";
 import GitCommitFiles from "./GitCommitFiles";
 import { useGitStaging } from "../hooks/useGitStaging";
-import { commitGraphRows } from "../lib/gitGraph";
 import GitDiffHunk from "./DeferredGitDiffHunk";
 import GitRawDiff from "./GitRawDiff";
 import { parseCommitDiff, type CommitDiffFile } from "../lib/gitDiff";
@@ -21,7 +25,7 @@ import {
   useState,
 } from "react";
 import { GitBranch, Plus, RefreshCw, Download, Upload, X, RotateCcw, ArrowRight, ChevronDown, ChevronRight, AlertTriangle } from "./DesignIcons";
-import { desktop, invoke, listDirectory } from "../lib/bridge";
+import { desktop, listDirectory } from "../lib/bridge";
 import { registerTabCloser } from "../lib/closeTab";
 import { confirmAction, EmptyTool } from "./ToolLayout";
 import type { GitEntry, GitSnapshot, GitConflict, GitCommit, GitComparison, GitHistoryPage } from "../devTypes";
@@ -58,7 +62,6 @@ type ComparisonView = GitComparison & {
   incoming: GitHistoryPage;
   outgoing: GitHistoryPage;
 };
-type HistoryView = GitHistoryPage & { head: string; query: string };
 
 const isStaged = (entry: GitEntry) => entry.index !== " " && entry.index !== "?";
 const isUnstaged = (entry: GitEntry) => entry.worktree !== " " || entry.index === "?";
@@ -159,7 +162,6 @@ export default function GitPanel({
     data: GitConflict;
   } | null>(null);
   const [comparison, setComparison] = useState<ComparisonView | null>(null);
-  const [historySource, setHistorySource] = useState<{ name: string; head: string } | null>(null);
   const [commitSelection, setCommitSelection] = useState<{ hash: string; item?: GitCommit; text: string; diff: ReturnType<typeof parseCommitDiff> } | null>(null);
   const inspectedPaths = useMemo(() => commitSelection?.diff.files.map((file) => file.path) ?? [], [commitSelection]);
   const repositoryRef = useRef<HTMLElement>(null);
@@ -168,8 +170,8 @@ export default function GitPanel({
   const [repositoryHeight, setRepositoryHeight] = usePanelSize(`octode-layout:git:${project.id}:history-height`, 300);
   const [branchesWidth, setBranchesWidth] = usePanelSize(`octode-layout:git:${project.id}:branches-width`, 190);
   const [detailsWidth, setDetailsWidth] = usePanelSize(`octode-layout:git:${project.id}:details-width`, 240);
-  const [historyQuery, setHistoryQuery] = useState("");
-  const [historyView, setHistoryView] = useState<HistoryView | null>(null);
+  const { historySource, setHistorySource, historyQuery, setHistoryQuery, setHistoryView,
+    currentHistory, historyCommits, hasOlderCommits, graph, readHistory, loadHistory } = useGitHistory(project.id, root, state, (title, job) => task(title, job));
   const mounted = useRef(true);
   const working = useRef(false);
   const epoch = useRef(0);
@@ -187,7 +189,7 @@ export default function GitPanel({
     const version = ++epoch.current;
     if (!desktop) return;
     try {
-      const snapshot = await invoke<GitSnapshot>("git_snapshot", {
+      const snapshot = await callNative("git_snapshot", {
         projectId: project.id,
         root,
       });
@@ -261,30 +263,16 @@ export default function GitPanel({
     return () => { disposed = true; stop(); clearTimeout(timer); window.removeEventListener("focus", schedule); document.removeEventListener("visibilitychange", schedule); };
   }, [visible, branchVisible, revision, refresh, project]);
 
-  const task = async (failureTitle: string, job: () => Promise<void>) => {
-    if (working.current) return;
-    working.current = true;
-    setBusy(true);
-    onBusy(true);
-    setMessage("");
-    setActionError(null);
-    try {
-      await job();
-    } catch (reason) {
-      if (mounted.current) {
-        if (!visible) onActionError?.(`${failureTitle}: ${reason instanceof Error ? reason.message : String(reason)}`);
-        setActionError({
-          title: failureTitle,
-          detail: reason instanceof Error ? reason.message : String(reason),
-        });
-      }
-    } finally {
-      await refresh();
-      working.current = false;
-      onBusy(false);
-      if (mounted.current) setBusy(false);
-    }
-  };
+  const actions = useAsyncAction({ lock: working, onBusy: value => { setBusy(value); onBusy(value); }, onDispose: () => onBusy(false) });
+  const task = (failureTitle: string, job: () => Promise<void>) => actions.run(job, {
+    start: () => { setMessage(""); setActionError(null); },
+    error: reason => {
+      const detail = reason instanceof Error ? reason.message : String(reason);
+      if (!visible) onActionError?.(`${failureTitle}: ${detail}`);
+      setActionError({ title: failureTitle, detail });
+    },
+    settled: refresh,
+  });
   const tracking = state?.tracking;
   const syncRemote = tracking?.remote || remote;
   const syncRef = tracking?.remoteRef ?? "";
@@ -306,7 +294,7 @@ export default function GitPanel({
       if (!(await beforeAction()))
         throw new Error("Save or resolve Code conflicts before changing Git.");
       if (action === "rollback") {
-        const data = await invoke<{ patch: string }>("git_hunks", {
+        const data = await callNative("git_hunks", {
           projectId: project.id,
           root,
           path,
@@ -364,7 +352,7 @@ export default function GitPanel({
       if (startingOperation) showOperation();
       let result: string;
       try {
-        result = await invoke<string>("git_action", {
+        result = await callNative("git_action", {
           projectId: project.id,
           root,
           request: {
@@ -428,7 +416,7 @@ export default function GitPanel({
       setPushPrompt(false);
       if (!(await beforeAction()))
         throw new Error("Save or resolve Code conflicts before changing Git.");
-      await invoke<string>("git_action", {
+      await callNative("git_action", {
         projectId: project.id,
         root,
         request: {
@@ -443,7 +431,7 @@ export default function GitPanel({
       });
       setMessage("Committed locally. Pushing…");
       try {
-        const committed = await invoke<GitSnapshot>("git_snapshot", {
+        const committed = await callNative("git_snapshot", {
           projectId: project.id,
           root,
         });
@@ -451,7 +439,7 @@ export default function GitPanel({
           throw new Error(
             "The active branch changed. Review it before pushing.",
           );
-        await invoke<string>("git_action", {
+        await callNative("git_action", {
           projectId: project.id,
           root,
           request: {
@@ -480,12 +468,7 @@ export default function GitPanel({
         throw new Error(
           "Resolve Code save conflicts before reviewing the disk diff.",
         );
-      const data = await invoke<{
-        patch: string;
-        header: string;
-        hunks: string[];
-        supported: boolean;
-      }>("git_hunks", {
+      const data = await callNative("git_hunks", {
         projectId: project.id,
         root,
         path: entry.path,
@@ -514,7 +497,7 @@ export default function GitPanel({
       if (!view || !state || !chosenHunks.length) return;
       if (!(await beforeAction()))
         throw new Error("Resolve failed Code saves first.");
-      await invoke("git_apply_hunks", {
+      await callNative("git_apply_hunks", {
         projectId: project.id,
         root,
         request: {
@@ -530,31 +513,9 @@ export default function GitPanel({
       setChosenHunks([]);
       await onChanged();
     });
-  const readHistory = (head: string, exclude: string | null, offset: number, query: string) =>
-    invoke<GitHistoryPage>("git_history", { projectId: project.id, root, head, exclude, offset, query });
-  const historyHead = historySource?.head ?? state?.head;
-  const currentHistory = historyView?.head === historyHead ? historyView : null;
-  const historyCommits = currentHistory?.commits ?? state?.history ?? [];
-  const hasOlderCommits = currentHistory?.hasMore ?? state?.historyHasMore;
-  const graph = useMemo(() => commitGraphRows(historyCommits, !!currentHistory?.query), [historyCommits, currentHistory?.query]);
-  const loadHistory = (query: string, append = false) =>
-    task("Couldn’t load history", async () => {
-      if (!historyHead) return;
-      if (!query && !append && !historySource) {
-        setHistoryView(null);
-        return;
-      }
-      const page = await readHistory(historyHead, null, append ? historyCommits.length : 0, query);
-      setHistoryView({
-        head: historyHead,
-        query,
-        commits: append ? [...historyCommits, ...page.commits] : page.commits,
-        hasMore: page.hasMore,
-      });
-    });
   const openComparison = (target: CompareTarget) =>
     task("Couldn’t compare branches", async () => {
-      const data = await invoke<GitComparison>("git_compare", { projectId: project.id, root, ...target });
+      const data = await callNative("git_compare", { projectId: project.id, root, ...target });
       const empty = { commits: [], hasMore: false };
       const [incoming, outgoing] = await Promise.all([
         data.behind ? readHistory(data.targetHead, data.baseHead, 0, "") : empty,
@@ -569,7 +530,7 @@ export default function GitPanel({
     task("Couldn’t load the branch diff", async () => {
       if (!comparison) return;
       const { baseHead, targetHead, name, baseBranch } = comparison;
-      const text = await invoke<string>("git_compare_diff", { projectId: project.id, root, baseHead, targetHead });
+      const text = await callNative("git_compare_diff", { projectId: project.id, root, baseHead, targetHead });
       setView({ path: `${baseBranch} → ${name}`, text, staged: false, compared: true, commitDiff: parseCommitDiff(text) });
     });
   const loadComparisonPage = (direction: "incoming" | "outgoing") =>
@@ -588,26 +549,15 @@ export default function GitPanel({
         [direction]: { commits: [...existing, ...page.commits], hasMore: page.hasMore },
       });
     });
+  const inspectHistoryCommit = useEventCallback((hash: string, item: GitCommit) => { void inspectCommit(hash, item); });
   const renderCommit = (item: GitCommit, withGraph = false) => (
-    <button
-      className="git-history"
-      aria-pressed={commitSelection?.hash === item.hash}
-      key={item.hash}
-      disabled={busy}
-      onClick={() => void inspectCommit(item.hash, item)}
-    >
-      <svg className="git-commit-graph" preserveAspectRatio="none" width={withGraph ? graph.width : 20} height="30" aria-hidden="true" viewBox={`0 0 ${withGraph ? graph.width : 20} 30`}>
-        {withGraph && graph.rows.get(item.hash)?.paths.map((path, index) => <path key={index} d={path} />)}
-        <circle cx={withGraph ? graph.rows.get(item.hash)?.x ?? 10 : 10} cy="15" r="3.5" />
-      </svg>
-      <strong>{item.subject}{item.references && <span className="git-commit-refs">{item.references}</span>}</strong>
-      <code>{item.hash.slice(0, 8)}</code>
-      <small>{item.author} · {item.date.slice(0, 10)}</small>
-    </button>
+    <GitHistoryRow key={item.hash} item={item} graph={withGraph ? graph : undefined}
+      selected={commitSelection?.hash === item.hash} disabled={busy}
+      onInspect={inspectHistoryCommit} />
   );
   const inspectCommit = (hash: string, item?: GitCommit) =>
     task("Couldn’t open the commit", async () => {
-      const text = await invoke<string>("git_show_commit", {
+      const text = await callNative("git_show_commit", {
         projectId: project.id,
         root,
         hash,
@@ -619,7 +569,7 @@ export default function GitPanel({
     });
   const inspectStash = (stash: NonNullable<GitSnapshot["stashes"]>[number]) =>
     task("Couldn’t open the stash", async () => {
-      const text = await invoke<string>("git_show_stash", {
+      const text = await callNative("git_show_stash", {
         projectId: project.id, root, hash: stash.hash,
       });
       setMerge(null);
@@ -634,7 +584,7 @@ export default function GitPanel({
         throw new Error(
           "Resolve Code save conflicts before opening this merge.",
         );
-      const data = await invoke<GitConflict>("git_conflict", {
+      const data = await callNative("git_conflict", {
         projectId: project.id,
         root,
         path: entry.path,
@@ -666,7 +616,7 @@ export default function GitPanel({
     setHistoryQuery("");
     if (kind === "local" && name === state?.branch) { setHistorySource(null); setHistoryView(null); }
     else void task("Couldn’t load branch history", async () => {
-      const data = await invoke<GitComparison>("git_compare", { projectId: project.id, root, kind, name });
+      const data = await callNative("git_compare", { projectId: project.id, root, kind, name });
       const page = await readHistory(data.targetHead, null, 0, "");
       setHistorySource({ name, head: data.targetHead });
       setHistoryView({ ...page, head: data.targetHead, query: "" });

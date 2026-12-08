@@ -1,4 +1,5 @@
-import { desktop, invoke } from "./bridge";
+import { callNative } from "./nativeCommands";
+import { desktop } from "./bridge";
 
 export interface McpStatus {
   enabled: boolean;
@@ -13,8 +14,8 @@ export interface McpStatus {
 }
 
 export const mcpDesktop = desktop;
-export const mcpStatus = () => invoke<McpStatus>("mcp_status");
-export const connectCodex = () => invoke<McpStatus>("mcp_connect_codex");
-export const disconnectCodex = () => invoke<McpStatus>("mcp_disconnect_codex");
-export const testCodex = () => invoke<McpStatus>("mcp_test_codex");
-export const setMcpAccess = (allowActions: boolean, allowSecrets: boolean) => invoke<McpStatus>("mcp_set_access", { allowActions, allowSecrets });
+export const mcpStatus = () => callNative("mcp_status", {});
+export const connectCodex = () => callNative("mcp_connect_codex", {});
+export const disconnectCodex = () => callNative("mcp_disconnect_codex", {});
+export const testCodex = () => callNative("mcp_test_codex", {});
+export const setMcpAccess = (allowActions: boolean, allowSecrets: boolean) => callNative("mcp_set_access", { allowActions, allowSecrets });

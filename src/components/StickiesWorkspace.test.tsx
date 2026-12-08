@@ -6,8 +6,8 @@ import { StickiesProvider, useStickies } from "./StickiesWorkspace";
 import * as stickies from "../lib/stickies";
 import { createWorkspaceRuntime } from "../lib/workspaceRegistry";
 import { waitForPendingToolSaves } from "../lib/toolSaves";
-vi.mock("./NotesWorkspace", () => ({ useNotes: () => ({ visible: false, setVisible: vi.fn() }) }));
-vi.mock("./VaultProvider", () => ({ useVaults: () => ({ visible: false, setVisible: vi.fn() }) }));
+vi.mock("./NotesProvider", () => ({ useNotesVisibility: () => ({ visible: false, setVisible: vi.fn() }) }));
+vi.mock("./VaultProvider", () => ({ useVaultVisibility: () => ({ visible: false, setVisible: vi.fn() }) }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 it("starts clean, retains failed saves and flushes edits made during a pending save", async () => {
   localStorage.clear();

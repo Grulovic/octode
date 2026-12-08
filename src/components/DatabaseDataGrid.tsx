@@ -1,3 +1,4 @@
+import { callTool } from "../lib/nativeCommands";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { Fragment, lazy, Suspense, useCallback, useLayoutEffect, useEffect, useId, useMemo, useRef, useState } from "react";
 import { X, Check, Copy, Plus, Trash2, RotateCcw } from "./DesignIcons";
@@ -6,7 +7,6 @@ import DatabaseDatePicker from "./DatabaseDatePicker";
 import { cellDateKind, type CellDateKind } from "../lib/databaseDate";
 import { resultCsv } from "../lib/export";
 import { copyTextToClipboard } from "../lib/clipboard";
-import { nativeTool } from "../lib/toolsBridge";
 import {
   cellJson,
   cellEditReason,
@@ -345,7 +345,7 @@ export default function DatabaseDataGrid({
   const reviewBatch = async () => {
     if (!session || !changes.length || working.current || edit) return;
     working.current = true; setBusy(true); setError("");
-    try { setPlan(await nativeTool<RowPlan>("database_row_plan", { id: session, request: { schema, table, changes: requestChanges(changes) } })); }
+    try { setPlan(await callTool("database_row_plan", { id: session, request: { schema, table, changes: requestChanges(changes) } })); }
     catch (reason) { setError(String(reason)); }
     finally { working.current = false; setBusy(false); }
   };
@@ -354,11 +354,11 @@ export default function DatabaseDataGrid({
     working.current = true; setBusy(true); setError("");
     const snapshot = changes, payload = requestChanges(snapshot);
     try {
-      const reviewed = await nativeTool<RowPlan>("database_row_plan", { id: session, request: { schema, table, changes: payload } });
+      const reviewed = await callTool("database_row_plan", { id: session, request: { schema, table, changes: payload } });
       setPlan(reviewed);
       const counts = ["insert", "update-cells", "delete"].map((kind) => `${snapshot.filter((item) => item.kind === kind).length} ${kind === "update-cells" ? "update" : kind}(s)`).join(", ");
       if (!(await confirmAction(`Apply ${counts} to ${schema}.${table}? All queued changes use one transaction and check original values.`, "Apply changes"))) return;
-      await nativeTool("database_apply_rows", { id: session, request: { schema, table, changes: payload, reviewed } });
+      await callTool("database_apply_rows", { id: session, request: { schema, table, changes: payload, reviewed } });
       setChanges([]); setPlan(null); callbacks.current.onDirty(false);
       try { await onApplied(); } catch (reason) { setError(`Changes saved, but rows could not refresh: ${String(reason)}`); }
     } catch (reason) { setError(String(reason)); setPlan(null); }

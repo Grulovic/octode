@@ -119,6 +119,12 @@ export default function EditorPane({
       acceptSuggestionOnEnter: "off",
     });
     editor.current = instance;
+    // Lazy tool switches can mount before their flex surface has its final size.
+    // Re-measure after layout, including when reusing a retained Notes model.
+    const initialLayout = requestAnimationFrame(() => {
+      instance.layout();
+      instance.render(true);
+    });
     const readyCleanup = latest.current.onReady?.(instance);
     const unregisterCase = registerCaseEditor(() => {
       if (
@@ -313,6 +319,7 @@ export default function EditorPane({
       },
     });
     return () => {
+      cancelAnimationFrame(initialLayout);
       window.removeEventListener("octode-editor-settings", settings);
       readyCleanup?.();
       editor.current = null;

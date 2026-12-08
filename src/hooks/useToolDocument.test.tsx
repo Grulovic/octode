@@ -189,3 +189,36 @@ it("waits for every queued layout save and keeps request edits made during those
   expect(hook.savedDocument.requests.map((request) => request.name)).toEqual(["A", "B"]);
   expect(hook.document.requests.find((request) => request.id === a.id)?.body).toBe("unsaved");
 });
+
+it("keeps live drafts when project metadata and fallback callback identities change", async () => {
+  function Scope({ name }: { name: string }) {
+    hook = useToolDocument({ ...previewProject, name }, "api", () => apiDocument(), error, dirty);
+    return null;
+  }
+  await act(async () => root.render(<Scope name="Before" />));
+  await act(async () => hook.setDocument(previous => ({ ...previous, requests: [{ ...apiRequest(), name: "Keep draft" }] })));
+  await act(async () => root.render(<Scope name="Renamed" />));
+  expect(bridge.loadTool).toHaveBeenCalledTimes(1);
+  expect(hook.document.requests[0].name).toBe("Keep draft");
+  expect(hook.dirty).toBe(true);
+});
+
+it("does not publish a clean transition between dirty edits and ignores an old scope's save result", async () => {
+  function Scope({ id }: { id: string }) { hook = useToolDocument({ ...previewProject, id }, "api", apiDocument, error, dirty); return null; }
+  let finish!: (value: any) => void;
+  vi.spyOn(bridge, "saveTool").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  await act(async () => root.render(<Scope id="first" />));
+  await act(async () => hook.setDocument(previous => ({ ...previous, requests: [apiRequest()] })));
+  dirty.mockClear();
+  await act(async () => hook.setDocument(previous => ({ ...previous, requests: previous.requests.map(request => ({ ...request, name: "Still dirty" })) })));
+  expect(dirty.mock.calls.some(([value]) => value === false)).toBe(false);
+  const snapshot = hook.document;
+  let pending!: Promise<boolean>;
+  await act(async () => { pending = hook.save(); });
+  await act(async () => root.render(<Scope id="second" />));
+  expect(hook.document.requests).toEqual([]);
+  await act(async () => { finish(snapshot); expect(await pending).toBe(true); });
+  expect(hook.document.requests).toEqual([]);
+  expect(hook.dirty).toBe(false);
+  expect(hook.saving).toBe(false);
+});

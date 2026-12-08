@@ -1,6 +1,7 @@
+import { callNative } from "./nativeCommands";
 import type { JSONContent } from "@tiptap/core";
 import { projectColor } from "./projectColors";
-import { desktop, invoke } from "./bridge";
+import { desktop } from "./bridge";
 export interface StickyTag { id: string; name: string; color: string }
 export interface StickyItem { id: string; text: string; content?: JSONContent; tagId: string; depth: number }
 export interface StickyNote { id: string; title: string; color: string; width?: number; items: StickyItem[] }
@@ -33,9 +34,9 @@ export function indentItem(items: StickyItem[], id: string, change: number) {
   while (end < items.length && items[end].depth > items[at].depth) end++;
   return normalizeDepths(items.map((item, index) => index >= at && index < end ? { ...item, depth: Math.min(6, item.depth + depth - items[at].depth) } : item));
 }
-export const loadStickies = () => desktop ? invoke<StickyBoard | null>("load_stickies") : Promise.resolve(JSON.parse(localStorage.getItem("octode-preview-stickies") ?? "null") as StickyBoard | null);
+export const loadStickies = () => desktop ? callNative("load_stickies", {}) : Promise.resolve(JSON.parse(localStorage.getItem("octode-preview-stickies") ?? "null") as StickyBoard | null);
 export async function saveStickies(board: StickyBoard, expected: StickyBoard | null) {
-  if (desktop) await invoke("save_stickies", { board, expected });
+  if (desktop) await callNative("save_stickies", { board, expected });
   else localStorage.setItem("octode-preview-stickies", JSON.stringify(board));
 }
 

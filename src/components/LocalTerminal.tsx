@@ -1,8 +1,7 @@
-import { installTerminalRenderer } from "../lib/terminalRenderer";
+import { installTerminalPresentation } from "../lib/terminalPresentation";
+import { findTerminalMatch, type TerminalMatch } from "../lib/terminalSearch";
 import { decodeTerminalOutput } from "../lib/terminalOutput";
-import { registerSelectAll } from "../lib/selectAll";
 import { registerMcpTerminal } from "../lib/mcpState";
-import { installTerminalLinks } from "../lib/terminalLinks";
 import { HOME_TERMINAL_ID } from "../lib/terminalHome";
 import { useTerminalActivity } from "../hooks/useTerminalActivity";
 import { monoFont } from "../theme/palette";
@@ -11,10 +10,10 @@ import {
   quoteTerminalPaths,
 } from "../lib/terminalDrop";
 import { validateTerminalCommand } from "../lib/terminalCommand";
-import { currentTerminalTheme, watchTerminalTheme } from "../theme/terminalAppearance";
+import { currentTerminalTheme } from "../theme/terminalAppearance";
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { Terminal } from "@xterm/xterm";
-import { FitAddon } from "@xterm/addon-fit";
+import type { FitAddon } from "@xterm/addon-fit";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { desktop } from "../lib/bridge";
 import type { Project } from "../types";
@@ -57,11 +56,7 @@ export default function LocalTerminal({
   const termRef = useRef<Terminal | null>(null);
   const [search, setSearch] = useState("");
   const [searchStatus, setSearchStatus] = useState("");
-  const lastMatch = useRef<{
-    query: string;
-    row: number;
-    column: number;
-  } | null>(null);
+  const lastMatch = useRef<TerminalMatch | null>(null);
   const [status, setStatus] = useState(
     desktop ? "Starting shell…" : "Desktop app required",
   );
@@ -83,23 +78,12 @@ export default function LocalTerminal({
       scrollback: 3000,
       theme: currentTerminalTheme(true),
     });
-    const stopTheme = watchTerminalTheme(term, true);
     termRef.current = term;
-    const fit = new FitAddon();
+    lastMatch.current = null;
+    setSearchStatus("");
+    const presentation = installTerminalPresentation(term, container.current, true, reason => errorRef.current(reason));
+    const fit = presentation.fit;
     fitRef.current = fit;
-    term.loadAddon(fit);
-    term.open(container.current);
-    const stopRenderer = installTerminalRenderer(term);
-    const stopSelectAll = registerSelectAll(() => {
-      if (!term.textarea || document.activeElement !== term.textarea) return false;
-      term.selectAll(); return true;
-    });
-    const stopLinks = installTerminalLinks(term, (reason) => errorRef.current(reason));
-    fit.fit();
-    const observer = new ResizeObserver(() => {
-      if (container.current?.offsetWidth) fit.fit();
-    });
-    observer.observe(container.current);
     const inputQueue = createTerminalInputQueue(
       async (data) => {
         if (!session || disposed || exited) return;
@@ -236,13 +220,9 @@ export default function LocalTerminal({
       disposed = true;
       inputQueue.close();
       stopDrops();
-      observer.disconnect();
+      presentation.dispose();
       input.dispose();
       resize.dispose();
-      stopLinks();
-      stopSelectAll();
-      stopTheme();
-      stopRenderer();
       term.dispose();
       termRef.current = null;
       fitRef.current = null;
@@ -260,46 +240,10 @@ export default function LocalTerminal({
     return () => cancelAnimationFrame(frame);
   }, [visible]);
   const find = (backward = false) => {
-    const term = termRef.current;
-    if (!term || !search) {
-      term?.clearSelection();
-      setSearchStatus("");
-      return;
-    }
-    const matches: { row: number; column: number }[] = [];
-    for (let row = 0; row < term.buffer.active.length; row++) {
-      const text =
-        term.buffer.active.getLine(row)?.translateToString(true) ?? "";
-      let offset = 0;
-      for (;;) {
-        const column = text.toLowerCase().indexOf(search.toLowerCase(), offset);
-        if (column < 0) break;
-        matches.push({ row, column });
-        offset = column + Math.max(search.length, 1);
-        if (matches.length >= 1000) break;
-      }
-      if (matches.length >= 1000) break;
-    }
-    if (!matches.length) {
-      setSearchStatus("No matches");
-      return;
-    }
-    const previous = lastMatch.current;
-    const index =
-      previous?.query === search
-        ? matches.findIndex(
-            (match) =>
-              match.row === previous.row && match.column === previous.column,
-          )
-        : -1;
-    const next =
-      matches[(index + (backward ? -1 : 1) + matches.length) % matches.length];
-    lastMatch.current = { query: search, ...next };
-    term.select(next.column, next.row, search.length);
-    term.scrollToLine(Math.max(0, next.row - 2));
-    setSearchStatus(
-      `${matches.indexOf(next) + 1} / ${matches.length}${matches.length === 1000 ? "+" : ""}`,
-    );
+    if (!termRef.current) return;
+    const result = findTerminalMatch(termRef.current, search, lastMatch.current, backward);
+    lastMatch.current = result.match;
+    setSearchStatus(result.status);
   };
   return (
     <div className="terminal-content">
