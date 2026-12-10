@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { requestNavigationContext } from "../lib/symbolTargeting";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileCode2, Braces, FunctionSquare, Globe, FileJson } from "lucide-react";
@@ -178,7 +179,7 @@ export default function SearchEverywhere({
     onClose();
   };
   return (
-    <div className="modal-backdrop quick-open-backdrop" onClick={onClose}>
+    <Modal className="modal-backdrop quick-open-backdrop" onClick={onClose}>
       <section
         className="quick-open search-everywhere"
         role="dialog"
@@ -396,6 +397,6 @@ export default function SearchEverywhere({
           <span>← → scope · ↑ ↓ navigate · ↵ open · esc close</span>
         </footer>
       </section>
-    </div>
+    </Modal>
   );
 }

@@ -1,3 +1,4 @@
+import Modal from "./components/Modal";
 import { useEventCallback } from "./hooks/useEventCallback";
 import { StickiesProvider, useStickiesStatus } from "./components/StickiesProvider";
 import CustomSelect from "./components/CustomSelect";
@@ -1202,7 +1203,7 @@ function WorkspaceApp({
           <span>v0.1.0</span>
         </footer>
         {palette && (
-          <div className="modal-backdrop" onClick={() => setPalette(false)}>
+          <Modal className="modal-backdrop" onClick={() => setPalette(false)}>
             <section
               className="modal command-palette"
               role="dialog"
@@ -1271,10 +1272,10 @@ function WorkspaceApp({
                   </button>
                 ))}
             </section>
-          </div>
+          </Modal>
         )}
         {creating && (
-          <div className="modal-backdrop" onClick={() => setCreating(false)}>
+          <Modal className="modal-backdrop" onClick={() => setCreating(false)}>
             <form
               className="modal project-modal"
               role="dialog"
@@ -1419,10 +1420,10 @@ function WorkspaceApp({
                 </button>
               </div>
             </form>
-          </div>
+          </Modal>
         )}
         {shortcuts && (
-          <div className="modal-backdrop" onClick={() => setShortcuts(false)}>
+          <Modal className="modal-backdrop" onClick={() => setShortcuts(false)}>
             <section
               role="dialog"
               aria-modal="true"
@@ -1447,7 +1448,7 @@ function WorkspaceApp({
                 ))}</section>)}
               </div>
             </section>
-          </div>
+          </Modal>
         )}
       </div>
       {terminal.portal}

@@ -1,0 +1,9 @@
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  /* Above the shared terminal (70), below portaled dialog controls (130+). */
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

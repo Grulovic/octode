@@ -42,6 +42,7 @@ export default function TerminalPanel({
 }) {
   const terminals = useRef(new Map<string, TerminalHandle>());
   const [settings, setSettings] = useState(loadSettings);
+  const [commandRoot, setCommandRoot] = useState(initialRoot);
   useEffect(() => {
     const update = () => setSettings(loadSettings());
     window.addEventListener("octode-editor-settings", update);
@@ -281,19 +282,31 @@ export default function TerminalPanel({
           aria-label={newTerminal ? "Run saved command in new terminal" : "Run saved command"}
           title={!settings.terminalCommands.length ? "Add commands in Settings → Terminal" : newTerminal ? "Run a saved command in a new terminal" : "Run a saved command in the current terminal"}
           disabled={!newTerminal && (!current || (desktop && statuses[active] !== "Connected"))}
-          value=""
+          value={newTerminal ? `folder:${commandRoot}` : ""}
+          onOpen={newTerminal ? () => setCommandRoot(initialRoot) : undefined}
+          keepOpenOnSelect={newTerminal ? (value) => value.startsWith("folder:") : undefined}
+          separatorBeforeOption={newTerminal ? (value) => value === (settings.terminalCommands[0]?.id ?? "") : undefined}
           triggerContent={<Play size={14} fill={newTerminal ? "#fff" : "none"} stroke={newTerminal ? "#fff" : "currentColor"} />}
           onChange={(event) => {
+            if (newTerminal && event.target.value.startsWith("folder:")) {
+              setCommandRoot(event.target.value.slice("folder:".length));
+              return;
+            }
             const command = settings.terminalCommands.find((item) => item.id === event.target.value);
             if (!command) return;
-            if (newTerminal) launchCommand(initialRoot, command.command, command.name || command.command);
+            if (newTerminal) launchCommand(commandRoot, command.command, command.name || command.command);
             else if (current) terminals.current.get(current.id)?.runCommand(command.command);
           }}
           renderLabel={(id, label) => {
+            if (newTerminal && id.startsWith("folder:")) {
+              const root = id.slice("folder:".length);
+              return <span className="terminal-folder-label terminal-command-folder" title={root}><input type="checkbox" checked={commandRoot === root} readOnly tabIndex={-1} aria-hidden="true" /><Folder size={14} /><span>{label}</span></span>;
+            }
             const command = settings.terminalCommands.find((item) => item.id === id);
             return <span className="terminal-command-label"><span>{label}</span>{command?.name && <small>{command.command}</small>}</span>;
           }}
         >
+          {newTerminal && project.roots.map((root) => <option key={root} value={`folder:${root}`}>{filename(root)}</option>)}
           {settings.terminalCommands.length ? settings.terminalCommands.map((command) => <option key={command.id} value={command.id}>{command.name || command.command}</option>) : <option disabled value="">Add commands in Settings → Terminal</option>}
         </CustomSelect>)}
         <div className="terminal-toolbar-actions">

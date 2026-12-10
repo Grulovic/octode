@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { useEffect, useRef, useState } from "react";
 import FileIcon from "./FileIcon";
 import { Search, X } from "./DesignIcons";
@@ -59,7 +60,7 @@ export default function QuickOpen({
     onClose();
   };
   return (
-    <div className="modal-backdrop quick-open-backdrop" onClick={onClose}>
+    <Modal className="modal-backdrop quick-open-backdrop" onClick={onClose}>
       <section
         className="quick-open"
         role="dialog"
@@ -139,6 +140,6 @@ export default function QuickOpen({
           <span>↑ ↓ navigate · ↵ open · esc close</span>
         </footer>
       </section>
-    </div>
+    </Modal>
   );
 }

@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { callTool } from "../lib/nativeCommands";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { Fragment, lazy, Suspense, useCallback, useLayoutEffect, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -779,7 +780,7 @@ export default function DatabaseDataGrid({
         </p>
       )}
       {edit?.json && (
-        <div className="code-modal-backdrop database-cell-backdrop">
+        <Modal className="code-modal-backdrop database-cell-backdrop">
           <section
             className="database-json-drawer"
             role="dialog"
@@ -867,7 +868,7 @@ export default function DatabaseDataGrid({
               )}
             </footer>
           </section>
-        </div>
+        </Modal>
       )}
     </>
   );

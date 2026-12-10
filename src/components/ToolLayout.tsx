@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import { Save, Plus, Trash2, X, Lock, Check, FolderOpen } from "./DesignIcons";
@@ -127,7 +128,7 @@ function ToolSaveControls({
         </span>
       )}
       {review && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <section
             className="tool-changes-review"
             role="dialog"
@@ -177,7 +178,7 @@ function ToolSaveControls({
               </button>
             </footer>
           </section>
-        </div>
+        </Modal>
       )}
       <button
         className={dirty ? "primary-button" : "secondary-button"}

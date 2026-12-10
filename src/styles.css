@@ -670,14 +670,8 @@ h1 > span {
   display: flex;
 }
 .modal-backdrop {
-  position: fixed;
-  inset: 0;
   background: color-mix(in srgb, var(--oc-bg) 73%, transparent);
   backdrop-filter: blur(7px);
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 24px;
 }
 .modal {

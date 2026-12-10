@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { callNative } from "../lib/nativeCommands";
 import { useGitHistory } from "../hooks/useGitHistory";
 import { useAsyncAction } from "../hooks/useAsyncAction";
@@ -1143,7 +1144,7 @@ export default function GitPanel({
       )}
 
       {stashPrompt && state && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <form className="file-operation-modal git-push-modal git-stash-modal" role="dialog" aria-modal="true" aria-label="Name stash"
             onSubmit={(event) => {
               event.preventDefault();
@@ -1170,10 +1171,10 @@ export default function GitPanel({
               <button type="submit" className="primary-button" disabled={busy || !stashName.trim()}>Create stash</button>
             </footer>
           </form>
-        </div>
+        </Modal>
       )}
       {pushPrompt && state && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <form
             className="file-operation-modal git-push-modal"
             role="dialog"
@@ -1244,7 +1245,7 @@ export default function GitPanel({
               </button>
             </footer>
           </form>
-        </div>
+        </Modal>
       )}
       {createPortal(
         <div className="git-main">

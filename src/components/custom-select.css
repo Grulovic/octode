@@ -91,6 +91,11 @@
   font-size: 12px;
   color: var(--oc-muted);
 }
+.custom-select-separator {
+  height: 1px;
+  margin: 5px 0;
+  background: var(--oc-border);
+}
 .custom-select-option[data-method="GET"] {
   color: var(--oc-syn-string);
 }

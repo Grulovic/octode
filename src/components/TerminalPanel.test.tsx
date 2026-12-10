@@ -422,10 +422,20 @@ it("launches saved commands in named new terminals using the active Code folder,
   const project = { id: "p", name: "P", roots: ["/api", "/frontend"], updatedAt: 0 };
   const render = (folder: string) => root.render(<TerminalPanel project={project} initialRoot={folder} visible onError={() => {}} onHide={() => {}} />);
   const tabs = () => [...host.querySelectorAll<HTMLElement>(".local-terminal-tabs > div")];
-  const chooseCommand = async (label: string) => {
+  const chooseCommand = async (label: string, folder?: string) => {
     await act(async () => host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Run saved command in new terminal"]')!.click());
     const options = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')];
-    expect(options.map((option) => option.textContent)).toEqual(["pwd", "Dev servernpm run dev"]);
+    expect(options.map((option) => option.textContent)).toEqual(["api", "frontend", "pwd", "Dev servernpm run dev"]);
+    expect(options[1].querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
+    expect(document.querySelector('[role="listbox"] [role="separator"]')?.nextElementSibling).toBe(options[2]);
+    if (folder) {
+      const count = tabs().length;
+      await act(async () => options.find((option) => option.textContent === folder)!.click());
+      expect(document.querySelector('[role="listbox"]')).not.toBeNull();
+      expect(tabs()).toHaveLength(count);
+      expect(options.find((option) => option.textContent === folder)!.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(true);
+      expect(document.querySelectorAll('input[type="checkbox"]:checked')).toHaveLength(1);
+    }
     await act(async () => options.find((option) => option.textContent === label)!.click());
   };
   try {
@@ -444,6 +454,11 @@ it("launches saved commands in named new terminals using the active Code folder,
     expect(tabs()).toHaveLength(1);
     expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("pwd / frontend");
     expect(host.querySelector(".local-terminal-session")?.textContent).toContain("pwd");
+    await chooseCommand("pwd", "api");
+    expect(tabs()[1].querySelector(".terminal-tab-label")?.textContent).toBe("pwd / api");
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
+    await chooseCommand("pwd");
+    expect(tabs()[2].querySelector(".terminal-tab-label")?.textContent).toBe("pwd / frontend");
   } finally {
     confirm.mockRestore();
     await act(async () => root.unmount());

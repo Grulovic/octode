@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { callNative } from "../lib/nativeCommands";
 import { useEffect, useState } from "react";
 import { X } from "./DesignIcons";
@@ -47,7 +48,7 @@ export default function FormatPhp({
     };
   }, [project.id, root]);
   return (
-    <div className="modal-backdrop">
+    <Modal className="modal-backdrop">
       <section
         className="modal"
         role="dialog"
@@ -144,6 +145,6 @@ export default function FormatPhp({
           </button>
         </div>
       </section>
-    </div>
+    </Modal>
   );
 }

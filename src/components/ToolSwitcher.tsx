@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { Code2, TerminalSquare, Server, Database, ArrowDownUp, Grid2X2 } from "./DesignIcons";
@@ -96,7 +97,7 @@ export default function ToolSwitcher({ active, current, project, onSelect }: {
   }, [active]);
 
   if (!active || !selection) return null;
-  return createPortal(<div className="tool-switcher-backdrop" onMouseDown={(event) => {
+  return createPortal(<Modal className="tool-switcher-backdrop" onMouseDown={(event) => {
     event.preventDefault();
     if (event.target === event.currentTarget) { selectionRef.current = null; setSelection(null); }
   }}>
@@ -121,5 +122,5 @@ export default function ToolSwitcher({ active, current, project, onSelect }: {
       </div>
       <p className="tool-switcher-hint"><span>Hold Ctrl · Tab / Shift+Tab to cycle · Number to jump · Release Ctrl to open · Esc to cancel</span></p>
     </section>
-  </div>, document.body);
+  </Modal>, document.body);
 }

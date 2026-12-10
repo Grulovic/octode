@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CaseSensitive } from "lucide-react";
 import { Search, X } from "./DesignIcons";
@@ -301,7 +302,7 @@ export default function ProjectSearch({
         </p>
       ))}
       {preview && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <section
             className="code-review-modal"
             role="dialog"
@@ -374,7 +375,7 @@ export default function ProjectSearch({
               </button>
             </footer>
           </section>
-        </div>
+        </Modal>
       )}
     </section>
   );

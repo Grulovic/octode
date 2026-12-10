@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { callTool } from "../lib/nativeCommands";
 import CustomSelect from "./CustomSelect";
 import { useEffect, useState } from "react";
@@ -120,7 +121,7 @@ export default function DatabaseCsvImport({
     }
   };
   return (
-    <div className="code-modal-backdrop">
+    <Modal className="code-modal-backdrop">
       <section
         className="code-review-modal"
         role="dialog"
@@ -258,6 +259,6 @@ export default function DatabaseCsvImport({
           </button>
         </footer>
       </section>
-    </div>
+    </Modal>
   );
 }

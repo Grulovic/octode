@@ -1,6 +1,5 @@
 .tool-switcher-backdrop {
-  position: fixed; inset: 0; z-index: 1000;
-  display: flex; align-items: flex-start; justify-content: center;
+  align-items: flex-start;
   padding: max(64px, 16vh) 20px 20px;
   background: var(--oc-scrim);
 }

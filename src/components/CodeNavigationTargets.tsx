@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { X } from "./DesignIcons";
 import { filename } from "../lib/workspace";
 import type { NavigationTargets } from "../devTypes";
@@ -6,7 +7,7 @@ export default function CodeNavigationTargets({ targets, setTargets, open }: {
   open: (path: string, line?: number) => Promise<unknown>;
 }) { return <>
       {targets && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <section
             className="navigation-modal"
             role="dialog"
@@ -49,7 +50,7 @@ export default function CodeNavigationTargets({ targets, setTargets, open }: {
               </button>
             ))}
           </section>
-        </div>
+        </Modal>
       )}
   </>;
 }

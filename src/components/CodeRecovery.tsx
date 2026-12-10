@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { X } from "./DesignIcons";
 import ReadOnlyDiff from "./ReadOnlyDiff";
 import { filename } from "../lib/workspace";
@@ -47,7 +48,7 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
         </div>
       )}
       {recoveryReview && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <section
             className="code-review-modal"
             role="dialog"
@@ -82,7 +83,7 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
               </button>
             </footer>
           </section>
-        </div>
+        </Modal>
       )}
   </>;
 }

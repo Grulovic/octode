@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import { useEventCallback } from "../hooks/useEventCallback";
 import { memo } from "react";
 import CodeRecovery from "./CodeRecovery";
@@ -1569,7 +1570,7 @@ export default memo(function CodeWorkspace({
       <CodeRecovery recoveredDrafts={recoveredDrafts} recoveryReview={recoveryReview}
         setRecoveryReview={setRecoveryReview} setRecoveredDrafts={setRecoveredDrafts} restoreDraft={restoreDraft} />
       {filePrompt && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <form
             className="file-operation-modal"
             onSubmit={(event) => void mutateFiles(event)}
@@ -1630,10 +1631,10 @@ export default memo(function CodeWorkspace({
               </button>
             </footer>
           </form>
-        </div>
+        </Modal>
       )}
       {comparison && (
-        <div className="code-modal-backdrop">
+        <Modal className="code-modal-backdrop">
           <section
             className="code-review-modal"
             role="dialog"
@@ -1674,7 +1675,7 @@ export default memo(function CodeWorkspace({
               </button>
             </footer>
           </section>
-        </div>
+        </Modal>
       )}
       <CodeNavigationTargets targets={targets} setTargets={setTargets} open={open} />
       {navigationBusy && (

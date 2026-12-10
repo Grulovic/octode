@@ -67,6 +67,9 @@ export default function CustomSelect(
     renderOptionLabel?: (value: string, label: string) => ReactNode;
     triggerContent?: ReactNode;
     fitContent?: boolean;
+    onOpen?: () => void;
+    keepOpenOnSelect?: (value: string) => boolean;
+    separatorBeforeOption?: (value: string) => boolean;
   },
 ) {
   const {
@@ -75,6 +78,9 @@ export default function CustomSelect(
     renderOptionLabel,
     triggerContent,
     fitContent = false,
+    onOpen,
+    keepOpenOnSelect,
+    separatorBeforeOption,
     value,
     defaultValue,
     disabled,
@@ -136,7 +142,10 @@ export default function CustomSelect(
   }, [id]);
   const show = (index = selected) => {
     if (blocked()) return;
-    if (!open) window.dispatchEvent(new Event("octode-dismiss-popovers"));
+    if (!open) {
+      window.dispatchEvent(new Event("octode-dismiss-popovers"));
+      onOpen?.();
+    }
     trigger.current?.focus({ preventScroll: true });
     buffer.current = { text: "", time: 0 };
     const next = options.findIndex(
@@ -165,7 +174,7 @@ export default function CustomSelect(
     // Keep one real form control and normal React change events; the native popup is never shown.
     native.current.value = option.value;
     native.current.dispatchEvent(new Event("change", { bubbles: true }));
-    setOpen(false);
+    if (!keepOpenOnSelect?.(option.value)) setOpen(false);
     trigger.current?.focus({ preventScroll: true });
   };
   useLayoutEffect(() => {
@@ -323,7 +332,10 @@ export default function CustomSelect(
           options[i].label.toLocaleLowerCase().startsWith(query),
       );
       if (match !== undefined) {
-        if (!open) window.dispatchEvent(new Event("octode-dismiss-popovers"));
+        if (!open) {
+          window.dispatchEvent(new Event("octode-dismiss-popovers"));
+          onOpen?.();
+        }
         setHighlight(match);
         setOpen(true);
       }
@@ -403,8 +415,9 @@ export default function CustomSelect(
           >
             {options.length ? (
               options.map((option, index) => (
+                <Fragment key={`${option.value}:${index}`}>
+                {separatorBeforeOption?.(option.value) && <div className="custom-select-separator" role="separator" />}
                 <button
-                  key={`${option.value}:${index}`}
                   type="button"
                   role="option"
                   id={`${id}-option-${index}`}
@@ -425,6 +438,7 @@ export default function CustomSelect(
                     <Check size={15} aria-hidden="true" />
                   )}
                 </button>
+                </Fragment>
               ))
             ) : (
               <p>No options available.</p>

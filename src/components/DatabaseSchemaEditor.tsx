@@ -1,3 +1,4 @@
+import Modal from "./Modal";
 import CustomSelect from "./CustomSelect";
 import "./code-tools.css";
 import { useState } from "react";
@@ -72,7 +73,7 @@ export default function DatabaseSchemaEditor({
     }
   };
   return (
-    <div className="code-modal-backdrop">
+    <Modal className="code-modal-backdrop">
       <section
         className="code-review-modal"
         role="dialog"
@@ -284,6 +285,6 @@ export default function DatabaseSchemaEditor({
           </button>
         </footer>
       </section>
-    </div>
+    </Modal>
   );
 }
