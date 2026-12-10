@@ -222,10 +222,11 @@ pub async fn git_snapshot(
 ) -> Result<git_tools::Snapshot, String> {
     let root = repo(&window, &store, &project_id, &root)?;
     let lock = locks.repository(&root)?;
+    let locks = locks.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = lock.lock().map_err(|e| e.to_string())?;
         let root = git_tools::root(&root)?;
-        git_tools::snapshot(&root)
+        locks.display_snapshot(&root)
     })
     .await
     .map_err(|e| e.to_string())?

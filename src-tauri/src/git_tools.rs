@@ -9,11 +9,14 @@ use std::{
 };
 
 #[derive(Default)]
-pub struct GitLocks(Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>);
+pub struct GitLocks {
+    locks: Mutex<HashMap<PathBuf, Arc<Mutex<()>>>>,
+    metadata: Mutex<HashMap<PathBuf, (MetadataKey, SnapshotMetadata)>>,
+}
 impl GitLocks {
     pub fn repository(&self, path: &Path) -> Result<Arc<Mutex<()>>, String> {
         Ok(self
-            .0
+            .locks
             .lock()
             .map_err(|e| e.to_string())?
             .entry(path.to_path_buf())
@@ -21,6 +24,8 @@ impl GitLocks {
             .clone())
     }
 }
+#[cfg(test)]
+thread_local! { static GIT_COMMANDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 struct ResultOutput {
     stdout: Vec<u8>,
     stderr: Vec<u8>,
@@ -34,6 +39,8 @@ fn output_input(
     args: &[&str],
     input: Option<Vec<u8>>,
 ) -> Result<ResultOutput, String> {
+    #[cfg(test)]
+    GIT_COMMANDS.with(|count| count.set(count.get() + 1));
     let mut command = Command::new("git");
     command
         .arg("--no-pager")
@@ -212,7 +219,7 @@ pub struct Snapshot {
     pub stashes: Vec<Stash>,
     pub reverting: bool,
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tracking {
     pub name: String,
@@ -263,7 +270,7 @@ fn tracking(root: &Path, branch: &str) -> Result<Option<Tracking>, String> {
         gone,
     }))
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RemoteBranch {
     pub name: String,
@@ -289,7 +296,7 @@ fn stashes(root: &Path) -> Result<Vec<Stash>, String> {
         })
         .collect())
 }
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 pub struct Commit {
     hash: String,
     parents: Vec<String>,
@@ -535,6 +542,14 @@ pub fn file_status(root: &Path) -> Result<Vec<Entry>, String> {
 }
 
 pub fn snapshot(root: &Path) -> Result<Snapshot, String> {
+    snapshot_with(root, false, metadata)
+}
+
+fn snapshot_with(
+    root: &Path,
+    display_only: bool,
+    load_metadata: impl FnOnce(&Path, &str, &str) -> Result<SnapshotMetadata, String>,
+) -> Result<Snapshot, String> {
     let status = run(
         root,
         &["status", "--porcelain=v1", "-z", "--untracked-files=all"],
@@ -548,6 +563,83 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, String> {
         .unwrap_or_default()
         .trim()
         .into();
+    let metadata = load_metadata(root, &branch, &head)?;
+    let staged_revision = string(
+        root,
+        &[
+            "diff",
+            "--cached",
+            "--raw",
+            "--full-index",
+            "--no-abbrev",
+            "--no-renames",
+        ],
+    )?;
+    let (merging, reverting, rebasing, cherry_picking) = if display_only {
+        // Resolve the worktree-specific Git directory once, including linked worktrees.
+        // Presence is conservative for display; mutation preconditions still use Git below.
+        let merge_path = git_path(root, "MERGE_HEAD")?;
+        let directory = merge_path.parent().ok_or("Missing Git directory")?;
+        (
+            merge_path.is_file(),
+            directory.join("REVERT_HEAD").is_file(),
+            directory.join("rebase-merge").is_dir()
+                || directory.join("rebase-apply/rebasing").is_file(),
+            directory.join("CHERRY_PICK_HEAD").is_file(),
+        )
+    } else {
+        (
+            output(root, &["rev-parse", "--verify", "MERGE_HEAD"])?.ok,
+            output(root, &["rev-parse", "--verify", "REVERT_HEAD"])?.ok,
+            rebase_in_progress(root)?,
+            output(
+                root,
+                &["rev-parse", "--verify", "--quiet", "CHERRY_PICK_HEAD"],
+            )?
+            .ok,
+        )
+    };
+    Ok(Snapshot {
+        stashes: stashes(root)?,
+        reverting,
+        tracking: metadata.tracking,
+        branch,
+        head,
+        entries,
+        branches: metadata.branches,
+        remote_branches: metadata.remote_branches,
+        remotes: metadata.remotes,
+        staged_revision,
+        merging,
+        rebasing,
+        cherry_picking,
+        history: metadata.history,
+        history_has_more: metadata.history_has_more,
+    })
+}
+
+// Display-only cache. Mutations continue to call the uncached snapshot above.
+// Exact keys cover ref decorations, upstream config, detached HEAD and shallow history.
+#[derive(PartialEq)]
+struct MetadataKey {
+    branch: String,
+    head: String,
+    refs: Vec<u8>,
+    config: Vec<u8>,
+    shallow: Vec<u8>,
+    grafts: Vec<u8>,
+}
+#[derive(Clone)]
+struct SnapshotMetadata {
+    branches: Vec<String>,
+    remote_branches: Vec<RemoteBranch>,
+    remotes: Vec<String>,
+    tracking: Option<Tracking>,
+    history: Vec<Commit>,
+    history_has_more: bool,
+    history_complete: bool,
+}
+fn metadata(root: &Path, branch: &str, head: &str) -> Result<SnapshotMetadata, String> {
     let branches = string(
         root,
         &["for-each-ref", "--format=%(refname:short)", "refs/heads/"],
@@ -584,40 +676,76 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, String> {
         })
     })
     .collect();
-    let staged_revision = string(
-        root,
-        &[
-            "diff",
-            "--cached",
-            "--raw",
-            "--full-index",
-            "--no-abbrev",
-            "--no-renames",
-        ],
-    )?;
-    let merging = output(root, &["rev-parse", "--verify", "MERGE_HEAD"])?.ok;
-    let history = history(root, &head, None, 0, "").unwrap_or(HistoryPage {
+    let history_result = history(root, &head, None, 0, "");
+    let history_complete = head.is_empty() || history_result.is_ok();
+    let history = history_result.unwrap_or(HistoryPage {
         commits: vec![],
         has_more: false,
     });
-    Ok(Snapshot {
-        stashes: stashes(root)?,
-        reverting: output(root, &["rev-parse", "--verify", "REVERT_HEAD"])?.ok,
-        tracking: tracking(root, &branch)?,
-        branch,
-        head,
-        entries,
+    Ok(SnapshotMetadata {
         branches,
         remote_branches,
         remotes,
-        staged_revision,
-        merging,
-        rebasing: rebase_in_progress(root)?,
-        cherry_picking: output(root, &["rev-parse", "--verify", "--quiet", "CHERRY_PICK_HEAD"])?.ok,
+        tracking: tracking(root, branch)?,
         history: history.commits,
         history_has_more: history.has_more,
+        history_complete,
     })
 }
+fn read_optional(path: &Path) -> Result<Vec<u8>, String> {
+    match std::fs::read(path) {
+        Ok(bytes) => Ok(bytes),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(error) => Err(error.to_string()),
+    }
+}
+impl GitLocks {
+    pub fn display_snapshot(&self, root: &Path) -> Result<Snapshot, String> {
+        snapshot_with(root, true, |root, branch, head| {
+            let shallow_path = git_path(root, "shallow")?;
+            let grafts_path = shallow_path
+                .parent()
+                .ok_or("Missing common Git directory")?
+                .join("info/grafts");
+            let grafts = read_optional(&grafts_path)?;
+            let shallow = read_optional(&shallow_path)?;
+            let key = MetadataKey {
+                branch: branch.into(),
+                head: head.into(),
+                shallow,
+                grafts,
+                refs: run(
+                    root,
+                    &[
+                        "for-each-ref",
+                        "--format=%(refname)%00%(objectname)%00%(symref)",
+                    ],
+                )?,
+                config: run(root, &["config", "--null", "--list"])?,
+            };
+            {
+                let cache = self.metadata.lock().map_err(|error| error.to_string())?;
+                if let Some((previous, value)) = cache.get(root) {
+                    if previous == &key {
+                        return Ok(value.clone());
+                    }
+                }
+            }
+            let value = metadata(root, branch, head)?;
+            if !value.history_complete {
+                return Ok(value);
+            }
+            let mut cache = self.metadata.lock().map_err(|error| error.to_string())?;
+            // Bound memory across parked projects without holding a cache lock during Git I/O.
+            if cache.len() >= 16 {
+                cache.clear();
+            }
+            cache.insert(root.to_path_buf(), (key, value.clone()));
+            Ok(value)
+        })
+    }
+}
+
 fn parse_status(bytes: &[u8]) -> Result<Vec<Entry>, String> {
     let text = std::str::from_utf8(bytes)
         .map_err(|_| "Non-UTF-8 Git paths are not supported in the panel")?;
@@ -1537,6 +1665,131 @@ mod tests {
             let _ = std::fs::remove_dir_all(&self.0);
         }
     }
+    #[test]
+    fn display_cache_keeps_status_fresh_and_invalidates_refs_config_and_head() {
+        let repo = Repo::new();
+        let cache = GitLocks::default();
+        std::fs::write(repo.0.join("file"), "first").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "first"]).unwrap();
+        let check = || {
+            let expected = serde_json::to_value(snapshot(&repo.0).unwrap()).unwrap();
+            let actual = serde_json::to_value(cache.display_snapshot(&repo.0).unwrap()).unwrap();
+            assert_eq!(actual, expected);
+        };
+        check();
+        // A warm display read must use fewer subprocesses, without skipping status.
+        GIT_COMMANDS.with(|count| count.set(0));
+        let started = Instant::now();
+        cache.display_snapshot(&repo.0).unwrap();
+        let warm_time = started.elapsed();
+        let warm = GIT_COMMANDS.with(|count| count.get());
+        GIT_COMMANDS.with(|count| count.set(0));
+        let started = Instant::now();
+        snapshot(&repo.0).unwrap();
+        let fresh_time = started.elapsed();
+        let fresh = GIT_COMMANDS.with(|count| count.get());
+        eprintln!("Git fixture: warm {warm} commands / {warm_time:?}; uncached {fresh} commands / {fresh_time:?}");
+        assert!(warm < fresh);
+        std::fs::write(repo.0.join("file"), "changed").unwrap();
+        check();
+        run(&repo.0, &["add", "."]).unwrap();
+        check();
+        run(&repo.0, &["branch", "feature"]).unwrap();
+        check();
+        run(&repo.0, &["tag", "v1"]).unwrap();
+        check();
+        run(
+            &repo.0,
+            &["remote", "add", "origin", "https://example.invalid/repo"],
+        )
+        .unwrap();
+        check();
+        run(&repo.0, &["config", "branch.main.remote", "."]).unwrap();
+        run(
+            &repo.0,
+            &["config", "branch.main.merge", "refs/heads/feature"],
+        )
+        .unwrap();
+        check();
+        run(&repo.0, &["stash", "push", "-m", "fixture"]).unwrap();
+        check();
+        run(&repo.0, &["stash", "drop"]).unwrap();
+        check();
+        std::fs::write(repo.0.join("file"), "next commit").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "second"]).unwrap();
+        check();
+        run(&repo.0, &["checkout", "--detach"]).unwrap();
+        check();
+        run(&repo.0, &["checkout", "feature"]).unwrap();
+        check();
+    }
+
+    #[test]
+    fn display_cache_is_repository_scoped_and_handles_unborn_and_shallow_history() {
+        let cache = GitLocks::default();
+        let first = Repo::new();
+        let second = Repo::new();
+        assert!(cache.display_snapshot(&first.0).unwrap().head.is_empty());
+        for repo in [&first, &second] {
+            std::fs::write(repo.0.join("file"), "first").unwrap();
+            run(&repo.0, &["add", "."]).unwrap();
+            run(&repo.0, &["commit", "-m", &repo.0.to_string_lossy()]).unwrap();
+            cache.display_snapshot(&repo.0).unwrap();
+        }
+        for repo in [&first, &second] {
+            assert_eq!(
+                serde_json::to_value(cache.display_snapshot(&repo.0).unwrap()).unwrap(),
+                serde_json::to_value(snapshot(&repo.0).unwrap()).unwrap()
+            );
+        }
+        std::fs::write(first.0.join("file"), "second").unwrap();
+        run(&first.0, &["add", "."]).unwrap();
+        run(&first.0, &["commit", "-m", "second"]).unwrap();
+        let before = cache.display_snapshot(&first.0).unwrap();
+        assert_eq!(before.history.len(), 2);
+        std::fs::write(
+            git_path(&first.0, "shallow").unwrap(),
+            format!("{}\n", before.head),
+        )
+        .unwrap();
+        let after = cache.display_snapshot(&first.0).unwrap();
+        assert_eq!(after.history.len(), 1);
+    }
+
+    #[test]
+    fn display_operation_markers_stay_fresh_in_linked_worktrees() {
+        let repo = Repo::new();
+        std::fs::write(repo.0.join("file"), "first").unwrap();
+        run(&repo.0, &["add", "."]).unwrap();
+        run(&repo.0, &["commit", "-m", "first"]).unwrap();
+        let linked = Repo(std::env::temp_dir().join(uuid::Uuid::new_v4().to_string()));
+        run(
+            &repo.0,
+            &["worktree", "add", "--detach", linked.0.to_str().unwrap()],
+        )
+        .unwrap();
+        let cache = GitLocks::default();
+        let head = cache.display_snapshot(&linked.0).unwrap().head;
+        for marker in ["MERGE_HEAD", "REVERT_HEAD", "CHERRY_PICK_HEAD"] {
+            let path = git_path(&linked.0, marker).unwrap();
+            std::fs::write(&path, format!("{head}\n")).unwrap();
+            assert_eq!(
+                serde_json::to_value(cache.display_snapshot(&linked.0).unwrap()).unwrap(),
+                serde_json::to_value(snapshot(&linked.0).unwrap()).unwrap()
+            );
+            std::fs::remove_file(path).unwrap();
+            let state = cache.display_snapshot(&linked.0).unwrap();
+            assert!(!state.merging && !state.reverting && !state.cherry_picking);
+        }
+        let rebase = git_path(&linked.0, "rebase-merge").unwrap();
+        std::fs::create_dir(&rebase).unwrap();
+        assert!(cache.display_snapshot(&linked.0).unwrap().rebasing);
+        std::fs::remove_dir(rebase).unwrap();
+        assert!(!cache.display_snapshot(&linked.0).unwrap().rebasing);
+    }
+
     fn act(repo: &Path, kind: &str, path: &str, value: &str) -> Result<String, String> {
         let before = snapshot(repo)?;
         action(

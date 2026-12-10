@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { Copy, Eye, EyeOff, GripVertical, LockKeyhole, ArrowUp, ArrowDown } from "lucide-react";
 import { Plus, Save, Pencil, Trash2 } from "./DesignIcons";
+import { projectColor } from "../lib/projectColors";
 import { useVaults } from "./VaultProvider";
 import { moveVaultItem, vaultUrl, type VaultKind, type VaultItem } from "../lib/vaults";
 import { desktop, invoke } from "../lib/bridge";
@@ -43,7 +44,8 @@ export default function VaultWorkspace() {
     try { await copyTextToClipboard(item.value); setMessage(`${item.label || "Value"} copied`); } catch { setMessage("Could not copy to clipboard"); }
   };
   const select = (meta: Parameters<typeof vault.select>[0]) => { setRevealed({}); setMessage(""); void vault.select(meta); };
-  const vaultButton = (meta: Parameters<typeof vault.select>[0]) => <button key={meta.id} className={`vault-select ${vault.active === meta.id ? "selected" : ""}`} disabled={vault.saving} onClick={() => select(meta)}><LockKeyhole size={14}/><span>{meta.name}</span>{vault.isDirty(meta.id) && <span className="tool-unsaved-dot" aria-label="Unsaved vault"/>}</button>;
+  const colorFor = (id: string) => projectColor(vault.projectVaults.find((item) => item.id === id)?.color);
+  const vaultButton = (meta: Parameters<typeof vault.select>[0]) => <button key={meta.id} className={`vault-select ${vault.active === meta.id ? "selected" : ""}`} disabled={vault.saving} onClick={() => select(meta)}>{meta.projectId ? <i className="vault-color-dot" style={{ background: colorFor(meta.id) }}/> : <LockKeyhole size={14}/>}<span>{meta.name}</span>{vault.isDirty(meta.id) && <span className="tool-unsaved-dot" aria-label="Unsaved vault"/>}</button>;
   return <div className="vault-workspace">
     <aside className="vault-sidebar" ref={sidebar} style={{ width }}>
       <header><strong>Vaults</strong><button className="icon-button" aria-label="Create custom vault" title="Create custom vault" disabled={vault.saving} onClick={vault.create}><Plus size={15}/></button></header>
@@ -53,7 +55,7 @@ export default function VaultWorkspace() {
     <section className="vault-main">
       {vault.error && <div className="error-banner" role="alert">{vault.error}</div>}
       {vault.loading ? <div className="loading">Opening vault…</div> : !doc ? <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together." actions={<button className="secondary-button" onClick={vault.create}><Plus size={14}/>New vault</button>}>Select a project vault or create a custom vault.</EmptyTool> : <>
-        <header>{vault.editing && !doc.projectId ? <input aria-label="Vault name" maxLength={100} value={doc.name} disabled={vault.saving} onChange={(e) => vault.update({ ...doc, name: e.target.value })}/> : <strong>{vault.projectVaults.find((item) => item.id === doc.id)?.name ?? doc.name}</strong>}
+        <header>{doc.projectId && <i className="vault-color-dot" style={{ background: colorFor(doc.id) }}/>} {vault.editing && !doc.projectId ? <input aria-label="Vault name" maxLength={100} value={doc.name} disabled={vault.saving} onChange={(e) => vault.update({ ...doc, name: e.target.value })}/> : <strong>{vault.projectVaults.find((item) => item.id === doc.id)?.name ?? doc.name}</strong>}
           <span className="vault-save-state">{vault.saving ? "Saving…" : vault.isDirty(doc.id) ? "Unsaved changes" : "Saved"}</span>
           {vault.editing ? <><button className="secondary-button" disabled={vault.saving} onClick={() => void vault.discard()}>Discard</button><button className="primary-button" disabled={vault.saving || !doc.name.trim()} onClick={() => { setRevealed({}); void vault.save(); }}><Save size={14}/>Save</button></> : <button className="secondary-button" onClick={vault.edit}><Pencil size={14}/>Edit</button>}
           {!vault.projectVaults.some((item) => item.id === doc.id) && <button className="icon-button" aria-label="Delete vault" disabled={vault.saving} onClick={() => void vault.remove()}><Trash2 size={14}/></button>}

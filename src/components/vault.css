@@ -37,3 +37,5 @@
 .vault-item.drop-before::before { top:0; }.vault-item.drop-after::after { bottom:0; }
 .vault-hint { color:var(--oc-muted); padding:12px 8px; font-size:12px; line-height:1.6; }
 .vault-main > footer { display:flex; justify-content:space-between; gap:12px; padding:7px 12px; border-top:1px solid var(--oc-border); font-size:10px; color:var(--oc-muted); }
+
+.vault-color-dot { display:inline-block; width:9px; height:9px; flex:0 0 9px; border-radius:50%; }

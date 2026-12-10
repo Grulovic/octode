@@ -633,6 +633,7 @@
   overflow: hidden;
 }
 .git-hunk > label {
+  border-bottom: 1px solid var(--oc-border-strong);
   display: flex;
   gap: 9px;
   align-items: center;
@@ -1273,3 +1274,10 @@
 .git-large-hunk-heading > span { padding: 8px 12px; }
 .git-large-hunk-heading > span + span { border-left: 1px solid var(--oc-border); }
 .git-large-hunk-heading > span > span { margin-left: 10px; }
+
+.explorer-folder-name { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--oc-muted); text-transform:uppercase; letter-spacing:.05em; font-size:11px; text-align:left; }
+
+.git-review-toolbar { display:flex; align-items:center; gap:8px; flex:none; }
+.git-review-toolbar > button { white-space:nowrap; }
+.git-inline-review > header > .git-review-toolbar + button { flex:none; }
+.git-inline-review > footer:empty { display:none; }

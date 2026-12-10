@@ -1113,7 +1113,7 @@ export default memo(function CodeWorkspace({
           </button>
         </div>
         {tab === "files" && (
-          <div className="file-actions">
+          <div className="file-actions"><strong className="explorer-folder-name" title={root}>{filename(root)}</strong>
             <button
               title="Collapse all folders"
               aria-label="Collapse all folders"

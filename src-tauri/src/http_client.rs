@@ -3,6 +3,7 @@ use base64::{prelude::BASE64_STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::HashMap,
+    sync::OnceLock,
     time::{Duration, Instant},
 };
 
@@ -123,6 +124,21 @@ fn bearer_token(value: &str) -> Result<&str, String> {
     Ok(token)
 }
 
+// Client clones share the pool; credentials and timeout remain request-local.
+fn client() -> Result<reqwest::Client, String> {
+    static CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .pool_idle_timeout(Duration::from_secs(90))
+                .pool_max_idle_per_host(4)
+                .build()
+                .map_err(|_| "Could not initialize the HTTP client".to_string())
+        })
+        .clone()
+}
+
 async fn prepare(
     request: ApiRequest,
     environment: Vec<ValueRow>,
@@ -154,12 +170,9 @@ async fn prepare(
     }
     let method = reqwest::Method::from_bytes(request.method.as_bytes())
         .map_err(|_| "Invalid HTTP method")?;
-    let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(request.timeout_seconds.clamp(1, 300)))
-        .build()
-        .map_err(|_| "Could not initialize the HTTP client")?;
-    let mut builder = client.request(method, url);
+    let mut builder = client()?
+        .request(method, url)
+        .timeout(Duration::from_secs(request.timeout_seconds.clamp(1, 300)));
     let params = request
         .params
         .iter()
@@ -371,6 +384,84 @@ mod tests {
     fn request() -> ApiRequest {
         serde_json::from_value(serde_json::json!({"id":"one","name":"Test","method":"POST","url":"{{host}}/users","bodyMode":"json","body":"{\"hello\":\"{{name}}\"}","auth":"bearer","credential":{"id":"credential","value":"","secret":true,"hasSecret":true},"timeoutSeconds":30,"params":[{"id":"q","name":"search","value":"a & b","enabled":true},{"id":"off","name":"ignored","value":"no","enabled":false}],"headers":[]})).unwrap()
     }
+    #[tokio::test]
+    async fn shared_client_reuses_connection_without_sharing_auth_or_timeout() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let mut headers = Vec::new();
+            for _ in 0..2 {
+                let mut header = Vec::new();
+                loop {
+                    let mut byte = [0];
+                    assert_eq!(
+                        socket.read(&mut byte).await.unwrap(),
+                        1,
+                        "both requests should reuse one connection"
+                    );
+                    header.push(byte[0]);
+                    if header.ends_with(b"\r\n\r\n") {
+                        break;
+                    }
+                }
+                headers.push(String::from_utf8(header).unwrap().to_ascii_lowercase());
+                socket.write_all(b"HTTP/1.1 302 Found\r\nContent-Length: 2\r\nLocation: /never-follow\r\n\r\nok").await.unwrap();
+            }
+            headers
+        });
+        let vault = crate::secrets::tests::Memory::default();
+        let mut first = request();
+        first.method = "GET".into();
+        first.url = format!("http://{address}/first");
+        first.params.clear();
+        first.body_mode = "none".into();
+        first.body.clear();
+        first.credential.has_secret = false;
+        first.credential.value = "first-token".into();
+        first.timeout_seconds = 7;
+        let built = prepare(first.clone(), vec![], "first-project", &vault)
+            .await
+            .unwrap()
+            .build()
+            .unwrap();
+        assert_eq!(built.timeout(), Some(&Duration::from_secs(7)));
+        let response = tokio::time::timeout(
+            Duration::from_secs(5),
+            send(first.clone(), vec![], "first-project", &vault),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(response.status, 302);
+        first.url = format!("http://{address}/second");
+        first.auth = "none".into();
+        first.timeout_seconds = 3000;
+        let built = prepare(first.clone(), vec![], "second-project", &vault)
+            .await
+            .unwrap()
+            .build()
+            .unwrap();
+        assert_eq!(built.timeout(), Some(&Duration::from_secs(300)));
+        let response = tokio::time::timeout(
+            Duration::from_secs(5),
+            send(first, vec![], "second-project", &vault),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(response.status, 302);
+        let headers = tokio::time::timeout(Duration::from_secs(5), server)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(headers[0].contains("authorization: bearer first-token"));
+        assert!(!headers[1].contains("authorization:"));
+        assert!(headers[0].starts_with("get /first "));
+        assert!(headers[1].starts_with("get /second "));
+    }
+
     #[tokio::test]
     async fn builds_native_request_with_secrets_variables_query_encoding_and_json() {
         use crate::secrets::{tests::Memory, Secrets};

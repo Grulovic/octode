@@ -1302,85 +1302,8 @@ export default function GitPanel({
                       onClick={() => entry && void showDiff(entry, staged)}>{staged ? "Staged" : "Working tree"}</button>;
                   })}
                 </div>}
-                <button aria-label="Close Git diff" onClick={() => setView(null)}>
-                  <X size={17} />
-                </button>
-              </header>
-              {(view.stash || view.historical || view.compared) && view.commitDiff?.files.length ? (
-                <div className="git-hunk-review" key={`${view.path}:${view.stash?.fileIndex ?? view.fileIndex ?? "all"}`}>
-                  {view.stash ? <p className="git-help">{view.stash.subject}</p> : <details className="git-patch-details">
-                    <summary>{view.compared ? "Diff summary" : "Commit details"}</summary>
-                    <pre className="git-patch-header">{view.commitDiff.header}</pre>
-                  </details>}
-                  {(view.stash || view.historical ? view.commitDiff.files.filter((_, index) => index === (view.stash?.fileIndex ?? view.fileIndex ?? 0)) : view.commitDiff.files).map((file, fileIndex) => <section className="git-commit-file" key={fileIndex}>
-                    <h3>{file.path}</h3>
-                    {file.hunks.length ? <>
-                      <details className="git-patch-details"><summary>File details</summary><pre className="git-patch-header">{file.header}</pre></details>
-                      {file.hunks.map((hunk, index) => <section className="git-hunk" key={index}>
-                        <label><span>Change {index + 1}</span><code className="git-hunk-range">{hunk.split("\n")[0]}</code></label>
-                        <GitDiffHunk source={hunk} path={file.path} />
-                      </section>)}
-                    </> : <pre className="git-raw-patch">{file.header}</pre>}
-                  </section>)}
-                </div>
-              ) : view.hunks?.hunks.length ? (
-                <div className="git-hunk-review">
-                  <details className="git-patch-details">
-                    <summary>Patch details</summary>
-                    <pre className="git-patch-header">{view.hunks.header}</pre>
-                  </details>
-                  {view.hunks.hunks.map((hunk, index) => (
-                    <section className="git-hunk" key={index}>
-                      <label>
-                        {view.hunks?.supported && (
-                          <input
-                            type="checkbox"
-                            checked={chosenHunks.includes(index)}
-                            onChange={(event) =>
-                              setChosenHunks((previous) =>
-                                event.target.checked
-                                  ? [...previous, index]
-                                  : previous.filter((value) => value !== index),
-                              )
-                            }
-                          />
-                        )}
-                        <span>Change {index + 1}</span>
-                        <code className="git-hunk-range">
-                          {hunk.split("\n")[0]}
-                        </code>
-                      </label>
-                      <GitDiffHunk source={hunk} path={view.path} />
-                    </section>
-                  ))}
-                </div>
-              ) : (
-                <GitRawDiff source={view.text} />
-              )}
-              <footer>
-                {view.historical && (
-                  <button className="secondary-button" disabled={busy || hasChanges || inProgress || state?.branch === "Detached HEAD"} onClick={() => void act("cherry-pick", "", view.path)}>
-                    Cherry-pick…
-                  </button>
-                )}
-                {view.historical && <button className="secondary-button" disabled={busy || !availableHistoricalPath}
-                  title={availableHistoricalPath ? "Open the current file in Code" : "This file is unavailable in the working folder"}
-                  onClick={() => void task("Couldn’t open the file", async () => {
-                    if (!availableHistoricalPath) return;
-                    await (onOpenInCode ?? onOpen)(availableHistoricalPath);
-                    setView(null);
-                  })}>Open in Code</button>}
-                {view.historical && <button className="secondary-button" disabled={busy || hasChanges || inProgress} onClick={() => { const hash = view.path; setView(null); void act("revert", "", hash); }}>Revert commit…</button>}
                 {!view.stash && !view.historical && !view.compared && (
-                  <>
-                    <button
-                      onClick={() => {
-                        void openInCode(view.path);
-                        setView(null);
-                      }}
-                    >
-                      Open in Code
-                    </button>
+                  <div className="git-review-toolbar" role="toolbar" aria-label="File review actions">
                     <button
                       className="secondary-button"
                       disabled={busy}
@@ -1405,8 +1328,80 @@ export default function GitPanel({
                         {view.staged ? "Unstage" : "Stage"} selected hunks
                       </button>
                     )}
-                  </>
+                    <button
+                      className="secondary-button"
+                      onClick={() => {
+                        void openInCode(view.path);
+                        setView(null);
+                      }}
+                    >
+                      Open in Code
+                    </button>
+                  </div>
                 )}
+                <button aria-label="Close Git diff" onClick={() => setView(null)}>
+                  <X size={17} />
+                </button>
+              </header>
+
+              {(view.stash || view.historical || view.compared) && view.commitDiff?.files.length ? (
+                <div className="git-hunk-review" key={`${view.path}:${view.stash?.fileIndex ?? view.fileIndex ?? "all"}`}>
+                  {view.stash ? <p className="git-help">{view.stash.subject}</p> : <details className="git-patch-details">
+                    <summary>{view.compared ? "Diff summary" : "Commit details"}</summary>
+                    <pre className="git-patch-header">{view.commitDiff.header}</pre>
+                  </details>}
+                  {(view.stash || view.historical ? view.commitDiff.files.filter((_, index) => index === (view.stash?.fileIndex ?? view.fileIndex ?? 0)) : view.commitDiff.files).map((file, fileIndex) => <section className="git-commit-file" key={fileIndex}>
+                    <h3>{file.path}</h3>
+                    {file.hunks.length ? <>
+                      {file.hunks.map((hunk, index) => <section className="git-hunk" key={index}>
+                        <label><span>Change {index + 1}</span></label>
+                        <GitDiffHunk source={hunk} path={file.path} />
+                      </section>)}
+                    </> : <pre className="git-raw-patch">{file.header}</pre>}
+                  </section>)}
+                </div>
+              ) : view.hunks?.hunks.length ? (
+                <div className="git-hunk-review">
+                  {view.hunks.hunks.map((hunk, index) => (
+                    <section className="git-hunk" key={index}>
+                      <label>
+                        {view.hunks?.supported && (
+                          <input
+                            type="checkbox"
+                            checked={chosenHunks.includes(index)}
+                            onChange={(event) =>
+                              setChosenHunks((previous) =>
+                                event.target.checked
+                                  ? [...previous, index]
+                                  : previous.filter((value) => value !== index),
+                              )
+                            }
+                          />
+                        )}
+                        <span>Change {index + 1}</span>
+                      </label>
+                      <GitDiffHunk source={hunk} path={view.path} />
+                    </section>
+                  ))}
+                </div>
+              ) : (
+                <GitRawDiff source={view.text} />
+              )}
+              <footer>
+                {view.historical && (
+                  <button className="secondary-button" disabled={busy || hasChanges || inProgress || state?.branch === "Detached HEAD"} onClick={() => void act("cherry-pick", "", view.path)}>
+                    Cherry-pick…
+                  </button>
+                )}
+                {view.historical && <button className="secondary-button" disabled={busy || !availableHistoricalPath}
+                  title={availableHistoricalPath ? "Open the current file in Code" : "This file is unavailable in the working folder"}
+                  onClick={() => void task("Couldn’t open the file", async () => {
+                    if (!availableHistoricalPath) return;
+                    await (onOpenInCode ?? onOpen)(availableHistoricalPath);
+                    setView(null);
+                  })}>Open in Code</button>}
+                {view.historical && <button className="secondary-button" disabled={busy || hasChanges || inProgress} onClick={() => { const hash = view.path; setView(null); void act("revert", "", hash); }}>Revert commit…</button>}
+
               </footer>
             </section>
           )}

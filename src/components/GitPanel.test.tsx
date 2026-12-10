@@ -209,7 +209,7 @@ it("shows a colored side-by-side comparison and stages the unchanged original pa
   await act(async () =>
     document
       .querySelector<HTMLButtonElement>(
-        ".code-review-modal footer .primary-button",
+        ".code-review-modal .git-review-toolbar .primary-button",
       )!
       .click(),
   );

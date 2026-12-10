@@ -105,7 +105,7 @@ function useModel(runtime: WorkspaceRuntime) {
     }).catch((e) => setError(String(e))).finally(() => { pending.current = null; setSaving(false); });
     pending.current = job; await job;
   };
-  const projectVaults = projects.map((project) => ({ id: project.id, name: project.name, projectId: project.id, items: [], revision: catalog.find((doc) => doc.id === project.id)?.revision ?? "" }));
+  const projectVaults = projects.map((project) => ({ id: project.id, name: project.name, color: project.color, projectId: project.id, items: [], revision: catalog.find((doc) => doc.id === project.id)?.revision ?? "" }));
   useEffect(() => {
     const reconcile = (event: Event) => {
       const { document, previous, deleted } = (event as CustomEvent<{ document?: VaultDocument; previous?: VaultDocument; deleted?: string }>).detail;
