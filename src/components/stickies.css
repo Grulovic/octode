@@ -123,3 +123,7 @@
 .sticky-link-form button { font-size:10px; }
 .sticky-rich-error { color:var(--oc-error); font-size:10px; padding:3px 6px; }
 .sticky-row.is-closed .sticky-rich-document { text-decoration:line-through; opacity:.65; }
+.sticky-rich-content { position:relative; }
+.sticky-rich-editor.is-collapsed .sticky-rich-content::after { content:""; position:absolute; bottom:0; left:0; right:0; height:22px; background:linear-gradient(transparent,var(--oc-panel)); pointer-events:none; }
+.sticky-rich-editor.is-collapsed .sticky-rich-toolbar,.sticky-rich-editor.is-collapsed .sticky-rich-hint { display:none; }
+.sticky-card .sticky-expand { margin:2px 4px; padding:3px 4px; font-size:10px; color:var(--sticky-color); }
