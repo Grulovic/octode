@@ -130,3 +130,7 @@ it("blocks Stickies deletion on Cancel and all writes while drafts are open", as
   await expect(runMcpOperation(request("save_stickies", { board, expected: previous }), runtime, vi.fn())).rejects.toThrow("drafts");
   expect(commands()).toEqual([]);
 });
+
+it("redacts login item passwords from MCP reads", () => {
+  expect(redactMcp({ kind: "login", username: "user", value: "private" }, false)).toEqual({ kind: "login", username: "user", value: "" });
+});

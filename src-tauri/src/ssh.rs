@@ -24,6 +24,10 @@ use tokio_util::sync::CancellationToken;
 #[serde(rename_all = "camelCase")]
 pub struct ServerConnection {
     pub id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vault_item_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential_draft: Option<crate::vaults::VaultItem>,
     pub name: String,
     pub host: String,
     pub port: u16,
@@ -31,6 +35,8 @@ pub struct ServerConnection {
     pub auth: String,
     pub password: SecretValue,
     pub key_path: String,
+    #[serde(skip)]
+    pub key_contents: String,
     pub passphrase: SecretValue,
     pub fingerprint: String,
     #[serde(default)]
@@ -123,15 +129,12 @@ pub async fn authenticate(
             .success(),
         "key" => {
             let pass = resolve(&connection.passphrase, project, &Vault)?;
-            let key = russh::keys::load_secret_key(
-                &connection.key_path,
-                if pass.is_empty() {
-                    None
-                } else {
-                    Some(pass.as_str())
-                },
-            )
-            .map_err(|_| "Could not read the private key; check the file and passphrase")?;
+            let passphrase = if pass.is_empty() { None } else { Some(pass.as_str()) };
+            let key = if connection.key_contents.is_empty() {
+                russh::keys::load_secret_key(&connection.key_path, passphrase)
+            } else {
+                russh::keys::decode_secret_key(&connection.key_contents, passphrase)
+            }.map_err(|_| "Could not read the private key; check the Vault item and passphrase")?;
             let hash = handle
                 .best_supported_rsa_hash()
                 .await

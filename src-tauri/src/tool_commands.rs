@@ -14,6 +14,11 @@ pub fn load_tool_document(
     tool: String,
 ) -> Result<Option<serde_json::Value>, String> {
     crate::require_project(&window, &project_id)?;
+    if ["servers", "database"].contains(&tool.as_str()) {
+        // Keep legacy settings accessible for repair after a denied/missing credential.
+        // The credential picker retries migration and displays the actionable error.
+        let _ = crate::vault_credentials::migrate_project(&store, &project_id, &Vault);
+    }
     store.load_tool(&project_id, &tool)
 }
 #[tauri::command]
@@ -70,6 +75,16 @@ async fn save_tool_inner(
                 .map_err(|_| "Invalid database document")?;
         }
         _ => return Err("Unknown tool".into()),
+    }
+    if ["servers", "database"].contains(&tool.as_str()) {
+        return crate::vault_credentials::save_tool(
+            &store,
+            &project_id,
+            &tool,
+            document,
+            expected_document.as_ref(),
+            &Vault,
+        );
     }
     let previous = store
         .load_tool(&project_id, &tool)?

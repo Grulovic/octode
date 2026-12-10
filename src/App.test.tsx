@@ -15,6 +15,7 @@ import {
 } from "./lib/toolDefaults";
 import * as bridge from "./lib/bridge";
 import * as recovery from "./lib/recovery";
+import * as vaultStorage from "./lib/vaults";
 import * as toolsBridge from "./lib/toolsBridge";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -619,96 +620,50 @@ describe("browser sandbox workflows", () => {
     }
     expect(document.querySelector(".local-terminal-session")).toBe(first);
   });
-  it("keeps a saved database password reference and requires a database name before connecting", async () => {
-    const connection = {
-      ...databaseConnection(),
-      name: "Password check",
-      engine: "mysql" as const,
-    };
+  it("creates database credentials in place, saves a Vault reference and requires a database name before connecting", async () => {
+    const connection = { ...databaseConnection(), name: "Password check", engine: "mysql" as const };
     const originalLoad = toolsBridge.loadTool;
-    vi.spyOn(toolsBridge, "loadTool").mockImplementation(
-      async (project, tool, fallback) =>
-        tool === "database"
-          ? ({ ...databaseDocument(), connections: [connection] } as any)
-          : originalLoad(project, tool, fallback),
-    );
-    const save = vi
-      .spyOn(toolsBridge, "saveTool")
-      .mockImplementation(async (_project, _tool, document) => {
-        const sealed = structuredClone(document) as ReturnType<
-          typeof databaseDocument
-        >;
-        sealed.connections[0].password = {
-          id: "stored-password",
-          secret: true,
-          value: "",
-          hasSecret: true,
-        };
-        return sealed as any;
-      });
-    const native = vi
-      .spyOn(toolsBridge, "nativeTool")
-      .mockRejectedValue(new Error("Test connection stopped"));
+    vi.spyOn(toolsBridge, "loadTool").mockImplementation(async (project, tool, fallback) => tool === "database" ? ({ ...databaseDocument(), connections: [connection] } as any) : originalLoad(project, tool, fallback));
+    vi.spyOn(vaultStorage, "projectCredentials").mockResolvedValue([{id:"stored-login",kind:"login",label:"Password check",username:"reader",value:""}]);
+    const save = vi.spyOn(toolsBridge, "saveTool").mockImplementation(async (_project, _tool, document) => {
+      const result = structuredClone(document) as ReturnType<typeof databaseDocument>;
+      result.connections[0].vaultItemId = "stored-login";
+      delete result.connections[0].credentialDraft;
+      return result as any;
+    });
+    const native = vi.spyOn(toolsBridge, "nativeTool").mockRejectedValue(new Error("Test connection stopped"));
     await enterCode();
     await click('[aria-label="Database"]');
     await click(".database-connections-list button");
-    const connect = document.querySelector<HTMLButtonElement>(
-      ".connection-header .primary-button",
-    )!;
-    const database = [
-      ...document.querySelectorAll<HTMLLabelElement>(".service-field"),
-    ]
-      .find((label) => label.firstElementChild?.textContent === "Database")!
-      .querySelector("input")!;
+    const connect = document.querySelector<HTMLButtonElement>(".connection-header .primary-button")!;
+    const database = [...document.querySelectorAll<HTMLLabelElement>(".service-field")].find((label) => label.firstElementChild?.textContent === "Database")!.querySelector("input")!;
     database.setAttribute("data-testid", "database-name");
     expect(connect.disabled).toBe(true);
-    await type('[data-testid="database-name"]', "   ");
-    expect(connect.disabled).toBe(true);
-    await type('[data-testid="database-name"]', "app_database");
-    expect(connect.disabled).toBe(false);
-    await type('[aria-label="Password"]', "test-password");
-    await click(
-      '[aria-label="Database workspace"] [aria-label="Save changes"]',
-    );
-    expect(
-      (save.mock.calls[0][2] as ReturnType<typeof databaseDocument>)
-        .connections[0].password.value,
-    ).toBe("test-password");
-    const password = document.querySelector<HTMLInputElement>(
-      '[aria-label="Password"]',
-    )!;
-    expect(password.placeholder).toBe("••••••••");
-    expect(document.querySelector(".secret-saved")?.textContent).toBe("Saved");
+    await type('[data-testid="database-name"]', "   "); expect(connect.disabled).toBe(true);
+    await type('[data-testid="database-name"]', "app_database"); expect(connect.disabled).toBe(false);
+    await click('[aria-label="Vault credential"][role="combobox"]');
+    await act(async () => document.querySelector<HTMLButtonElement>('[role="option"]')!.click());
+    await type('[aria-label="Credential password"]', "test-password");
+    await act(async () => document.querySelector<HTMLFormElement>('[aria-label="Create Vault credential"]')!.dispatchEvent(new Event("submit", {bubbles:true,cancelable:true})));
+    await click('[aria-label="Database workspace"] [aria-label="Save changes"]');
+    expect((save.mock.calls[0][2] as ReturnType<typeof databaseDocument>).connections[0].credentialDraft?.value).toBe("test-password");
+    expect(document.querySelector('[aria-label="Credential password"]')).toBeNull();
     await click(".connection-header .primary-button");
-    expect(native).toHaveBeenCalledWith(
-      "database_connect",
-      expect.objectContaining({
-        connection: expect.objectContaining({
-          password: {
-            id: "stored-password",
-            secret: true,
-            value: "",
-            hasSecret: true,
-          },
-        }),
-      }),
-    );
-    await type('[aria-label="Password"]', "replacement");
-    expect(document.querySelector(".secret-saved")).toBeNull();
-    expect(password.value).toBe("replacement");
+    expect(native).toHaveBeenCalledWith("database_connect", expect.objectContaining({ connection: expect.objectContaining({ vaultItemId:"stored-login" }) }));
   });
-  it("duplicates database connection settings with a new identity and the saved password reference", async () => {
+  it("duplicates database settings with a new identity while reusing the Vault credential", async () => {
     const connection = {
       ...databaseConnection(),
       name: "Original database",
       engine: "postgres" as const,
       database: "app_db",
-      username: "reader",
+      username: "",
+      vaultItemId: "stored-login",
       password: {
-        id: "stored-secret",
+        id: "",
         value: "",
         secret: true as const,
-        hasSecret: true,
+        hasSecret: false,
       },
     };
     const document = {
@@ -723,6 +678,7 @@ describe("browser sandbox workflows", () => {
         },
       ],
     };
+    vi.spyOn(vaultStorage, "projectCredentials").mockResolvedValue([{id:"stored-login",kind:"login",label:"Reader login",username:"reader",value:""}]);
     const originalLoad = toolsBridge.loadTool;
     vi.spyOn(toolsBridge, "loadTool").mockImplementation(
       async (project, tool, fallback) =>
@@ -756,9 +712,7 @@ describe("browser sandbox workflows", () => {
     expect(
       window.document.querySelectorAll(".database-connections-list button"),
     ).toHaveLength(2);
-    expect(window.document.querySelector(".secret-saved")?.textContent).toBe(
-      "Saved",
-    );
+    expect(window.document.querySelector(".credential-picker")?.textContent).toContain("Reader login");
     expect(save).not.toHaveBeenCalled();
     expect(native).not.toHaveBeenCalled();
     await type(".service-field input", "Renamed copy");
@@ -772,7 +726,7 @@ describe("browser sandbox workflows", () => {
       name: "Renamed copy",
     });
     expect(saved.connections[1].id).not.toBe(connection.id);
-    expect(saved.connections[1].password).toEqual(connection.password);
+    expect(saved.connections[1].vaultItemId).toBe(connection.vaultItemId);
     expect(saved.queries).toEqual(document.queries);
   });
   it("edits a table cell through the grid, reviews it and reloads rows only after Apply", async () => {

@@ -4,7 +4,7 @@ import type { ApiRequest, ApiResponse, ValueRow, ServerConnection, DatabaseConne
 import type { FileAction, FileInspection, GitEntry, GitHistoryPage, GitComparison, GitSnapshot, GitConflict, NavigationTargets } from "../devTypes";
 import type { CodeDraft } from "./recovery";
 import type { Note, NoteFolder } from "./notes";
-import type { VaultDocument } from "./vaults";
+import type { VaultDocument, VaultItem, CredentialUse } from "./vaults";
 import type { StickyBoard } from "./stickies";
 import type { RowPlan, TableMetadata } from "./databaseRows";
 import type { TransferProgress, TransferSummary, ImportPreview } from "./databaseTransfer";
@@ -36,7 +36,7 @@ interface RustTypes {
   Entry: GitEntry; Comparison: GitComparison; Conflict: GitConflict; HistoryPage: GitHistoryPage; Snapshot: GitSnapshot;
   Hunks: { patch: string; header: string; hunks: string[]; supported: boolean };
   CodeDraft: CodeDraft; FormatOptions: FormatOptions; Targets: NavigationTargets; Index: SearchIndex;
-  Note: Note; NoteFolder: NoteFolder; NoteLocation: { id: string; folderId: string }; VaultDocument: VaultDocument;
+  Note: Note; NoteFolder: NoteFolder; NoteLocation: { id: string; folderId: string }; VaultDocument: VaultDocument; VaultItem: VaultItem; CredentialUse: CredentialUse;
   AppData: ReturnType<typeof parseAppData>; ImportMode: ImportMode; BridgeRequest: McpRequest; Status: McpStatus;
   Options: SearchOptions; ReplacePreview: { query: string; replacement: string; matchCase: boolean; options: SearchOptions };
   Replacement: Replacement; ApplyReplacement: Pick<Replacement, "path" | "before" | "after">; Applied: { path: string; error: string | null };

@@ -6,6 +6,7 @@ mod mcp_transport;
 mod notes;
 mod stickies;
 mod vaults;
+mod vault_credentials;
 use app_data::{export_app_data, import_app_data};
 mod exports;
 mod formatting;
@@ -630,6 +631,9 @@ pub fn run() {
             notes::save_notes_workspace,
             vaults::list_vaults,
             vaults::load_vault,
+            vault_credentials::project_credentials,
+            vault_credentials::vault_usage,
+            vault_credentials::read_private_key_file,
             vaults::save_vault,
             vaults::delete_vault,
             notes::save_note,

@@ -24,3 +24,14 @@ it("preserves additions, deletions, reordering and clearing a saved credential",
   const reordered = { connections: [other, {...connection, host:"after"}] };
   expect(acknowledgeToolSave(reordered, snapshot, saved).connections).toEqual([other, {...saved.connections[0], host:"after"}]);
 });
+it("adopts a new Vault reference and removes its draft while preserving later non-credential edits", () => {
+  const draft = { id:"credential",kind:"login",label:"Login",username:"user",value:"private" };
+  const before = { connections:[{...connection, credentialDraft:draft, vaultItemId:""}] };
+  const after = { connections:[{...connection, username:"",password:{id:"",value:"",secret:true},vaultItemId:"credential"}] };
+  const during = { connections:[{...before.connections[0],host:"later",credentialDraft:{...draft}}] };
+  expect(acknowledgeToolSave<unknown>(during,before,after)).toEqual({connections:[{...after.connections[0],host:"later"}]});
+  const replacement = { connections:[{...before.connections[0],credentialDraft:{...draft,value:"replacement"}}] };
+  const retained = acknowledgeToolSave<unknown>(replacement,before,after) as typeof replacement;
+  expect(retained.connections[0].credentialDraft.value).toBe("replacement");
+  expect(retained.connections[0].credentialDraft.id).not.toBe("credential");
+});

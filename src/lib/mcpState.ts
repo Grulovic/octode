@@ -42,7 +42,7 @@ export function redactMcp(value: unknown, allowSecrets: boolean): unknown {
   if (Array.isArray(value)) return value.map((item) => redactMcp(item, false));
   if (!value || typeof value !== "object") return value;
   const source = value as Record<string, unknown>;
-  const secret = source.secret === true || source.hasSecret === true || source.kind === "password"
+  const secret = source.secret === true || source.hasSecret === true || source.kind === "password" || source.kind === "login" || source.kind === "privateKey"
     || (typeof source.name === "string" && /^(authorization|proxy-authorization|cookie|set-cookie|x-api-key)$/i.test(source.name));
   return Object.fromEntries(Object.entries(source).map(([key, child]) => [key,
     (secret && key === "value") || (/^(password|passphrase|token|apiKey|accessToken|refreshToken)$/i.test(key) && typeof child === "string")

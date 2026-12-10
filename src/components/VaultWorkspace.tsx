@@ -3,17 +3,21 @@ import { Copy, Eye, EyeOff, GripVertical, LockKeyhole, ArrowUp, ArrowDown } from
 import { Plus, Save, Pencil, Trash2 } from "./DesignIcons";
 import { projectColor } from "../lib/projectColors";
 import { useVaults } from "./VaultProvider";
-import { moveVaultItem, vaultUrl, type VaultKind, type VaultItem } from "../lib/vaults";
+import { moveVaultItem, vaultUsage, vaultUrl, type VaultKind, type VaultItem } from "../lib/vaults";
 import { desktop, invoke } from "../lib/bridge";
 import { copyTextToClipboard } from "../lib/clipboard";
-import { EmptyTool } from "./ToolLayout";
+import CredentialEditor from "./CredentialEditor";
+import { liveCredentialUses } from "../lib/credentialUsage";
+import { confirmAction, EmptyTool } from "./ToolLayout";
 import CustomSelect from "./CustomSelect";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import "./vault.css";
-const kinds: [VaultKind, string][] = [["section", "Section title"], ["url", "URL"], ["value", "Value"], ["password", "Password"], ["note", "Note"]];
+import "./credentials.css";
+const kinds: [VaultKind, string][] = [["section", "Section title"], ["url", "URL"], ["value", "Value"], ["password", "Password"], ["login", "Login credentials"], ["privateKey", "SSH private key"], ["agent", "SSH agent identity"], ["note", "Note"]];
 export default function VaultWorkspace() {
   const vault = useVaults();
   const doc = vault.doc;
+  const usages = [...new Map([...vault.usage, ...liveCredentialUses(doc?.id ?? "")].map((u) => [`${u.itemId}:${u.tool}:${u.connectionId}`, u])).values()];
   const sidebar = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [width, setWidth] = usePanelSize("octode-layout:vault-sidebar", 280);
@@ -23,7 +27,7 @@ export default function VaultWorkspace() {
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
   const drag = useRef<{ id: string; target: string; after: boolean } | null>(null);
   const updateItems = (items: VaultItem[]) => { if (doc) vault.update({ ...doc, items }); };
-  const patch = (id: string, patch: Partial<VaultItem>) => updateItems(doc!.items.map((item) => item.id === id ? { ...item, ...patch } : item));
+  const patch = (id: string, patch: Partial<VaultItem>) => { if (doc) vault.editItems(doc.id, (items) => items.map((item) => item.id === id ? { ...item, ...patch } : item)); };
   const move = (id: string, offset: number) => {
     if (!doc) return;
     const index = doc.items.findIndex((item) => item.id === id); const target = doc.items[index + offset];
@@ -40,9 +44,24 @@ export default function VaultWorkspace() {
     if (event.clientY < bounds.top + 40) list.current!.scrollTop -= 16;
     if (event.clientY > bounds.bottom - 40) list.current!.scrollTop += 16;
   };
-  const copy = async (item: VaultItem) => {
-    try { await copyTextToClipboard(item.value); setMessage(`${item.label || "Value"} copied`); } catch { setMessage("Could not copy to clipboard"); }
+  const copy = async (item: VaultItem, field: "value" | "username" | "passphrase" = "value") => {
+    try { await copyTextToClipboard(item[field] ?? ""); setMessage(`${item.label || "Value"}${["login", "privateKey", "agent"].includes(item.kind) ? field === "username" ? " username" : field === "passphrase" ? " passphrase" : item.kind === "privateKey" ? " private key" : " password" : ""} copied`); } catch { setMessage("Could not copy to clipboard"); }
   };
+  const removeItem = async (item: VaultItem) => {
+    if (!doc) return;
+    try {
+      const uses = [...await vaultUsage(doc.id), ...liveCredentialUses(doc.id)].filter((u) => u.itemId === item.id);
+      if (uses.length) { await confirmAction(`“${item.label || "This item"}” is used by:\n\n${[...new Set(uses.map((u) => `${u.tool} · ${u.name}`))].join("\n")}\n\nReassign or remove these connections and Save before deleting this item.`, "Credential is in use"); return; }
+      if (await confirmAction(`Delete “${item.label || "this item"}” from the vault? Save the vault to confirm its removal.`, "Remove vault item")) vault.editItems(doc.id, (items) => items.filter((i) => i.id !== item.id));
+    } catch (error) { setMessage(`Could not check where this item is used: ${String(error)}`); }
+  };
+  const credentialFields = (item: VaultItem) => <div className="vault-login-fields">
+    <div className="vault-login-field"><label><span>Username</span><div className="vault-value">{item.username || "—"}</div></label><button className="icon-button" aria-label={`Copy username for ${item.label}`} title="Copy username" onClick={() => void copy(item, "username")}><Copy size={15}/></button></div>
+    {item.kind !== "agent" && <div className="vault-login-field"><label><span>{item.kind === "privateKey" ? "Private key" : "Password"}</span><div className="vault-password">{revealed[item.id] ? item.value || "—" : item.value ? "••••••••••••" : "Not configured"}</div></label><button className="icon-button" aria-label={`${revealed[item.id] ? "Hide" : "Show"} ${item.kind === "privateKey" ? "private key" : "password"} for ${item.label}`} onClick={() => setRevealed((old) => ({ ...old, [item.id]: !old[item.id] }))}>{revealed[item.id] ? <EyeOff size={15}/> : <Eye size={15}/>}</button><button className="icon-button" disabled={!item.value && item.kind === "privateKey"} aria-label={`Copy ${item.kind === "privateKey" ? "private key" : "password"} for ${item.label}`} title={item.kind === "privateKey" ? "Copy private key" : "Copy password"} onClick={() => void copy(item)}><Copy size={15}/></button></div>}
+    {item.kind === "privateKey" && !!item.passphrase && <div className="vault-login-field"><label><span>Passphrase</span><div className="vault-password">••••••••••••</div></label><button className="icon-button" aria-label={`Copy passphrase for ${item.label}`} title="Copy passphrase" onClick={() => void copy(item, "passphrase")}><Copy size={15}/></button></div>}
+    {item.kind === "agent" && <p className="vault-hint">Managed by SSH agent.</p>}
+    {item.issue && <p className="credential-warning">{item.issue}{item.keyPath && <><br/>{item.keyPath}</>}</p>}
+  </div>;
   const select = (meta: Parameters<typeof vault.select>[0]) => { setRevealed({}); setMessage(""); void vault.select(meta); };
   const colorFor = (id: string) => projectColor(vault.projectVaults.find((item) => item.id === id)?.color);
   const vaultButton = (meta: Parameters<typeof vault.select>[0]) => <button key={meta.id} className={`vault-select ${vault.active === meta.id ? "selected" : ""}`} disabled={vault.saving} onClick={() => select(meta)}>{meta.projectId ? <i className="vault-color-dot" style={{ background: colorFor(meta.id) }}/> : <LockKeyhole size={14}/>}<span>{meta.name}</span>{vault.isDirty(meta.id) && <span className="tool-unsaved-dot" aria-label="Unsaved vault"/>}</button>;
@@ -65,12 +84,13 @@ export default function VaultWorkspace() {
           {!doc.items.length && <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together.">{vault.editing ? "Choose an item type and add your first item." : "This vault is empty. Click Edit to add details."}</EmptyTool>}
           {doc.items.map((item, index) => <article key={item.id} data-vault-item={item.id} className={`vault-item vault-item-${item.kind} ${drop?.id === item.id ? drop.after ? "drop-after" : "drop-before" : ""}`}>
             {vault.editing && <button className="vault-drag icon-button" aria-label={`Drag item ${index + 1}`} disabled={vault.saving} onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { id: item.id, target: "", after: false }; }} onPointerMove={pointerMove} onPointerUp={(e) => { if (drag.current?.target) updateItems(moveVaultItem(doc.items, drag.current.id, drag.current.target, drag.current.after)); drag.current = null; setDrop(null); if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); }} onPointerCancel={() => { drag.current = null; setDrop(null); }} onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); move(item.id, e.key === "ArrowUp" ? -1 : 1); } }}><GripVertical size={16}/></button>}
-            <div className="vault-item-content">{vault.editing ? <>
+            <div className="vault-item-content">{vault.editing && ["login", "privateKey", "agent"].includes(item.kind) ? <CredentialEditor item={item} disabled={vault.saving} onChange={(value) => patch(item.id, value)}/> : vault.editing ? <>
               <label><span>{kinds.find(([kind]) => kind === item.kind)?.[1]}{item.kind !== "section" && " label"}</span><input aria-label={`Item ${index + 1} label`} maxLength={200} value={item.label} disabled={vault.saving} onChange={(e) => patch(item.id, { label: e.target.value })}/></label>
               {item.kind !== "section" && <label><span>{item.kind === "note" ? "Text" : "Content"}</span>{item.kind === "note" ? <textarea aria-label={`Item ${index + 1} content`} rows={4} value={item.value} disabled={vault.saving} spellCheck={false} onChange={(e) => patch(item.id, { value: e.target.value })}/> : <input aria-label={`Item ${index + 1} content`} type={item.kind === "password" && !revealed[item.id] ? "password" : "text"} value={item.value} autoComplete="off" autoCorrect="off" spellCheck={false} disabled={vault.saving} onChange={(e) => patch(item.id, { value: e.target.value })}/>}</label>}
-            </> : item.kind === "section" ? <h2>{item.label || "Untitled section"}</h2> : <><div className="vault-item-label">{item.label || kinds.find(([kind]) => kind === item.kind)?.[1]}</div>{item.kind === "note" ? <p>{item.value}</p> : item.kind === "url" && vaultUrl(item.value) ? <a href={vaultUrl(item.value)!} target="_blank" rel="noreferrer" onClick={(e) => { if (desktop) { e.preventDefault(); void invoke("open_terminal_url", { url: vaultUrl(item.value) }).catch(() => setMessage("Could not open URL")); } }}>{item.value}</a> : <div className={item.kind === "password" ? "vault-password" : "vault-value"}>{item.kind === "password" && !revealed[item.id] ? "••••••••••••" : item.value || "—"}</div>}</>}
+            </> : item.kind === "section" ? <h2>{item.label || "Untitled section"}</h2> : <><div className="vault-item-label">{item.label || kinds.find(([kind]) => kind === item.kind)?.[1]}</div>{["login", "privateKey", "agent"].includes(item.kind) ? credentialFields(item) : item.kind === "note" ? <p>{item.value}</p> : item.kind === "url" && vaultUrl(item.value) ? <a href={vaultUrl(item.value)!} target="_blank" rel="noreferrer" onClick={(e) => { if (desktop) { e.preventDefault(); void invoke("open_terminal_url", { url: vaultUrl(item.value) }).catch(() => setMessage("Could not open URL")); } }}>{item.value}</a> : <div className={item.kind === "password" ? "vault-password" : "vault-value"}>{item.kind === "password" && !revealed[item.id] ? "••••••••••••" : item.value || "—"}</div>}</>}
+            {!!usages.filter((u) => u.itemId === item.id).length && <div className="vault-item-uses"><strong>Used by</strong><ul>{usages.filter((u) => u.itemId === item.id).map((u) => <li key={`${u.tool}:${u.connectionId}`}>{u.tool} · {u.name}</li>)}</ul>{vault.editing && <span>Changes apply to every listed connection the next time it connects.</span>}</div>}
             </div>
-            <div className="vault-item-actions">{item.kind === "password" && <button className="icon-button" aria-label={revealed[item.id] ? "Hide password" : "Show password"} title={revealed[item.id] ? "Hide password" : "Show password"} onClick={() => setRevealed((old) => ({ ...old, [item.id]: !old[item.id] }))}>{revealed[item.id] ? <EyeOff size={15}/> : <Eye size={15}/>}</button>}{!vault.editing && ["url", "value", "password"].includes(item.kind) && <button className="icon-button" aria-label={`Copy ${item.label || item.kind}`} title="Copy" onClick={() => void copy(item)}><Copy size={15}/></button>}{vault.editing && <><button className="icon-button" aria-label={`Move item ${index + 1} up`} disabled={vault.saving || index === 0} onClick={() => move(item.id, -1)}><ArrowUp size={13}/></button><button className="icon-button" aria-label={`Move item ${index + 1} down`} disabled={vault.saving || index === doc.items.length - 1} onClick={() => move(item.id, 1)}><ArrowDown size={13}/></button><button className="icon-button" aria-label={`Remove item ${index + 1}`} disabled={vault.saving} onClick={() => updateItems(doc.items.filter((row) => row.id !== item.id))}><Trash2 size={14}/></button></>}</div>
+            <div className="vault-item-actions">{item.kind === "password" && <button className="icon-button" aria-label={revealed[item.id] ? "Hide password" : "Show password"} title={revealed[item.id] ? "Hide password" : "Show password"} onClick={() => setRevealed((old) => ({ ...old, [item.id]: !old[item.id] }))}>{revealed[item.id] ? <EyeOff size={15}/> : <Eye size={15}/>}</button>}{!vault.editing && ["url", "value", "password"].includes(item.kind) && <button className="icon-button" aria-label={`Copy ${item.label || item.kind}`} title="Copy" onClick={() => void copy(item)}><Copy size={15}/></button>}{vault.editing && <><button className="icon-button" aria-label={`Move item ${index + 1} up`} disabled={vault.saving || index === 0} onClick={() => move(item.id, -1)}><ArrowUp size={13}/></button><button className="icon-button" aria-label={`Move item ${index + 1} down`} disabled={vault.saving || index === doc.items.length - 1} onClick={() => move(item.id, 1)}><ArrowDown size={13}/></button><button className="icon-button" aria-label={`Remove item ${index + 1}`} disabled={vault.saving} onClick={() => void removeItem(item)}><Trash2 size={14}/></button></>}</div>
           </article>)}
         </div>
         <footer><span>{doc.items.length} items · {doc.projectId ? "Project vault" : "Custom vault"}</span><span role="status">{message}</span></footer>

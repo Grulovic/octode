@@ -585,6 +585,8 @@ mod sqlite_integration {
             cancel: CancellationToken::new(),
             owner: "main".into(),
             config: DatabaseConnection {
+                    vault_item_id: String::new(),
+                    credential_draft: None,
                 id: "test".into(),
                 name: "Rows".into(),
                 engine: "sqlite".into(),

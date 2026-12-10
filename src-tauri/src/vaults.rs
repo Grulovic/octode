@@ -18,12 +18,21 @@ pub struct VaultDocument {
     #[serde(default)]
     pub revision: String,
 }
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VaultItem {
     pub id: String,
     pub kind: String,
     pub label: String,
     pub value: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub username: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub passphrase: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key_path: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub issue: String,
 }
 pub fn validate(doc: &VaultDocument) -> Result<(), String> {
     let mut ids = std::collections::HashSet::new();
@@ -39,11 +48,26 @@ pub fn validate(doc: &VaultDocument) -> Result<(), String> {
         || doc.items.iter().any(|item| {
             uuid::Uuid::parse_str(&item.id).is_err()
                 || !ids.insert(&item.id)
-                || !["section", "url", "value", "password", "note"].contains(&item.kind.as_str())
+                || ![
+                    "section",
+                    "url",
+                    "value",
+                    "password",
+                    "login",
+                    "privateKey",
+                    "agent",
+                    "note",
+                ]
+                .contains(&item.kind.as_str())
                 || item.label.chars().count() > 200
         })
     {
         return Err("Invalid vault: use a name up to 100 characters, labels up to 200 characters, and at most 1,000 items / 4 MB".into());
+    }
+    for item in &doc.items {
+        if item.kind == "privateKey" && !item.value.is_empty() {
+            crate::vault_credentials::validate_key(&item.value)?;
+        }
     }
     Ok(())
 }
@@ -103,6 +127,7 @@ pub fn list_vaults(
     store: State<'_, Store>,
 ) -> Result<Vec<VaultDocument>, String> {
     main_window(&window)?;
+    crate::vault_credentials::migrate_all(&store, &Vault)?;
     let db = store.0.lock().map_err(|e| e.to_string())?;
     read_all(&db, &Vault, false)
 }
@@ -128,6 +153,12 @@ fn save(
     expected: &str,
     secrets: &impl Secrets,
 ) -> Result<VaultDocument, String> {
+    for item in &mut doc.items {
+        if item.kind == "privateKey" && !item.value.is_empty() {
+            item.key_path.clear();
+            item.issue.clear();
+        }
+    }
     validate(&doc)?;
     let mut db = store.0.lock().map_err(|e| e.to_string())?;
     let tx = db.transaction().map_err(|e| e.to_string())?;
@@ -142,6 +173,7 @@ fn save(
     if previous.as_deref().unwrap_or("") != expected {
         return Err("Vault changed elsewhere. Your draft is kept; discard and reopen to load the saved version.".into());
     }
+    crate::vault_credentials::check_vault_save(&tx, &doc)?;
     encrypt(&mut doc, secrets)?;
     write(&tx, &doc)?;
     tx.commit().map_err(|e| e.to_string())?;
@@ -182,6 +214,28 @@ pub fn delete_vault(
 mod tests {
     use super::*;
     #[test]
+    fn login_roundtrip_and_legacy_item_compatibility() {
+        let legacy = serde_json::json!({"id":uuid::Uuid::new_v4().to_string(),"kind":"password","label":"Legacy","value":"secret"});
+        let mut item: VaultItem = serde_json::from_value(legacy).unwrap();
+        assert!(item.username.is_empty());
+        item.kind = "login".into();
+        item.username = "user".into();
+        let store = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let secrets = crate::secrets::tests::Memory::default();
+        let doc = VaultDocument {
+            id: uuid::Uuid::new_v4().to_string(),
+            name: "Logins".into(),
+            project_id: String::new(),
+            revision: String::new(),
+            items: vec![item],
+        };
+        let saved = save(&store, doc, "", &secrets).unwrap();
+        assert_eq!(
+            read_all(&store.0.lock().unwrap(), &secrets, true).unwrap()[0],
+            saved
+        );
+    }
+    #[test]
     fn encrypted_roundtrip_conflict_and_failed_save_keep_saved_contents() {
         let store = Store::open(std::path::Path::new(":memory:")).unwrap();
         let secrets = crate::secrets::tests::Memory::default();
@@ -195,6 +249,8 @@ mod tests {
                 kind: "password".into(),
                 label: "Login".into(),
                 value: "test-secret".into(),
+                username: String::new(),
+                ..Default::default()
             }],
         };
         let saved = save(&store, doc.clone(), "", &secrets).unwrap();

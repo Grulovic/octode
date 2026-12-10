@@ -1,3 +1,4 @@
+import type { VaultItem } from "./lib/vaults";
 export interface SecretValue {
   id: string;
   value: string;
@@ -58,6 +59,8 @@ export interface ApiResponse {
 }
 export interface LogSource { id: string; name: string; path: string }
 export interface ServerConnection {
+  vaultItemId?: string;
+  credentialDraft?: VaultItem;
   id: string;
   name: string;
   host: string;
@@ -84,6 +87,8 @@ export interface RemoteEntry {
   modified: number | null;
 }
 export interface DatabaseConnection {
+  vaultItemId?: string;
+  credentialDraft?: VaultItem;
   id: string;
   name: string;
   engine: "sqlite" | "mysql" | "postgres";

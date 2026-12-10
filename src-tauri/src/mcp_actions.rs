@@ -18,8 +18,8 @@ pub fn catalog() -> Vec<Value> {
         "Open or switch to a project while preserving parked workspaces and drafts.",
         json!({"projectId":project})
     );
-    action!("load_tool_document", "workspace", true, "Read saved API, Server or Database settings. Secret references remain usable without revealing their values.", json!({"projectId":project,"tool":"api | servers | database"}));
-    action!("save_tool_document", "workspace", false, "Explicitly save a complete tool document. Supply the exact expected saved document returned by a read. Refuses open unsaved tool drafts.", json!({"projectId":project,"tool":"api | servers | database","document":{},"expectedDocument":{}}));
+    action!("load_tool_document", "workspace", true, "Read saved API, Server or Database settings. Server/Database credentials use vaultItemId references to project Vault items. Secret values remain hidden.", json!({"projectId":project,"tool":"api | servers | database"}));
+    action!("save_tool_document", "workspace", false, "Explicitly save a complete tool document. Supply the exact expected saved document returned by a read. Server/Database connections select vaultItemId or provide a credentialDraft Vault item (login, privateKey or agent). New credentials and connections save atomically. Refuses open unsaved tool drafts.", json!({"projectId":project,"tool":"api | servers | database","document":{},"expectedDocument":{}}));
     action!(
         "search_workspace",
         "code",

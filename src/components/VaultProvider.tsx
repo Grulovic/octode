@@ -2,7 +2,7 @@ import { useLatestRequest } from "../hooks/useLatestRequest";
 import { createGlobalToolStatus } from "./GlobalToolStatus";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { listProjects, desktop, previewProject } from "../lib/bridge";
-import { deleteVault, registerVaultBackup, listVaults, loadVault, saveVault, type VaultDocument } from "../lib/vaults";
+import { reconcileVaultDraft, deleteVault, vaultUsage, credentialsChanged, type CredentialUse, registerVaultBackup, listVaults, loadVault, saveVault, type VaultDocument } from "../lib/vaults";
 import type { Project } from "../types";
 import type { WorkspaceRuntime } from "../lib/workspaceRegistry";
 import { registerPendingToolSave } from "../lib/toolSaves";
@@ -19,8 +19,11 @@ function useModel(runtime: WorkspaceRuntime) {
   const [catalog, setCatalog] = useState<VaultDocument[]>([]);
   const [drafts, setDrafts] = useState<Record<string, VaultDocument>>({});
   const [saved, setSaved] = useState<Record<string, VaultDocument>>({});
+  const savedRef = useRef(saved); savedRef.current = saved;
   const [active, setActive] = useState("");
   const [editing, setEditing] = useState<Record<string, boolean>>({});
+  const externalReads = useRef(new Map<string, number>());
+  const [usage, setUsage] = useState<CredentialUse[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -34,21 +37,47 @@ function useModel(runtime: WorkspaceRuntime) {
   const refresh = async () => {
     const [docs, projects] = await Promise.all([listVaults(), desktop ? listProjects() : Promise.resolve([previewProject])]);
     setCatalog(docs); setProjects(projects);
+    return docs;
   };
   useEffect(() => { if (visible) void refresh().catch((e) => setError(String(e))); }, [visible]);
   useEffect(() => { if (notes.visible) show(false); }, [notes.visible]);
   useEffect(() => {
     const imported = (event: Event) => {
-      reads.invalidate(); setLoading(false);
+      reads.invalidate(); setLoading(false); externalReads.current.clear();
       if ((event as CustomEvent).detail?.mode === "replace") { setDrafts({}); setSaved({}); setActive(""); setEditing({}); }
       void refresh().catch((e) => setError(String(e)));
     };
     window.addEventListener("octode-app-data-imported", imported);
     return () => window.removeEventListener("octode-app-data-imported", imported);
   }, []);
+  useEffect(() => {
+    let alive = true;
+    setUsage([]);
+    if (visible && active) void vaultUsage(active).then((items) => { if (alive) setUsage(items); }).catch((e) => { if (alive) setError(String(e)); });
+    return () => { alive = false; };
+  }, [visible, active, catalog]);
+  useEffect(() => {
+    let alive = true;
+    const updated = (event: Event) => {
+      const id = (event as CustomEvent<{ projectId: string }>).detail.projectId;
+      const request = (externalReads.current.get(id) ?? 0) + 1;
+      externalReads.current.set(id, request);
+      const previous = savedRef.current[id];
+      void refresh().then(async (docs) => {
+        if (!alive || externalReads.current.get(id) !== request || !latest.current.drafts[id] || !docs.some((doc) => doc.id === id && doc.revision)) return;
+        const incoming = await loadVault(id);
+        if (!alive || externalReads.current.get(id) !== request) return;
+        setSaved((old) => ({ ...old, [id]: incoming }));
+        setDrafts((old) => ({ ...old, [id]: old[id] ? reconcileVaultDraft(old[id], previous, incoming) : incoming }));
+      }).catch((e) => { if (alive) setError(String(e)); });
+    };
+    window.addEventListener("octode-credentials-changed", updated);
+    return () => { alive = false; window.removeEventListener("octode-credentials-changed", updated); };
+  }, []);
   const setVisible = useCallback((value: boolean) => { if (value) notes.setVisible(false); show(value); }, [notes.setVisible]);
   const select = async (meta: VaultDocument) => {
     if (saving) return;
+
     setActive(meta.id); setError(""); const isCurrent = reads.begin();
     if (drafts[meta.id]) { setLoading(false); return; }
     setLoading(true);
@@ -61,6 +90,7 @@ function useModel(runtime: WorkspaceRuntime) {
     finally { if (isCurrent()) setLoading(false); }
   };
   const update = (doc: VaultDocument) => setDrafts((old) => ({ ...old, [doc.id]: doc }));
+  const editItems = (id: string, change: (items: VaultDocument["items"]) => VaultDocument["items"]) => setDrafts((old) => old[id] ? { ...old, [id]: { ...old[id], items: change(old[id].items) } } : old);
   const save = async () => {
     const doc = drafts[active]; if (!doc || saving || loading) return;
     setSaving(true); setError("");
@@ -69,6 +99,7 @@ function useModel(runtime: WorkspaceRuntime) {
       setDrafts((old) => ({ ...old, [doc.id]: old[doc.id] === doc ? result : { ...old[doc.id], revision: result.revision } }));
       setCatalog((old) => [...old.filter((item) => item.id !== doc.id), { ...result, items: [] }]);
       setEditing((old) => ({ ...old, [doc.id]: false }));
+      if (result.projectId) credentialsChanged(result.projectId);
     }).catch((e) => setError(`Could not save vault: ${String(e)}. Your draft is kept.`)).finally(() => { pending.current = null; setSaving(false); });
     pending.current = job; await job;
   };
@@ -121,14 +152,14 @@ function useModel(runtime: WorkspaceRuntime) {
       } else if (document) {
         setCatalog((old) => [...old.filter((doc) => doc.id !== document.id), { ...document, items: [] }]);
         setSaved((old) => ({ ...old, [document.id]: document }));
-        setDrafts((old) => ({ ...old, [document.id]: !old[document.id] || JSON.stringify(old[document.id]) === JSON.stringify(previous) ? document : { ...old[document.id], revision: document.revision } }));
+        setDrafts((old) => ({ ...old, [document.id]: !old[document.id] ? document : reconcileVaultDraft(old[document.id], previous, document) }));
       }
     };
     window.addEventListener("octode-mcp-vault-saved", reconcile);
     return () => window.removeEventListener("octode-mcp-vault-saved", reconcile);
   }, []);
   const customVaults = [...catalog, ...Object.values(drafts).filter((doc) => !catalog.some((item) => item.id === doc.id))].filter((doc) => !projects.some((project) => project.id === doc.id)).map((doc) => drafts[doc.id] ?? doc);
-  return { visible, setVisible, projectVaults, customVaults, select, active, doc: drafts[active], update, create, save, discard, remove, editing: !!editing[active], edit: () => setEditing((old) => ({ ...old, [active]: true })), dirty, isDirty: (id: string) => !!drafts[id] && JSON.stringify(drafts[id]) !== JSON.stringify(saved[id]), saving, loading, error };
+  return { visible, setVisible, usage, projectVaults, customVaults, select, active, doc: drafts[active], update, editItems, create, save, discard, remove, editing: !!editing[active], edit: () => setEditing((old) => ({ ...old, [active]: true })), dirty, isDirty: (id: string) => !!drafts[id] && JSON.stringify(drafts[id]) !== JSON.stringify(saved[id]), saving, loading, error };
 }
 const Context = createContext<ReturnType<typeof useModel> | null>(null);
 export function VaultProvider({ runtime, children }: { runtime: WorkspaceRuntime; children: ReactNode }) {

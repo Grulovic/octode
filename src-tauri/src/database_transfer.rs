@@ -757,6 +757,8 @@ mod tests {
                 tunnel: None,
                 ssh: None,
                 config: DatabaseConnection {
+                    vault_item_id: String::new(),
+                    credential_draft: None,
                     id: "test".into(),
                     name: "Test".into(),
                     engine: "sqlite".into(),

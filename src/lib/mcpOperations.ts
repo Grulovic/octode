@@ -5,7 +5,7 @@ import { Channel } from "@tauri-apps/api/core";
 import { invoke as nativeInvoke, listProjects } from "./bridge";
 import { searchDocument } from "./searchDocuments";
 import { notesForBackup, type Note } from "./notes";
-import { vaultsForBackup, type VaultDocument } from "./vaults";
+import { credentialsChanged, vaultsForBackup, type VaultDocument } from "./vaults";
 import { requestWithEnvironment } from "./apiAuthorization";
 import { mcpLaunchTerminal, mcpTerminal, mcpTerminals, readMcpState, redactMcp } from "./mcpState";
 import { confirmAction } from "../components/ToolLayout";
@@ -159,6 +159,7 @@ export async function runMcpOperation(request: McpRequest, runtime: WorkspaceRun
     if (!same(redactMcp(saved, allowSecrets), args.expectedDocument)) throw new Error("Tool settings changed since they were read. Read the saved document again.");
     check(); result = await invoke("mcp_save_tool_document", args);
     emit("octode-mcp-tool-saved", { projectId: args.projectId, tool: args.tool, document: result });
+    if (typeof args.projectId === "string" && ["servers", "database"].includes(String(args.tool))) credentialsChanged(args.projectId);
   } else {
     if (["sftp_mutate", "sftp_transfer", "database_apply_rows", "git_action"].includes(action)) {
       const projects = await listProjects();

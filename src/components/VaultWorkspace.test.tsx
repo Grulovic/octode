@@ -6,6 +6,7 @@ import { NotesProvider } from "./NotesWorkspace";
 import { VaultProvider, useVaults } from "./VaultProvider";
 import VaultWorkspace from "./VaultWorkspace";
 import { createWorkspaceRuntime } from "../lib/workspaceRegistry";
+import * as clipboard from "../lib/clipboard";
 import * as storage from "../lib/vaults";
 import { vaultsForBackup, type VaultDocument } from "../lib/vaults";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -97,4 +98,43 @@ it("reorders items above and below targets and rejects unsafe URL schemes", () =
   expect(storage.vaultUrl("javascript:alert(1)")).toBeNull();
   expect(storage.vaultUrl("file:///etc/passwd")).toBeNull();
   expect(storage.vaultUrl("https://example.com/login")).toBe("https://example.com/login");
+});
+
+it("copies encrypted credential fields and blocks removal with a list of usages", async () => {
+  vi.spyOn(storage, "listVaults").mockResolvedValue([]);
+  const uses = vi.spyOn(storage, "vaultUsage").mockResolvedValue([]);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const copy = vi.spyOn(clipboard, "copyTextToClipboard").mockResolvedValue();
+  vi.spyOn(storage, "saveVault").mockImplementation(async (doc) => ({ ...doc, revision: "saved" }));
+  const app = await setup();
+  try {
+    await act(async () => app.model.create());
+    await act(async () => app.model.update({ ...app.model.doc!, items: [{ id: "key", kind: "privateKey", label: "SSH", username: "deploy", value: "private-key-fixture", passphrase: "key-pass" }] }));
+    await act(async () => app.model.save());
+    expect(app.host.textContent).not.toContain("private-key-fixture");
+    await act(async () => app.host.querySelector<HTMLButtonElement>('[aria-label="Copy private key for SSH"]')!.click());
+    expect(copy).toHaveBeenLastCalledWith("private-key-fixture");
+    await act(async () => app.host.querySelector<HTMLButtonElement>('[aria-label="Copy passphrase for SSH"]')!.click());
+    expect(copy).toHaveBeenLastCalledWith("key-pass");
+    expect(vaultsForBackup([], false)[0].items[0]).toMatchObject({ value: "", passphrase: "" });
+    uses.mockResolvedValue([{ itemId: "key", tool: "Servers", connectionId: "ssh", name: "Deploy host" }, { itemId: "key", tool: "Database (SSH tunnel)", connectionId: "db", name: "Production database" }]);
+    await act(async () => app.model.edit());
+    await act(async () => app.host.querySelector<HTMLButtonElement>('[aria-label="Remove item 1"]')!.click());
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Production database"));
+    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining("Deploy host"));
+    expect(app.model.doc!.items).toHaveLength(1);
+    uses.mockResolvedValue([]);
+    await act(async () => app.host.querySelector<HTMLButtonElement>('[aria-label="Remove item 1"]')!.click());
+    expect(app.model.doc!.items).toHaveLength(0);
+  } finally { await app.close(); }
+});
+it("merges new credentials into Vault drafts and retains stale revisions on conflicting edits", () => {
+  const before: VaultDocument = { id: "project", projectId: "project", name: "Project", revision: "old", items: [{ id: "a", kind: "login", label: "A", username: "user", value: "old" }] };
+  const draft = { ...before, items: [{ ...before.items[0], value: "local-edit" }] };
+  const incoming = { ...before, revision: "new", items: [...before.items, { id: "b", kind: "agent" as const, label: "B", value: "", username: "agent" }] };
+  const merged = storage.reconcileVaultDraft(draft, before, incoming);
+  expect(merged.revision).toBe("new");
+  expect(merged.items.map((i) => i.id)).toEqual(["a", "b"]);
+  expect(merged.items[0].value).toBe("local-edit");
+  expect(storage.reconcileVaultDraft(draft, before, { ...incoming, items: [{ ...before.items[0], value: "remote-edit" }] })).toBe(draft);
 });

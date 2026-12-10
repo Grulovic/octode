@@ -1,3 +1,4 @@
+import CredentialPicker from "./CredentialPicker";
 import { callTool } from "../lib/nativeCommands";
 import { useDatabaseBrowser } from "../hooks/useDatabaseBrowser";
 import { useAsyncAction } from "../hooks/useAsyncAction";
@@ -43,7 +44,6 @@ import type {
 import {
   ToolLayout,
   Field,
-  SecretField,
   EmptyTool,
   chooseLocalFile,
   confirmAction,
@@ -507,6 +507,7 @@ export default memo(function DatabaseWorkspace({
     const copy = structuredClone(current);
     copy.id = id();
     copy.name = `${current.name} copy`;
+    if (copy.credentialDraft) copy.credentialDraft.id = id();
     set((previous) => ({
       ...previous,
       connections: [...previous.connections, copy],
@@ -690,7 +691,7 @@ export default memo(function DatabaseWorkspace({
                   void task(async () => {
                     if (
                       await confirmAction(
-                        `Delete “${current.name}” and its saved queries?`,
+                        `Delete “${current.name}” and its saved queries? Its credential stays in Vault.`,
                       )
                     ) {
                       set((previous) => ({
@@ -879,17 +880,7 @@ export default memo(function DatabaseWorkspace({
                         onChange={(e) => patch({ database: e.target.value })}
                       />
                     </Field>
-                    <Field label="Username">
-                      <input
-                        value={current.username}
-                        onChange={(e) => patch({ username: e.target.value })}
-                      />
-                    </Field>
-                    <SecretField
-                      label="Password"
-                      value={current.password}
-                      onChange={(password) => patch({ password })}
-                    />
+                    <div className="service-field"><span>Vault credential</span><CredentialPicker key={current.id} projectId={project.id} name={current.name} kind="login" value={current} onChange={patch} disabled={saving || busy || !!session}/></div>
                     <Field label="TLS">
                       <CustomSelect
                         value={current.tls}

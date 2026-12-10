@@ -1,3 +1,4 @@
+import CredentialPicker from "./CredentialPicker";
 import { callTool } from "../lib/nativeCommands";
 import { useLatestRequest } from "../hooks/useLatestRequest";
 import { useAsyncAction } from "../hooks/useAsyncAction";
@@ -18,10 +19,9 @@ import type { RemoteEntry, ServerConnection } from "../toolTypes";
 import {
   ToolLayout,
   Field,
-  SecretField,
   EmptyTool,
-  chooseLocalFile,
   confirmAction,
+  chooseLocalFile,
   type ToolProps,
 } from "./ToolLayout";
 import { useTransfers } from "../hooks/useTransfers";
@@ -227,6 +227,7 @@ export default memo(function ServersWorkspace({
     const copy = structuredClone(current);
     copy.id = crypto.randomUUID();
     copy.name = `${current.name} copy`;
+    if (copy.credentialDraft) copy.credentialDraft.id = crypto.randomUUID();
     set((previous) => ({
       ...previous,
       connections: [...previous.connections, copy],
@@ -242,7 +243,7 @@ export default memo(function ServersWorkspace({
       if (!current || session) return;
       if (
         !(await confirmAction(
-          `Delete “${current.name}”? Use Save to keep this change.`,
+          `Delete “${current.name}”? Its credential stays in Vault. Use Save to keep this change.`,
         ))
       )
         return;
@@ -401,62 +402,12 @@ export default memo(function ServersWorkspace({
                   }
                 />
               </Field>
-              <Field label="Username">
-                <input
-                  value={current.username}
-                  onChange={(e) => patch({ username: e.target.value })}
-                />
-              </Field>
               <Field label="Authentication">
-                <CustomSelect
-                  value={current.auth}
-                  onChange={(e) =>
-                    patch({ auth: e.target.value as ServerConnection["auth"] })
-                  }
-                >
-                  <option value="agent">SSH agent</option>
-                  <option value="key">Private key</option>
-                  <option value="password">Password</option>
+                <CustomSelect value={current.auth} onChange={(e) => patch({ auth: e.target.value as ServerConnection["auth"], vaultItemId: "", credentialDraft: undefined })}>
+                  <option value="agent">SSH agent</option><option value="key">Private key</option><option value="password">Password</option>
                 </CustomSelect>
               </Field>
-              {current.auth === "password" && (
-                <SecretField
-                  label="Password"
-                  value={current.password}
-                  onChange={(password) => patch({ password })}
-                />
-              )}{" "}
-              {current.auth === "key" && (
-                <>
-                  <Field label="Private key file">
-                    <span className="input-with-button">
-                      <input
-                        value={current.keyPath}
-                        onChange={(e) => patch({ keyPath: e.target.value })}
-                      />
-                      <button
-                        onClick={() =>
-                          void callTool("ssh_key_directory", {})
-                            .then((directory) =>
-                              chooseLocalFile("Select private key", directory),
-                            )
-                            .then((path) => {
-                              if (path) patch({ keyPath: path });
-                            })
-                            .catch((error) => onError(String(error)))
-                        }
-                      >
-                        Choose
-                      </button>
-                    </span>
-                  </Field>
-                  <SecretField
-                    label="Key passphrase"
-                    value={current.passphrase}
-                    onChange={(passphrase) => patch({ passphrase })}
-                  />
-                </>
-              )}
+              <div className="service-field"><span>Vault credential</span><CredentialPicker key={`${current.id}:${current.auth}`} projectId={project.id} name={current.name} kind={current.auth === "key" ? "privateKey" : current.auth === "agent" ? "agent" : "login"} value={current} onChange={patch} disabled={saving || busy}/></div>
             </fieldset>
             <p className="service-hint server-fingerprint-hint">Host fingerprints are recorded automatically on first connection and verified on every reconnect.</p>
 

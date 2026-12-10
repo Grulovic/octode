@@ -168,9 +168,10 @@ impl Store {
         if !include_credentials {
             for doc in &mut vaults {
                 for item in &mut doc.items {
-                    if item.kind == "password" {
+                    if ["password", "login", "privateKey"].contains(&item.kind.as_str()) {
                         item.value.clear();
                     }
+                    item.passphrase.clear();
                 }
             }
         }
@@ -309,6 +310,7 @@ impl Store {
             return Err("Too many vaults in app data".into());
         }
         let mut vault_ids = HashSet::new();
+        let mut credential_ids = BTreeMap::new();
         for doc in &mut data.vaults {
             crate::vaults::validate(doc)?;
             if !vault_ids.insert(doc.id.clone()) {
@@ -323,10 +325,53 @@ impl Store {
                 doc.project_id.clone()
             };
             for item in &mut doc.items {
+                let old_id = item.id.clone();
                 item.id = uuid::Uuid::new_v4().to_string();
+                if !doc.project_id.is_empty() {
+                    credential_ids.insert(
+                        (doc.project_id.clone(), old_id),
+                        (item.id.clone(), item.kind.clone()),
+                    );
+                }
             }
             crate::vaults::encrypt(doc, vault)?;
         }
+        for project in &mut data.projects {
+            for (tool, document) in &mut project.tools {
+                if !["servers", "database"].contains(&tool.as_str()) {
+                    continue;
+                }
+                for connection in document["connections"]
+                    .as_array_mut()
+                    .ok_or("Invalid connections in app data")?
+                {
+                    if let Some(old_id) =
+                        connection["vaultItemId"].as_str().filter(|s| !s.is_empty())
+                    {
+                        let (new_id, kind) = credential_ids.get(&(project.project.id.clone(), old_id.to_string())).ok_or("A connection refers to a missing project Vault item in this backup")?;
+                        let expected = if tool == "database" || connection["auth"] == "password" {
+                            "login"
+                        } else if connection["auth"] == "key" {
+                            "privateKey"
+                        } else {
+                            "agent"
+                        };
+                        if kind != expected {
+                            return Err(
+                                "A connection refers to an incompatible Vault item in this backup"
+                                    .into(),
+                            );
+                        }
+                        connection["vaultItemId"] = new_id.clone().into();
+                    }
+                }
+            }
+        }
+        let imported_projects: Vec<_> = data
+            .projects
+            .iter()
+            .map(|p| (p.project.id.clone(), p.project.name.clone()))
+            .collect();
         let mut db = self.0.lock().map_err(|e| e.to_string())?;
         let tx = db.transaction().map_err(|e| e.to_string())?;
         // Replacement is atomic: validation and credential verification have already succeeded.
@@ -480,6 +525,9 @@ impl Store {
         for doc in &data.vaults {
             crate::vaults::write(&tx, doc)?;
         }
+        for (id, name) in imported_projects {
+            crate::vault_credentials::migrate_in(&tx, &id, &name, vault)?;
+        }
         tx.commit().map_err(|e| e.to_string())?;
         Ok(ids)
     }
@@ -515,6 +563,67 @@ pub async fn import_app_data(
 mod tests {
     use super::*;
     #[test]
+    fn central_credentials_export_redacts_secrets_and_import_remaps_shared_references() {
+        let secrets = crate::secrets::tests::Memory::default();
+        let source = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let project = source
+            .create("Central credentials".into(), vec!["/tmp".into()])
+            .unwrap();
+        let id = uuid::Uuid::new_v4().to_string();
+        let server = serde_json::json!({"id":"ssh","name":"Shared SSH","host":"localhost","port":22,"username":"","auth":"password","password":{},"keyPath":"","passphrase":{},"fingerprint":"","credentialDraft":{"id":id,"kind":"login","label":"Shared login","username":"user","value":"central-secret"}});
+        crate::vault_credentials::save_tool(
+            &source,
+            &project.id,
+            "servers",
+            serde_json::json!({"version":1,"connections":[server]}),
+            None,
+            &secrets,
+        )
+        .unwrap();
+        let database = serde_json::json!({"id":"db","name":"Shared database","host":"localhost","port":5432,"username":"","password":{},"vaultItemId":id,"engine":"postgres","database":"fixture","file":"","tls":"disable","readOnly":true,"sshId":"ssh"});
+        crate::vault_credentials::save_tool(
+            &source,
+            &project.id,
+            "database",
+            serde_json::json!({"version":1,"connections":[database],"queries":[]}),
+            None,
+            &secrets,
+        )
+        .unwrap();
+        let sanitized = source.export_app(&secrets, false).unwrap();
+        assert!(!serde_json::to_string(&sanitized)
+            .unwrap()
+            .contains("central-secret"));
+        let target = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let ids = target
+            .import_app(source.export_app(&secrets, true).unwrap(), &secrets)
+            .unwrap();
+        let restored = &ids[&project.id];
+        let ssh = target.load_tool(restored, "servers").unwrap().unwrap();
+        let db = target.load_tool(restored, "database").unwrap().unwrap();
+        let item_id = ssh["connections"][0]["vaultItemId"].as_str().unwrap();
+        assert_ne!(item_id, id);
+        assert_eq!(db["connections"][0]["vaultItemId"], item_id);
+        assert_eq!(db["connections"][0]["sshId"], "ssh");
+        assert_eq!(
+            crate::vault_credentials::resolve_item(&target, restored, item_id, "login", &secrets)
+                .unwrap()
+                .value,
+            "central-secret"
+        );
+        let empty_target = Store::open(std::path::Path::new(":memory:")).unwrap();
+        let restored = empty_target.import_app(sanitized, &secrets).unwrap();
+        let docs =
+            crate::vaults::read_all(&empty_target.0.lock().unwrap(), &secrets, true).unwrap();
+        assert_eq!(docs[0].project_id, restored[&project.id]);
+        assert_eq!(docs[0].items[0].value, "");
+        // Missing references reject the whole import before changing existing data.
+        let mut invalid = source.export_app(&secrets, true).unwrap();
+        invalid.vaults.clear();
+        assert!(target.import_app(invalid, &secrets).is_err());
+        assert_eq!(target.list().unwrap().len(), 1);
+    }
+    #[test]
     fn vault_export_import_remaps_projects_and_preserves_existing_vaults() {
         use crate::vaults::{VaultDocument, VaultItem};
         let secrets = crate::secrets::tests::Memory::default();
@@ -529,9 +638,11 @@ mod tests {
             revision: String::new(),
             items: vec![VaultItem {
                 id: uuid::Uuid::new_v4().to_string(),
-                kind: "password".into(),
+                kind: "login".into(),
+                username: "fixture-user".into(),
                 label: "Login".into(),
                 value: "fixture-password".into(),
+                ..Default::default()
             }],
         };
         crate::vaults::encrypt(&mut doc, &secrets).unwrap();

@@ -16,6 +16,10 @@ use tokio_util::sync::CancellationToken;
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseConnection {
     pub id: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub vault_item_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub credential_draft: Option<crate::vaults::VaultItem>,
     pub name: String,
     pub engine: String,
     pub host: String,
@@ -783,6 +787,8 @@ mod tests {
         conn.execute_batch("CREATE TABLE things (id INTEGER PRIMARY KEY, value TEXT, empty TEXT, bytes BLOB); INSERT INTO things VALUES(9007199254740993,'hello',NULL,x'0001');").unwrap();
         drop(conn);
         let config = DatabaseConnection {
+            vault_item_id: String::new(),
+            credential_draft: None,
             id: "test".into(),
             name: "Test".into(),
             engine: "sqlite".into(),

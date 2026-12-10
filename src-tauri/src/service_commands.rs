@@ -32,6 +32,12 @@ pub async fn ssh_connect(
 ) -> Result<String, String> {
     authorize(&window, &store, &project_id)?;
     let mut connection = connection;
+    crate::vault_credentials::server_credentials(
+        &store,
+        &project_id,
+        &mut connection,
+        &crate::secrets::Vault,
+    )?;
     if let Some(saved) = store.ssh_host_key(&connection.host, connection.port)? {
         if !connection.fingerprint.is_empty() && connection.fingerprint != saved {
             return Err("SSH host fingerprint differs from the recorded key. Verify the server identity before reconnecting.".into());
@@ -189,6 +195,13 @@ pub async fn database_connect(
     ssh_session: Option<String>,
 ) -> Result<String, String> {
     authorize(&window, &store, &project_id)?;
+    let mut connection = connection;
+    crate::vault_credentials::database_credentials(
+        &store,
+        &project_id,
+        &mut connection,
+        &crate::secrets::Vault,
+    )?;
     let ssh = match ssh_session {
         Some(id) => {
             let session = servers.get(window.label(), &id)?;
