@@ -85,28 +85,35 @@ pub async fn ssh_write(
     window: WebviewWindow,
     servers: State<'_, Servers>,
     id: String,
+    shell_key: Option<String>,
     data: String,
 ) -> Result<(), String> {
-    servers.write(window.label(), &id, data).await
+    servers
+        .write(window.label(), &id, shell_key.as_deref(), data)
+        .await
 }
 #[tauri::command]
 pub async fn ssh_resize(
     window: WebviewWindow,
     servers: State<'_, Servers>,
     id: String,
+    shell_key: Option<String>,
     cols: u32,
     rows: u32,
 ) -> Result<(), String> {
-    servers.resize(window.label(), &id, cols, rows).await
+    servers
+        .resize(window.label(), &id, shell_key.as_deref(), cols, rows)
+        .await
 }
 #[tauri::command]
 pub fn ssh_ack(
     window: WebviewWindow,
     servers: State<'_, Servers>,
     id: String,
+    shell_key: Option<String>,
     bytes: usize,
 ) -> Result<(), String> {
-    servers.ack(window.label(), &id, bytes)
+    servers.ack(window.label(), &id, shell_key.as_deref(), bytes)
 }
 #[tauri::command]
 pub async fn sftp_list(

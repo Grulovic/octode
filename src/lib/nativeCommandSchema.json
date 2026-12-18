@@ -206,6 +206,14 @@
     },
     "result": "Result<String, String>"
   },
+  "git_clone": {
+    "arguments": {
+      "source": "String",
+      "parent": "String",
+      "name": "String"
+    },
+    "result": "Result<String, String>"
+  },
   "git_compare": {
     "arguments": {
       "projectId": "String",
@@ -623,6 +631,7 @@
   "ssh_ack": {
     "arguments": {
       "id": "String",
+      "shellKey": "Option<String>",
       "bytes": "usize"
     },
     "result": "Result<(), String>"
@@ -675,6 +684,7 @@
   "ssh_resize": {
     "arguments": {
       "id": "String",
+      "shellKey": "Option<String>",
       "cols": "u32",
       "rows": "u32"
     },
@@ -700,6 +710,7 @@
   "ssh_write": {
     "arguments": {
       "id": "String",
+      "shellKey": "Option<String>",
       "data": "String"
     },
     "result": "Result<(), String>"

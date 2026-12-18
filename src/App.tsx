@@ -1,4 +1,5 @@
 import Modal from "./components/Modal";
+import CloneRepositoryDialog from "./components/CloneRepositoryDialog";
 import { useEventCallback } from "./hooks/useEventCallback";
 import { StickiesProvider, useStickiesStatus } from "./components/StickiesProvider";
 import CustomSelect from "./components/CustomSelect";
@@ -36,7 +37,7 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, RotateCcw, ArrowDownUp, ArrowRight, Code2, Database, Folder, FolderOpen, Grid2X2, Keyboard, Plus, Pencil, Settings2, Search, Server, TerminalSquare, X, ChevronDown } from "./components/DesignIcons";
+import { AlertTriangle, RotateCcw, ArrowDownUp, ArrowRight, Code2, Database, Folder, FolderOpen, GitBranch, Grid2X2, Keyboard, Plus, Pencil, Settings2, Search, Server, TerminalSquare, X, ChevronDown } from "./components/DesignIcons";
 import {
   createProject,
   desktop,
@@ -123,6 +124,7 @@ export default function App() {
       key: "dashboard",
       project: null as Project | null,
       host: document.createElement("div"),
+      initialRoot: undefined as string | undefined,
     },
   ]);
   const [activeKey, setActiveKey] = useState("dashboard");
@@ -141,13 +143,13 @@ export default function App() {
   };
   useEffect(() => { history.prune(slots.map((slot) => slot.key)); }, [slots, history.prune]);
   const runtime = useMemo(createWorkspaceRuntime, []);
-  const open = useCallback((project: Project) => {
+  const open = useCallback((project: Project, initialRoot?: string) => {
     setSlots((previous) =>
       previous.some((slot) => slot.key === project.id)
         ? previous
         : [
             ...previous,
-            { key: project.id, project, host: document.createElement("div") },
+            { key: project.id, project, initialRoot, host: document.createElement("div") },
           ],
     );
     setActiveKey(project.id);
@@ -204,6 +206,7 @@ export default function App() {
         createPortal(
           <WorkspaceApp
             initialProject={slot.project}
+            initialRoot={slot.initialRoot}
             active={slot.key === activeKey}
             onOpenProject={open}
             onProjects={projects}
@@ -224,6 +227,7 @@ function WorkspaceApp({
   pageHistory,
   parkedProjectIds,
   initialProject,
+  initialRoot,
   active,
   onOpenProject,
   onProjects,
@@ -240,8 +244,9 @@ function WorkspaceApp({
   };
   parkedProjectIds: string[];
   initialProject: Project | null;
+  initialRoot?: string;
   active: boolean;
-  onOpenProject: (project: Project) => void;
+  onOpenProject: (project: Project, initialRoot?: string) => void;
   onProjects: () => void;
   onProjectChanged: (project: Project) => void;
   onProjectRemoved: (id: string) => void;
@@ -321,6 +326,8 @@ function WorkspaceApp({
   const [query, setQuery] = useState("");
   const visibleProjects = filterProjects(projects, query);
   const [creating, setCreating] = useState(false);
+  const [cloning, setCloning] = useState(false);
+  const [clonedRoot, setClonedRoot] = useState<string>();
   const [editingProject, setEditingProject] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [settingsVisited, setSettingsVisited] = useState(false);
@@ -422,12 +429,13 @@ function WorkspaceApp({
   useEffect(() => {
     if (!session || restoredSection.current || !project) return;
     restoredSection.current = true;
-    const next = session.tool === "home" ? "code" : session.tool;
+    const next = initialRoot || session.tool === "home" ? "code" : session.tool;
+    if (initialRoot) updateSession({ activeRoot: initialRoot, tool: "code" });
     setTool(next);
     setNavigationReady(true);
     if (next !== "code")
       setVisited((previous) => ({ ...previous, [next]: true }));
-  }, [session, project]);
+  }, [session, project, initialRoot, updateSession]);
   const activeError = error || (project ? toolErrors[tool] : "");
   const onDirtyChange = useCallback(
     (value: boolean) => {
@@ -691,7 +699,7 @@ function WorkspaceApp({
       setRestarting(false);
     }
   };
-  const openProject = async (next: Project) => {
+  const openProject = async (next: Project, initialRoot?: string) => {
     try {
       if (project && next.id !== project.id) {
         if (codeAutosave.current) await codeAutosave.current();
@@ -703,7 +711,7 @@ function WorkspaceApp({
       notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false);
       setEverywhere(false);
       window.dispatchEvent(new Event("octode-dismiss-popovers"));
-      onOpenProject(next);
+      onOpenProject(next, initialRoot);
     } catch (reason) {
       setError(String(reason));
     }
@@ -742,7 +750,9 @@ function WorkspaceApp({
       setCreating(false);
       setName("");
       setRoots([]);
-      if (!editingProject) await openProject(next);
+      const cloneToOpen = clonedRoot && next.roots.includes(clonedRoot) ? clonedRoot : undefined;
+      if (!editingProject || cloneToOpen) await openProject(next, cloneToOpen);
+      setClonedRoot(undefined);
       setEditingProject(null);
     } catch (reason) {
       setError(String(reason));
@@ -1001,6 +1011,7 @@ function WorkspaceApp({
                           setName("");
                           setColor(projectColors[0][1]);
                           setRoots([]);
+                          setClonedRoot(undefined);
                           setCreating(true);
                         } else void openProject(previewProject);
                       }}
@@ -1046,6 +1057,7 @@ function WorkspaceApp({
                           setName(item.name);
                           setColor(projectColor(item.color));
                           setRoots(item.roots);
+                          setClonedRoot(undefined);
                           setCreating(true);
                         }}
                       >
@@ -1083,7 +1095,9 @@ function WorkspaceApp({
                         onShowCode={showCode}
                         filesRequest={codeFilesRequest}
                         searchTarget={searchTarget}
-                        initialSession={session}
+                        initialSession={initialRoot && !restoredSection.current
+                          ? { ...session, activeRoot: initialRoot, tool: "code" }
+                          : session}
                         onSessionChange={updateSession}
                         onDirtyChange={onDirtyChange}
                         onAutosaveReady={onAutosaveReady}
@@ -1274,7 +1288,18 @@ function WorkspaceApp({
             </section>
           </Modal>
         )}
-        {creating && (
+        {creating && cloning && (
+          <CloneRepositoryDialog
+            onClose={() => setCloning(false)}
+            onClone={(path) => {
+              setRoots((previous) => [...new Set([...previous, path])]);
+              setClonedRoot(path);
+              setName((previous) => previous || filename(path));
+              setCloning(false);
+            }}
+          />
+        )}
+        {creating && !cloning && (
           <Modal className="modal-backdrop" onClick={() => setCreating(false)}>
             <form
               className="modal project-modal"
@@ -1349,13 +1374,16 @@ function WorkspaceApp({
                   </div>
                 ))}
               </div>
-              <button
-                type="button"
-                className="secondary-button folder-picker"
-                onClick={() => void chooseFolder()}
-              >
-                <Plus size={16} /> Add folders
-              </button>
+              <div className="project-folder-actions">
+                <button type="button" className="secondary-button folder-picker" disabled={busy}
+                  onClick={() => void chooseFolder()}>
+                  <Plus size={16} /> Add folders
+                </button>
+                <button type="button" className="secondary-button folder-picker" disabled={busy}
+                  onClick={() => setCloning(true)}>
+                  <GitBranch size={16} /> Clone Git repository…
+                </button>
+              </div>
               </div>
               {editingProject && (
                 <>

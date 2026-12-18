@@ -458,6 +458,10 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .project-modal .project-colors button[aria-pressed='true'] { outline: 2px solid var(--project-color); outline-offset: 3px; }
 .app-shell .project-folder-field { display: flex; flex-direction: column; gap: 6px; }
 .app-shell .project-modal .folder-picker { width: 100%; margin: 0; height: 32px; min-height: 32px; }
+.app-shell .project-folder-actions, .app-shell .clone-parent-picker { display: flex; gap: 8px; }
+.app-shell .project-folder-actions { flex-wrap: wrap; }
+.app-shell .project-modal .project-folder-actions .folder-picker { flex: 1 0 auto; width: auto; }
+.app-shell .clone-parent-picker input { flex: 1; min-width: 0; text-overflow: ellipsis; }
 .app-shell .project-modal .root-list { display: flex; flex-direction: column; gap: 6px; }
 .app-shell .project-modal .root-list:empty { display: none; }
 .app-shell .project-modal .root-list > div { padding: 8px 6px 8px 10px; background: var(--oc-surface); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); }
@@ -651,7 +655,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 }
 :root[data-theme='light'] .project-switch-option { color: var(--oc-text); }
 :root[data-theme='light'] .workspace-terminal-host .terminal-panel { color: var(--oc-text); }
-:root[data-theme='light'] .workspace-terminal-host .terminal-tab-dot[data-connected='true'] {
+:root[data-theme='light'] :is(.workspace-terminal-host, .server-terminal-panel) .terminal-tab-dot[data-connected='true'] {
   background: var(--oc-syn-string); border-color: var(--oc-syn-string);
 }
 :root[data-theme='light'] .workspace-terminal-host [data-connected='true'] .terminal-state-dot { background: var(--oc-syn-string); }

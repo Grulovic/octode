@@ -12,7 +12,7 @@
   background: var(--oc-panel);
   color: #d4dae0;
 }
-.workspace-terminal-host .terminal-toolbar {
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-toolbar {
   height: 36px;
   min-height: 36px;
   justify-content: flex-start;
@@ -21,7 +21,7 @@
   background: var(--oc-raised);
   border-bottom: 1px solid var(--oc-border-strong);
 }
-.workspace-terminal-host .terminal-heading {
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-heading {
   flex: none;
   gap: 6px;
   padding: 0 12px;
@@ -31,14 +31,14 @@
   text-transform: uppercase;
   color: var(--oc-muted);
 }
-.workspace-terminal-host .local-terminal-tabs {
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs {
   flex: 0 1 auto;
   align-items: flex-end;
   gap: 2px;
   overflow-x: auto;
   overflow-y: hidden;
 }
-.workspace-terminal-host .local-terminal-tabs > div {
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div {
   flex: 0 0 auto;
   width: max-content;
   min-width: 140px;
@@ -51,20 +51,20 @@
   color: var(--oc-muted);
   overflow: hidden;
 }
-.workspace-terminal-host .local-terminal-tabs > div.selected {
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div.selected {
   background: var(--oc-panel);
   border-color: var(--oc-border-strong);
   border-bottom-color: var(--oc-panel);
   box-shadow: inset 0 2px 0 var(--oc-accent);
   color: var(--oc-text-strong);
 }
-.workspace-terminal-host .local-terminal-tabs > div:is(:hover,:focus-within) { background: var(--oc-surface); color: var(--oc-text-strong); }
-.workspace-terminal-host .local-terminal-tabs > div.selected:is(:hover,:focus-within) { border-bottom-color: var(--oc-surface); }
-.workspace-terminal-host .local-terminal-tabs > div > button { background: transparent; color: inherit; border-radius: 0; }
-.workspace-terminal-host .local-terminal-tabs > div > button:focus-visible { outline-offset: -3px; box-shadow: none; }
-.workspace-terminal-host .local-terminal-tabs > div:is(:hover,:focus-within) .terminal-tab-label { color: inherit; }
-.workspace-terminal-host .local-terminal-tabs > div > button:first-child { flex: 1 1 auto; padding: 0 8px 0 10px; }
-.workspace-terminal-host .terminal-tab-dot {
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div:is(:hover,:focus-within) { background: var(--oc-surface); color: var(--oc-text-strong); }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div.selected:is(:hover,:focus-within) { border-bottom-color: var(--oc-surface); }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div > button { background: transparent; color: inherit; border-radius: 0; }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div > button:focus-visible { outline-offset: -3px; box-shadow: none; }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div:is(:hover,:focus-within) .terminal-tab-label { color: inherit; }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div > button:first-child { flex: 1 1 auto; padding: 0 8px 0 10px; }
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-tab-dot {
   flex: none;
   width: 6px;
   height: 6px;
@@ -72,11 +72,11 @@
   border: 1px solid var(--oc-muted);
   border-radius: 50%;
 }
-.workspace-terminal-host .terminal-tab-dot[data-connected='true'] { background: #c3e88d; border-color: #c3e88d; }
-.workspace-terminal-host .local-terminal-tabs > div > button:last-child { flex-basis: 24px; }
-.workspace-terminal-host .local-terminal-tabs .terminal-tab-label { color: var(--oc-muted); font-size: 12px; }
-.workspace-terminal-host .local-terminal-tabs > div.selected .terminal-tab-label { color: var(--oc-text-strong); }
-.workspace-terminal-host .local-terminal-tabs .terminal-tab-rename {
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-tab-dot[data-connected='true'] { background: #c3e88d; border-color: #c3e88d; }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div > button:last-child { flex-basis: 24px; }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs .terminal-tab-label { color: var(--oc-muted); font-size: 12px; }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs > div.selected .terminal-tab-label { color: var(--oc-text-strong); }
+:is(.workspace-terminal-host, .server-terminal-panel) .local-terminal-tabs .terminal-tab-rename {
   flex: 1 1 0;
   width: 116px;
   min-width: 0;
@@ -90,7 +90,7 @@
   font: inherit;
   font-size: 12px;
 }
-.workspace-terminal-host .terminal-toolbar > .terminal-add,
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-toolbar > .terminal-add,
 .workspace-terminal-host .terminal-toolbar-actions > button:not(.custom-select) {
   display: inline-flex;
   align-items: center;
@@ -216,7 +216,7 @@
   background: var(--oc-muted);
 }
 .workspace-terminal-host [data-connected='true'] .terminal-state-dot { background: #c3e88d; }
-.workspace-terminal-host .terminal-toolbar > button:hover:not(:disabled),
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-toolbar > button:hover:not(:disabled),
 .workspace-terminal-host .terminal-toolbar-actions > button:hover:not(:disabled),
 .workspace-terminal-host .terminal-search > button:hover { background: var(--oc-surface); color: var(--oc-text-strong); }
 .workspace-terminal-host .terminal-resize::after {
@@ -230,13 +230,13 @@
   background: var(--oc-border-strong);
 }
 @media (max-width: 720px) {
-  .workspace-terminal-host .terminal-heading { padding: 0 8px; font-size: 10px; }
+  :is(.workspace-terminal-host, .server-terminal-panel) .terminal-heading { padding: 0 8px; font-size: 10px; }
   .workspace-terminal-host .terminal-toolbar .custom-select { max-width: 110px; }
   .workspace-terminal-host .terminal-search > .terminal-status { max-width: 120px; font-size: 10px; }
 }
 
 .workspace-terminal-host .terminal-output-dot,
-.workspace-terminal-host .terminal-tab-dot.terminal-output-dot,
+:is(.workspace-terminal-host, .server-terminal-panel) .terminal-tab-dot.terminal-output-dot,
 .workspace-terminal-host [data-connected='true'] .terminal-output-dot,
 .terminal-output-dot { display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--oc-unsaved, #fb9551); border-color: var(--oc-unsaved, #fb9551); }
 .remote-terminal-status { display: inline-flex; align-items: center; gap: 8px; }

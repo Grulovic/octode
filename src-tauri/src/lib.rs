@@ -292,6 +292,23 @@ struct GitStatus {
 }
 
 #[tauri::command]
+async fn git_clone(
+    window: WebviewWindow,
+    source: String,
+    parent: String,
+    name: String,
+) -> Result<String, String> {
+    if window.label() != "main" {
+        return Err("Clone repositories from the main workspace window.".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        git_tools::clone_repository(&source, std::path::Path::new(&parent), &name)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[tauri::command]
 async fn git_status(
     window: WebviewWindow,
     store: State<'_, Store>,
@@ -646,6 +663,7 @@ pub fn run() {
             read_file,
             save_file,
             git_status,
+            git_clone,
             terminal_links::open_terminal_url,
             terminal_home,
             terminal_create,

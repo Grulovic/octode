@@ -75,6 +75,8 @@ vi.mock("../editor/runtime", () => ({
           getPosition: () => ({ lineNumber: 1, column: 2 }),
           addAction(action: any) { this.actions.push(action); return { dispose: vi.fn() }; },
           updateOptions: vi.fn(),
+          layout: vi.fn(),
+          render: vi.fn(),
           dispose: vi.fn(),
           setPosition: vi.fn(),
           revealLineInCenter: vi.fn(),

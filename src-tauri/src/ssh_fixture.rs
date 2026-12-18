@@ -360,25 +360,55 @@ async fn encrypted_ssh_auth_shell_sftp_and_forwarding_work_without_network_socke
         assert_eq!(uploaded, 180000);
         assert_eq!(fs.files.lock().unwrap()["/upload.bin"], vec![42u8; 180000]);
         assert!(events.load(Ordering::SeqCst) >= 2);
-        // Exercise the application's SSH adapter, including its raw-byte IPC channel.
-        let (terminal_tx, mut terminal_rx) = tokio::sync::mpsc::channel(8);
-        let output = crate::terminal::Output::new(Channel::new(move |body| {
-            match body {
-                tauri::ipc::InvokeResponseBody::Raw(bytes) => { let _ = terminal_tx.try_send(bytes); }
-                tauri::ipc::InvokeResponseBody::Json(_) => panic!("SSH output used JSON"),
-            }
-            Ok(())
-        }));
-        servers.shell("main", &id, "raw-fixture".into(), 80, 24, output).await.unwrap();
-        servers.write("main", &id, "echo binary €\n".into()).await.unwrap();
-        let mut echoed = Vec::new();
-        while echoed.len() < "echo binary €\n".len() {
-            let frame = tokio::time::timeout(std::time::Duration::from_secs(5), terminal_rx.recv()).await.unwrap().unwrap();
-            assert_eq!(frame[0], 0);
-            echoed.extend_from_slice(&frame[1..]);
-            servers.ack("main", &id, frame.len() - 1).unwrap();
+        // Two interactive shells share one SSH connection and each gets its own raw IPC stream.
+        let terminal_stream = || {
+            let (tx, rx) = tokio::sync::mpsc::channel(8);
+            let output = crate::terminal::Output::new(Channel::new(move |body| {
+                match body {
+                    tauri::ipc::InvokeResponseBody::Raw(bytes) => {
+                        tx.try_send(bytes).unwrap();
+                    }
+                    tauri::ipc::InvokeResponseBody::Json(_) => panic!("SSH output used JSON"),
+                }
+                Ok(())
+            }));
+            (output, rx)
+        };
+        let (first_output, mut first_rx) = terminal_stream();
+        let (second_output, mut second_rx) = terminal_stream();
+        servers.shell("main", &id, "first".into(), 80, 24, first_output).await.unwrap();
+        servers.shell("main", &id, "second".into(), 100, 30, second_output).await.unwrap();
+        servers.write("main", &id, Some("second"), "echo second\n".into()).await.unwrap();
+        servers.write("main", &id, Some("first"), "echo binary €\n".into()).await.unwrap();
+
+        async fn read_frame(rx: &mut tokio::sync::mpsc::Receiver<Vec<u8>>) -> Vec<u8> {
+            tokio::time::timeout(std::time::Duration::from_secs(5), rx.recv())
+                .await.unwrap().unwrap()
         }
-        assert_eq!(echoed, "echo binary €\n".as_bytes());
+
+        for (key, rx, expected) in [
+            ("first", &mut first_rx, "echo binary €\n"),
+            ("second", &mut second_rx, "echo second\n"),
+        ] {
+            let mut echoed = Vec::new();
+            while echoed.len() < expected.len() {
+                let frame = read_frame(rx).await;
+                assert_eq!(frame[0], 0);
+                echoed.extend_from_slice(&frame[1..]);
+                servers.ack("main", &id, Some(key), frame.len() - 1).unwrap();
+            }
+            assert_eq!(echoed, expected.as_bytes());
+        }
+
+        servers.shell_close("main", &id, "first");
+        assert_eq!(read_frame(&mut first_rx).await[0], 1);
+        assert!(servers.write("main", &id, Some("first"), "closed".into()).await.is_err());
+        servers.resize("main", &id, Some("second"), 110, 40).await.unwrap();
+        servers.write("main", &id, None, "still open".into()).await.unwrap();
+        let frame = read_frame(&mut second_rx).await;
+        assert_eq!(frame[0], 0);
+        assert_eq!(&frame[1..], b"still open");
+        servers.ack("main", &id, None, frame.len() - 1).unwrap();
         let download = local.join("download");
         let bytes = session
             .transfer(

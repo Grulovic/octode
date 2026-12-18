@@ -23,7 +23,7 @@ vi.mock("../hooks/useToolDocument", () => ({
   },
 }));
 vi.mock("./RemoteTerminal", () => ({
-  default: ({ session, onReconnect }: { session: string; onReconnect: () => void }) => <div>Terminal {session}<button onClick={onReconnect}>Reconnect terminal</button></div>,
+  default: ({ session, onRestart }: { session: string; onRestart: () => void }) => <div>Terminal {session}<button onClick={onRestart}>Restart shell</button></div>,
 }));
 vi.mock("./EditorPane", () => ({
   default: ({ document }: any) => <pre>{document.text}</pre>,
@@ -253,21 +253,74 @@ it("connects directly into SFTP with the newly returned session, then reuses it 
     harness.native.mock.calls.filter(([command]) => command === "ssh_connect"),
   ).toHaveLength(1);
 });
-it("manually replaces a stalled SSH session without replaying a command", async () => {
-  harness.document = { version: 1, connections: [{ ...serverConnection(), id: "ssh", name: "Test server" }] };
-  let count = 0;
-  harness.native.mockImplementation(async command => {
-    if (command === "ssh_connect") return `session-${++count}`;
+it("keeps independent server terminals alive across navigation and only restarts or closes the requested one", async () => {
+  harness.document = {
+    version: 1,
+    connections: [
+      { ...serverConnection(), id: "ssh", name: "Test server" },
+      { ...serverConnection(), id: "other", name: "Other server" },
+    ],
+  };
+  harness.native.mockImplementation(async (command, args) => {
+    if (command === "ssh_connect") return `session-${args.connection.id}`;
     if (command === "ssh_connected") return true;
+    if (command === "sftp_list") return { path: "/home/test", entries: [] };
   });
-  await act(async () => root.render(<ServersWorkspace {...props}/>));
-  await act(async () => document.querySelector<HTMLButtonElement>(".service-list-item")!.click());
-  await click("terminal");
-  expect(document.body.textContent).toContain("Terminal session-1");
-  await click("Reconnect terminal");
-  expect(document.body.textContent).toContain("Terminal session-2");
-  expect(harness.native).toHaveBeenCalledWith("ssh_close", { id: "session-1" });
-  expect(harness.native.mock.calls.some(([command]) => command === "ssh_write")).toBe(false);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const selectServer = (name: string) => act(async () =>
+    buttons().find((button) => button.classList.contains("service-list-item") && button.textContent?.startsWith(name))!.click(),
+  );
+  const labeled = (label: string) => act(async () =>
+    document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click(),
+  );
+  const shells = () => [...document.querySelectorAll(".remote-terminal-container")];
+  const activeShell = () => document.querySelector(".server-terminal-panel:not([hidden]) .remote-terminal-container:not([hidden])");
+  try {
+    await act(async () => root.render(<ServersWorkspace {...props} />));
+    await selectServer("Test server");
+    await click("terminal");
+    await act(async () => { await import("./ServerTerminalPanel"); });
+    expect(activeShell()?.textContent).toContain("Terminal session-ssh");
+    await labeled("New server terminal");
+
+    const [first, second] = shells();
+    expect(first.hasAttribute("hidden")).toBe(true);
+    expect(activeShell()).toBe(second);
+    expect(harness.native.mock.calls.filter(([command]) => command === "ssh_connect")).toHaveLength(1);
+
+    await click("SFTP files");
+    expect(activeShell()).toBeNull();
+    await selectServer("Other server");
+    await click("terminal");
+    expect(activeShell()?.textContent).toContain("Terminal session-other");
+    await selectServer("Test server");
+    await click("terminal");
+    expect(activeShell()).toBe(second);
+
+    const firstShell = first.firstElementChild;
+    const secondShell = second.firstElementChild;
+    await act(async () => second.querySelector("button")!.click());
+    expect(first.firstElementChild).toBe(firstShell);
+    expect(second.firstElementChild).not.toBe(secondShell);
+    expect(harness.native.mock.calls.some(([command]) => command === "ssh_close" || command === "ssh_write")).toBe(false);
+
+    await labeled("Close terminal 2");
+    expect(second.isConnected).toBe(false);
+    expect(activeShell()).toBe(first);
+    await labeled("Close terminal 1");
+    expect(activeShell()).toBeNull();
+    await click("SFTP files");
+    expect(harness.native).toHaveBeenCalledWith("sftp_list", { id: "session-ssh", path: "." });
+    await click("terminal");
+    expect(activeShell()).toBeNull();
+    await click("Open terminal");
+    expect(activeShell()?.textContent).toContain("Terminal session-ssh");
+    await click("Disconnect");
+    expect(harness.native).toHaveBeenCalledWith("ssh_close", { id: "session-ssh" });
+    expect(shells()).toHaveLength(1);
+  } finally {
+    confirm.mockRestore();
+  }
 });
 
 it("separates connection selection, tables, and saved queries under the connected database", async () => {

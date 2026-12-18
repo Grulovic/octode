@@ -410,8 +410,16 @@ fieldset.service-form-grid {
   word-break: break-all;
   user-select: text;
 }
-.remote-terminal-container {
+.server-terminal-panel:not([hidden]),
+.remote-terminal-container:not([hidden]) {
+  display: flex;
   flex: 1;
+  min-width: 0;
+}
+.server-terminal-panel {
+  flex-direction: column;
+}
+.remote-terminal-container {
   min-height: 300px;
   padding: 12px;
 }

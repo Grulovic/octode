@@ -42,6 +42,7 @@ fn output_input(
     #[cfg(test)]
     GIT_COMMANDS.with(|count| count.set(count.get() + 1));
     let mut command = Command::new("git");
+    let cloning = args.starts_with(&["clone"]);
     command
         .arg("--no-pager")
         .arg("-c")
@@ -64,6 +65,10 @@ fn output_input(
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    if cloning {
+        // Do not let a pasted URL select Git's ext transport or a remote helper.
+        command.env("GIT_ALLOW_PROTOCOL", "https:http:ssh:git:file");
+    }
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt;
@@ -95,11 +100,12 @@ fn output_input(
     let out = collect(Box::new(stdout));
     let err = collect(Box::new(stderr));
     let started = Instant::now();
+    let timeout = Duration::from_secs(if cloning { 600 } else { 90 });
     let status = loop {
         if let Some(status) = child.try_wait().map_err(|e| e.to_string())? {
             break status;
         }
-        if started.elapsed() > Duration::from_secs(90) {
+        if started.elapsed() > timeout {
             #[cfg(unix)]
             {
                 let _ = Command::new("/bin/kill")
@@ -108,7 +114,11 @@ fn output_input(
             }
             let _ = child.kill();
             let _ = child.wait();
-            return Err("Git timed out. Refresh and verify the result before retrying.".into());
+            return Err(if cloning {
+                "Git clone timed out. Check the network connection and try again.".into()
+            } else {
+                "Git timed out. Refresh and verify the result before retrying.".into()
+            });
         }
         std::thread::sleep(Duration::from_millis(15));
     };
@@ -143,6 +153,71 @@ fn run(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
 fn string(root: &Path, args: &[&str]) -> Result<String, String> {
     String::from_utf8(run(root, args)?)
         .map_err(|_| "This repository contains non-UTF-8 names or content".into())
+}
+
+pub fn clone_repository(source: &str, parent: &Path, name: &str) -> Result<String, String> {
+    use std::{fs, io::ErrorKind};
+
+    let source = source.trim();
+    if source.is_empty() || source.starts_with('-') || source.chars().any(char::is_control) {
+        return Err("Enter a Git repository URL or an absolute local path.".into());
+    }
+    let name = name.trim();
+    let mut components = Path::new(name).components();
+    if !matches!(components.next(), Some(Component::Normal(part)) if part == name)
+        || components.next().is_some()
+        || name.contains(['/', '\\', ':'])
+        || name.chars().any(char::is_control)
+    {
+        return Err("Enter a single folder name.".into());
+    }
+    if !parent.is_absolute() {
+        return Err("Choose an existing parent folder.".into());
+    }
+    let parent = parent
+        .canonicalize()
+        .map_err(|error| format!("Could not open the parent folder. {error}"))?;
+    let destination = parent.join(name);
+    let path = destination.to_str().ok_or("The destination path must use UTF-8.")?;
+    // Creating the destination exclusively rejects existing folders and symlinks
+    // and prevents two simultaneous clones from writing to the same location.
+    fs::create_dir(&destination).map_err(|error| {
+        if error.kind() == ErrorKind::AlreadyExists {
+            "A file or folder with this name already exists. Choose another name.".into()
+        } else {
+            format!("Could not create the destination folder. {error}")
+        }
+    })?;
+
+    let result = output(
+        &parent,
+        &["clone", "--no-local", "--no-recurse-submodules", "--", source, path],
+    )
+    .and_then(|result| {
+        if result.ok {
+            return Ok(path.to_owned());
+        }
+        // Git can include credentials from URLs or helpers in its diagnostics.
+        let stderr = String::from_utf8_lossy(&result.stderr).to_ascii_lowercase();
+        let message = if stderr.contains("host key verification failed") {
+            "Git could not verify the SSH host key. Verify the host with SSH and try again."
+        } else if ["permission denied", "authentication", "could not read username", "publickey"]
+            .iter()
+            .any(|reason| stderr.contains(reason))
+        {
+            "Git could not authenticate. Check repository access and your Git credential helper or SSH key."
+        } else if stderr.contains("transport") && stderr.contains("not allowed") {
+            "This Git transport is unsupported. Use an HTTPS or SSH URL or a local repository."
+        } else {
+            "Git could not clone the repository. Check the URL, repository access, and network connection."
+        };
+        Err(message.into())
+    });
+    if result.is_err() {
+        // Git cleans up failed clones. Remove the reservation only if still empty.
+        let _ = fs::remove_dir(&destination);
+    }
+    result
 }
 pub fn root(project_root: &Path) -> Result<PathBuf, String> {
     let root = PathBuf::from(string(project_root, &["rev-parse", "--show-toplevel"])?.trim());
@@ -1665,6 +1740,31 @@ mod tests {
             let _ = std::fs::remove_dir_all(&self.0);
         }
     }
+    #[test]
+    fn clone_uses_a_new_child_folder_and_can_retry_after_failure() {
+        let source = Repo::new();
+        let parent = Repo::new();
+        let from = source.0.to_str().unwrap();
+        std::fs::write(source.0.join("README.md"), "clone fixture").unwrap();
+        run(&source.0, &["add", "."]).unwrap();
+        run(&source.0, &["commit", "-m", "Initial commit"]).unwrap();
+
+        assert!(clone_repository(from, &parent.0, "../escaped").is_err());
+        let missing = parent.0.join("missing.git");
+        assert!(clone_repository(missing.to_str().unwrap(), &parent.0, "my repo").is_err());
+        assert!(!parent.0.join("my repo").exists());
+
+        let path = clone_repository(from, &parent.0, "my repo").unwrap();
+        assert_eq!(Path::new(&path), parent.0.join("my repo"));
+        assert_eq!(
+            std::fs::read_to_string(Path::new(&path).join("README.md")).unwrap(),
+            "clone fixture"
+        );
+        assert!(clone_repository(from, &parent.0, "my repo")
+            .unwrap_err()
+            .contains("already exists"));
+    }
+
     #[test]
     fn display_cache_keeps_status_fresh_and_invalidates_refs_config_and_head() {
         let repo = Repo::new();

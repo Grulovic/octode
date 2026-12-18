@@ -1,12 +1,12 @@
-import { useTabReorder, moveTab } from "../hooks/useTabReorder";
+import TerminalTabs from "./TerminalTabs";
+import { moveTab } from "../hooks/useTabReorder";
 import CustomSelect from "./CustomSelect";
 import "./code-tools.css";
 import "./terminal.css";
 import { registerTabCloser } from "../lib/closeTab";
-import { lazy, Suspense, useState, useRef, useEffect, useLayoutEffect } from "react";
-import { Plus, RotateCcw, X, TerminalSquare, Folder, ChevronDown, Sparkle, Play } from "./DesignIcons";
+import { lazy, Suspense, useState, useRef, useEffect } from "react";
+import { Plus, RotateCcw, TerminalSquare, Folder, ChevronDown, Sparkle, Play } from "./DesignIcons";
 import PanelResize, { usePanelSize } from "./PanelResize";
-import { middleClose } from "../lib/middleClose";
 import { desktop } from "../lib/bridge";
 import { filename } from "../lib/workspace";
 import { loadSettings } from "../lib/settings";
@@ -57,39 +57,7 @@ export default function TerminalPanel({
   const [tabs, setTabs] = useState<
     { id: string; root: string; number: number; generation: number; title?: string; startupCommand?: string }[]
   >(() => [{ id: crypto.randomUUID(), root: initialRoot, number: 1, generation: 0 }]);
-  const tabReorder = useTabReorder((source, target, after) => {
-    setTabs((items) => moveTab(items, source, target, after, (item) => item.id));
-  });
   const [active, setActive] = useState<string>(() => tabs[0].id);
-  const [rename, setRename] = useState<{ id: string; value: string } | null>(null);
-  const tabStrip = tabReorder.container;
-  useLayoutEffect(() => {
-    const strip = tabStrip.current;
-    const selected = strip?.querySelector(".selected");
-    if (!visible || !strip || !selected) return;
-    const bounds = strip.getBoundingClientRect();
-    const tab = selected.getBoundingClientRect();
-    if (tab.left < bounds.left) strip.scrollLeft += tab.left - bounds.left;
-    else if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right;
-  }, [active, visible, tabStrip]);
-  useEffect(() => {
-    const strip = tabStrip.current;
-    if (!strip) return;
-    const scrollTabs = (event: WheelEvent) => {
-      if (event.ctrlKey || event.deltaX || !event.deltaY || strip.scrollWidth <= strip.clientWidth) return;
-      event.preventDefault();
-      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? strip.clientWidth : 1;
-      strip.scrollLeft += event.deltaY * scale;
-    };
-    strip.addEventListener("wheel", scrollTabs, { passive: false });
-    return () => strip.removeEventListener("wheel", scrollTabs);
-  }, [tabStrip]);
-  const finishRename = () => {
-    if (!rename) return;
-    const title = rename.value.trim() || undefined;
-    setTabs((items) => items.map((tab) => tab.id === rename.id ? { ...tab, title } : tab));
-    setRename(null);
-  };
   const [statuses, setStatuses] = useState<Record<string, string>>({});
   const [activity, setActivity] = useState<Record<string, boolean>>({});
   const hasOutput = tabs.some((tab) => activity[tab.id]);
@@ -190,80 +158,22 @@ export default function TerminalPanel({
       />
       <div className="terminal-toolbar">
         <span className="terminal-heading"><TerminalSquare size={14} />Terminal</span>
-        <div className="local-terminal-tabs" ref={tabStrip}>
-          {tabs.map((tab) => {
-            const label = tab.title ?? (tab.startupCommand?.trim()
+        <TerminalTabs
+          tabs={tabs.map((tab) => ({
+            id: tab.id,
+            number: tab.number,
+            label: tab.title ?? (tab.startupCommand?.trim()
               ? `${tab.startupCommand.trim()} / ${filename(tab.root)}`
-              : `${filename(tab.root)} ${tab.number}`);
-            const startRename = () => setRename({ id: tab.id, value: label });
-            return (
-              <div
-                key={tab.id}
-                {...tabReorder.tabProps(tab.id)}
-                className={active === tab.id ? "selected" : ""}
-                onMouseDown={(event) => {
-                  if (event.button === 1) event.preventDefault();
-                  tabReorder.tabProps(tab.id).onMouseDown(event);
-                }}
-                onMouseUp={(event) =>
-                  middleClose(event, () => {
-                    void close(tab.id);
-                  })
-                }
-                onAuxClick={(event) =>
-                  middleClose(event, () => {
-                    void close(tab.id);
-                  })
-                }
-              >
-                {rename?.id === tab.id ? (
-                  <input
-                    className="terminal-tab-rename"
-                    aria-label={`Rename terminal ${tab.number}`}
-                    autoFocus
-                    value={rename.value}
-                    onFocus={(event) => event.currentTarget.select()}
-                    onMouseDown={(event) => event.stopPropagation()}
-                    onChange={(event) => setRename({ id: tab.id, value: event.target.value })}
-                    onBlur={finishRename}
-                    onKeyDown={(event) => {
-                      if (event.nativeEvent.isComposing) return;
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        event.currentTarget.blur();
-                      } else if (event.key === "Escape") {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        setRename(null);
-                      }
-                    }}
-                  />
-                ) : (
-                  <button
-                    title={tab.title ? `${tab.title}\n${tab.root}` : tab.root}
-                    onClick={() => setActive(tab.id)}
-                    onDoubleClick={startRename}
-                    onKeyDown={(event) => {
-                      if (event.key === "F2") {
-                        event.preventDefault();
-                        startRename();
-                      }
-                    }}
-                  >
-                    <span className={`terminal-tab-dot ${activity[tab.id] ? "terminal-output-dot" : ""}`} title={activity[tab.id] ? "New terminal output" : undefined} data-connected={statuses[tab.id] === "Connected"} aria-label={statuses[tab.id] ?? "Starting shell"} />
-                    <span className="terminal-tab-label">{label}</span>
-                  </button>
-                )}
-                <button
-                  aria-label={`Close terminal ${tab.number}`}
-                  onClick={() => void close(tab.id)}
-                >
-                  <X size={11} />
-                </button>
-              </div>
-            );
-          })}
-        </div>
+              : `${filename(tab.root)} ${tab.number}`),
+            tooltip: tab.title ? `${tab.title}\n${tab.root}` : tab.root,
+            status: statuses[tab.id] ?? "Starting shell",
+            activity: activity[tab.id],
+          }))}
+          {...{ active, visible, close }}
+          onSelect={setActive}
+          onRename={(id, title) => setTabs((items) => items.map((tab) => tab.id === id ? { ...tab, title } : tab))}
+          onMove={(source, target, after) => setTabs((items) => moveTab(items, source, target, after, (item) => item.id))}
+        />
         {[false, true].map((ai) => <CustomSelect
           key={String(ai)}
           className={`terminal-add terminal-folder-menu ${ai ? "terminal-ai-launch" : ""}`}

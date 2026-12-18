@@ -52,6 +52,7 @@ export function ToolLayout({
         <header
           className={`service-toolbar ${toolbarActions ? "service-toolbar-with-actions" : ""}`}
         >
+          <strong>{title}</strong>
           {toolbarActions && (
             <div className="service-toolbar-actions">{toolbarActions}</div>
           )}

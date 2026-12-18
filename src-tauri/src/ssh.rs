@@ -200,13 +200,20 @@ enum Input {
     Data(String),
     Resize(u32, u32),
 }
+const SHELL_OUTPUT_WINDOW: usize = 256 * 1024;
+
+struct Shell {
+    input: mpsc::Sender<Input>,
+    flow: Semaphore,
+    cancel: CancellationToken,
+}
+
 pub struct Session {
     pub owner: String,
     pub project: String,
     pub handle: Arc<client::Handle<Handler>>,
     pub cancel: CancellationToken,
-    input: Mutex<Option<(String, mpsc::Sender<Input>)>>,
-    flow: Arc<Semaphore>,
+    shells: Mutex<HashMap<String, Arc<Shell>>>,
 }
 #[derive(Default)]
 pub struct Servers(Mutex<HashMap<String, Arc<Session>>>);
@@ -225,8 +232,7 @@ impl Servers {
                 project: project.into(),
                 handle: Arc::new(handle),
                 cancel: CancellationToken::new(),
-                input: Mutex::new(None),
-                flow: Arc::new(Semaphore::new(256 * 1024)),
+                shells: Mutex::new(HashMap::new()),
             }),
         );
         Ok(id)
@@ -286,87 +292,137 @@ impl Servers {
     ) -> Result<(), String> {
         let session = self.get(owner, id)?;
         let (tx, mut rx) = mpsc::channel::<Input>(64);
+        let shell = Arc::new(Shell {
+            input: tx,
+            flow: Semaphore::new(SHELL_OUTPUT_WINDOW),
+            cancel: session.cancel.child_token(),
+        });
         {
-            let mut input = session.input.lock().map_err(|e| e.to_string())?;
-            *input = Some((shell_key.clone(), tx));
+            let mut shells = session.shells.lock().map_err(|e| e.to_string())?;
+            if shells.contains_key(&shell_key) {
+                return Err("SSH terminal already exists".into());
+            }
+            shells.insert(shell_key.clone(), shell.clone());
         }
-        let started = async {
+        let open_channel = async {
             let channel = session
                 .handle
                 .channel_open_session()
                 .await
                 .map_err(|_| "Could not open the SSH terminal")?;
-            channel
-                .request_pty(
-                    true,
-                    "xterm-256color",
-                    cols.clamp(1, 500),
-                    rows.clamp(1, 300),
-                    0,
-                    0,
-                    &[],
-                )
-                .await
-                .map_err(|_| "The server rejected the terminal")?;
-            channel
-                .request_shell(true)
-                .await
-                .map_err(|_| "The server rejected the shell")?;
-            Ok::<_, String>(channel)
-        }
-        .await;
-        let mut channel = match started {
+            let configured = async {
+                channel
+                    .request_pty(
+                        true,
+                        "xterm-256color",
+                        cols.clamp(1, 500),
+                        rows.clamp(1, 300),
+                        0,
+                        0,
+                        &[],
+                    )
+                    .await
+                    .map_err(|_| "The server rejected the terminal")?;
+                channel
+                    .request_shell(true)
+                    .await
+                    .map_err(|_| "The server rejected the shell")
+            };
+            let result = tokio::select! {
+                biased;
+                _ = shell.cancel.cancelled() => Err("Terminal is closed"),
+                result = configured => result,
+            };
+            if let Err(error) = result {
+                let _ = channel.close().await;
+                return Err(error);
+            }
+            Ok(channel)
+        };
+        let mut channel = match open_channel.await {
             Ok(channel) => channel,
             Err(error) => {
-                let mut input = session.input.lock().map_err(|e| e.to_string())?;
-                if input.as_ref().is_some_and(|(key, _)| key == &shell_key) {
-                    *input = None;
-                }
-                return Err(error);
+                session.remove_shell(&shell_key, &shell);
+                return Err(error.into());
             }
         };
         tauri::async_runtime::spawn(async move {
-            loop {
-                tokio::select! {
-                    _=session.cancel.cancelled()=>{let _=channel.close().await;break;},
-                    input=rx.recv()=>{match input{Some(Input::Data(data))=>{if channel.data(data.as_bytes()).await.is_err(){break;}},Some(Input::Resize(cols,rows))=>{let _=channel.window_change(cols,rows,0,0).await;},None=>{let _=channel.close().await;break;}}},
-                    message=channel.wait()=>{match message{Some(ChannelMsg::Data{data})|Some(ChannelMsg::ExtendedData{data,..})=>{
-                        for chunk in data.chunks(32768){let permit=tokio::select!{_ =session.cancel.cancelled()=>break,permit=session.flow.acquire_many(chunk.len() as u32)=>permit};let Ok(permit)=permit else{break};permit.forget();if output.data(chunk).is_err(){session.cancel.cancel();break;}}
-                    },Some(ChannelMsg::ExitStatus{exit_status})=>{let _=output.exit(&format!("Shell exited ({exit_status})"));break;},Some(ChannelMsg::Close)|None=>break,_=>{}}}
+            let run = async {
+                loop {
+                    tokio::select! {
+                        input = rx.recv() => match input {
+                            Some(Input::Data(data)) => {
+                                if channel.data(data.as_bytes()).await.is_err() {
+                                    break;
+                                }
+                            }
+                            Some(Input::Resize(cols, rows)) => {
+                                let _ = channel.window_change(cols, rows, 0, 0).await;
+                            }
+                            None => break,
+                        },
+                        message = channel.wait() => match message {
+                            Some(ChannelMsg::Data { data }) | Some(ChannelMsg::ExtendedData { data, .. }) => {
+                                for chunk in data.chunks(32768) {
+                                    let Ok(permit) = shell.flow.acquire_many(chunk.len() as u32).await else {
+                                        return "SSH terminal closed".into();
+                                    };
+                                    permit.forget();
+                                    if output.data(chunk).is_err() {
+                                        return "SSH terminal closed".into();
+                                    }
+                                }
+                            }
+                            Some(ChannelMsg::ExitStatus { exit_status }) => return format!("Shell exited ({exit_status})"),
+                            Some(ChannelMsg::Close) | None => break,
+                            _ => {},
+                        }
+                    }
                 }
-            }
-            if let Ok(mut input) = session.input.lock() {
-                if input.as_ref().is_some_and(|(key, _)| key == &shell_key) {
-                    *input = None;
-                }
-            }
-            let _ = output.exit("SSH terminal closed");
+                "SSH terminal closed".into()
+            };
+            let status: String = tokio::select! {
+                biased;
+                _ = shell.cancel.cancelled() => "SSH terminal closed".into(),
+                status = run => status,
+            };
+            session.remove_shell(&shell_key, &shell);
+            let _ = output.exit(&status);
+            let _ = channel.close().await;
         });
         Ok(())
     }
-    pub async fn write(&self, owner: &str, id: &str, data: String) -> Result<(), String> {
+    pub async fn write(
+        &self,
+        owner: &str,
+        id: &str,
+        key: Option<&str>,
+        data: String,
+    ) -> Result<(), String> {
         if data.len() > 65536 {
             return Err("Terminal input is too large".into());
         }
-        let s = self.get(owner, id)?;
-        let sender = s
-            .input
-            .lock()
-            .map_err(|e| e.to_string())?
-            .clone()
+        let shell = self
+            .get(owner, id)?
+            .terminal(key)
             .ok_or("Terminal is closed")?;
-        sender
-            .1
+        shell
+            .input
             .send(Input::Data(data))
             .await
             .map_err(|_| "Terminal is closed".into())
     }
-    pub async fn resize(&self, owner: &str, id: &str, cols: u32, rows: u32) -> Result<(), String> {
-        let s = self.get(owner, id)?;
-        let sender = s.input.lock().map_err(|e| e.to_string())?.clone();
-        if let Some(sender) = sender {
-            sender
-                .1
+    pub async fn resize(
+        &self,
+        owner: &str,
+        id: &str,
+        key: Option<&str>,
+        cols: u32,
+        rows: u32,
+    ) -> Result<(), String> {
+        if let Some(shell) = self.get(owner, id)?.terminal(key) {
+            shell
+                .input
                 .send(Input::Resize(cols.clamp(1, 500), rows.clamp(1, 300)))
                 .await
                 .map_err(|_| "Terminal is closed")?;
@@ -374,24 +430,53 @@ impl Servers {
         Ok(())
     }
     pub fn shell_close(&self, owner: &str, id: &str, key: &str) {
-        if let Ok(s) = self.get(owner, id) {
-            if let Ok(mut input) = s.input.lock() {
-                if input.as_ref().is_some_and(|(current, _)| current == key) {
-                    *input = None;
-                }
+        if let Ok(session) = self.get(owner, id) {
+            if let Some(shell) = session.terminal(Some(key)) {
+                session.remove_shell(key, &shell);
+                shell.cancel.cancel();
             }
         }
     }
-    pub fn ack(&self, owner: &str, id: &str, bytes: usize) -> Result<(), String> {
-        let s = self.get(owner, id)?;
-        if bytes > 256 * 1024 || s.flow.available_permits() + bytes > 256 * 1024 {
+    pub fn ack(
+        &self,
+        owner: &str,
+        id: &str,
+        key: Option<&str>,
+        bytes: usize,
+    ) -> Result<(), String> {
+        let shell = self
+            .get(owner, id)?
+            .terminal(key)
+            .ok_or("Terminal is closed")?;
+        if bytes > SHELL_OUTPUT_WINDOW
+            || shell.flow.available_permits() + bytes > SHELL_OUTPUT_WINDOW
+        {
             return Err("Invalid SSH output acknowledgement".into());
         }
-        s.flow.add_permits(bytes);
+        shell.flow.add_permits(bytes);
         Ok(())
     }
 }
 impl Session {
+    fn terminal(&self, key: Option<&str>) -> Option<Arc<Shell>> {
+        let shells = self.shells.lock().ok()?;
+        match key {
+            Some(key) => shells.get(key).cloned(),
+            // MCP connections still use the single-shell interface.
+            None if shells.len() == 1 => shells.values().next().cloned(),
+            None => None,
+        }
+    }
+    fn remove_shell(&self, key: &str, shell: &Arc<Shell>) {
+        if let Ok(mut shells) = self.shells.lock() {
+            if shells
+                .get(key)
+                .is_some_and(|current| Arc::ptr_eq(current, shell))
+            {
+                shells.remove(key);
+            }
+        }
+    }
     pub(crate) async fn sftp(&self) -> Result<russh_sftp::client::SftpSession, String> {
         let channel = self
             .handle

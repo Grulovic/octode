@@ -24,16 +24,18 @@ export default function RemoteTerminal({
   session,
   visible,
   onError,
-  onReconnect,
-  reconnecting,
+  onRestart,
+  onStatusChange,
+  onActivityChange,
 }: {
   session: string;
   visible: boolean;
   onError: (error: string) => void;
-  onReconnect: () => void;
-  reconnecting: boolean;
+  onRestart: () => void;
+  onStatusChange: (status: string) => void;
+  onActivityChange: (active: boolean) => void;
 }) {
-  const activity = useTerminalActivity(visible);
+  const activity = useTerminalActivity(visible, onActivityChange);
   const host = useRef<HTMLDivElement>(null);
   const termRef = useRef<Terminal | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -44,6 +46,9 @@ export default function RemoteTerminal({
   const errorRef = useRef(onError);
   errorRef.current = onError;
   const [status, setStatus] = useState("Opening SSH shell…");
+  const statusCallback = useRef(onStatusChange);
+  statusCallback.current = onStatusChange;
+  useEffect(() => { statusCallback.current(status); }, [status]);
   const [highlighting, setHighlighting] = useState(terminalHighlightEnabled);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
@@ -59,6 +64,7 @@ export default function RemoteTerminal({
     if (!host.current) return;
     let disposed = false;
     let ready = false;
+    let ended = false;
     const shellKey = crypto.randomUUID();
     const terminal = new Terminal({
       allowProposedApi: true,
@@ -98,6 +104,7 @@ export default function RemoteTerminal({
         if (disposed) {
           void callTool("ssh_ack", {
             id: session,
+            shellKey,
             bytes: message.data.length,
           }).catch(() => {});
           return;
@@ -108,11 +115,13 @@ export default function RemoteTerminal({
           () =>
             void callTool("ssh_ack", {
               id: session,
+              shellKey,
               bytes: message.data.length,
             }).catch(() => {}),
         );
       } else if (!disposed) {
         ready = false;
+        ended = true;
         setStatus(message.data);
         terminal.writeln(`\r\n[${message.data}]`);
       }
@@ -120,22 +129,22 @@ export default function RemoteTerminal({
     const queue = createTerminalInputQueue(
       async (data) => {
         if (ready && !disposed)
-          await callTool("ssh_write", { id: session, data });
+          await callTool("ssh_write", { id: session, shellKey, data });
       },
       (error) => errorRef.current(String(error)),
     );
     const input = terminal.onData((data) => queue.send(data));
     const resize = terminal.onResize(({ cols, rows }) => {
       if (ready)
-        void callTool("ssh_resize", { id: session, cols, rows }).catch(
+        void callTool("ssh_resize", { id: session, shellKey, cols, rows }).catch(
           (error) => errorRef.current(String(error)),
         );
     });
+    const initialSize = { cols: terminal.cols, rows: terminal.rows };
     void callTool("ssh_shell", {
       id: session,
       shellKey,
-      cols: terminal.cols,
-      rows: terminal.rows,
+      ...initialSize,
       output,
     })
       .then(() => {
@@ -145,9 +154,14 @@ export default function RemoteTerminal({
           );
           return;
         }
+        if (ended) return;
         ready = true;
         setStatus("Connected");
-        terminal.focus();
+        if (initialSize.cols !== terminal.cols || initialSize.rows !== terminal.rows) {
+          void callTool("ssh_resize", { id: session, shellKey, cols: terminal.cols, rows: terminal.rows })
+            .catch((error) => errorRef.current(String(error)));
+        }
+        if (visibleRef.current) terminal.focus();
       })
       .catch((error) => {
         if (!disposed) {
@@ -174,7 +188,12 @@ export default function RemoteTerminal({
   }, [session]);
   useEffect(() => {
     highlighter.current?.refresh();
-    if (visible) requestAnimationFrame(() => fitRef.current?.fit());
+    if (!visible) return;
+    const frame = requestAnimationFrame(() => {
+      fitRef.current?.fit();
+      termRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [visible]);
   const find = (backward = false) => {
     if (!termRef.current) return;
@@ -226,7 +245,7 @@ export default function RemoteTerminal({
           <button type="button" aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
           <span className="terminal-search-result" role="status">{searchStatus}</span>
         </div>
-        <button type="button" disabled={reconnecting} onClick={onReconnect} title="Reconnect to the server and open a fresh shell. Running commands are not replayed."><RefreshCw size={13}/>{reconnecting ? "Reconnecting…" : "Reconnect"}</button>
+        <button type="button" onClick={onRestart} title="Restart this SSH shell"><RefreshCw size={13}/>Restart shell</button>
         <span className="remote-terminal-status">{activity.active && <span className="terminal-output-dot" role="img" aria-label="New terminal output" />}{status}</span>
         <button
           type="button"

@@ -26,7 +26,7 @@ import {
 } from "./ToolLayout";
 import { useTransfers } from "../hooks/useTransfers";
 const ServerLogs = lazy(() => import("./ServerLogs"));
-const RemoteTerminal = lazy(() => import("./RemoteTerminal"));
+const ServerTerminalPanel = lazy(() => import("./ServerTerminalPanel"));
 export default memo(function ServersWorkspace({
   project,
   visible,
@@ -108,7 +108,9 @@ export default memo(function ServersWorkspace({
       void callTool("ssh_close", { id: oldSession }).catch(() => {});
       if (selected === connectionId && tab === "files") await list(path, value);
     },
-    onExhausted: (key) => {
+    onExhausted: (key, sessionId) => {
+      transfers.cancelSession(sessionId);
+      void callTool("ssh_close", { id: sessionId }).catch(() => {});
       const next = { ...sessionsRef.current };
       delete next[key];
       sessionsRef.current = next;
@@ -165,20 +167,6 @@ export default memo(function ServersWorkspace({
       setTab(destination);
       if (destination === "files") await list(path, value);
     });
-  const reconnectTerminal = (connectionId: string, oldSession: string) => task(async () => {
-    if (recovery.includes(connectionId)) return;
-    const connection = doc.connections.find(item => item.id === connectionId);
-    if (!connection) return;
-    const value = await callTool("ssh_connect", { projectId: project.id, connection });
-    if (!alive.current || sessionsRef.current[connectionId] !== oldSession) {
-      await callTool("ssh_close", { id: value });
-      return;
-    }
-    transfers.cancelSession(oldSession);
-    sessionsRef.current = { ...sessionsRef.current, [connectionId]: value };
-    setSessions(sessionsRef.current);
-    void callTool("ssh_close", { id: oldSession }).catch(() => {});
-  });
   const disconnect = async () => {
     if (!session) return;
     sessionsRef.current = { ...sessionsRef.current };
@@ -412,32 +400,19 @@ export default memo(function ServersWorkspace({
             <p className="service-hint server-fingerprint-hint">Host fingerprints are recorded automatically on first connection and verified on every reconnect.</p>
 
           </div>
-          {Object.entries(sessions).map(([connectionId, sessionId]) => (
-            <div
-              key={sessionId}
-              className="remote-terminal-container"
-              style={{
-                display:
-                  tab === "terminal" && selected === connectionId
-                    ? "flex"
-                    : "none",
-              }}
-            >
-              <Suspense
-                fallback={<div className="loading">Preparing terminal…</div>}
-              >
-                <RemoteTerminal
+          {Object.entries(sessions).map(([connectionId, sessionId]) => {
+            const selectedTerminal = tab === "terminal" && selected === connectionId;
+            return (
+              <Suspense key={connectionId} fallback={selectedTerminal ? <div className="loading">Preparing terminal…</div> : null}>
+                <ServerTerminalPanel
                   session={sessionId}
-                  reconnecting={busy}
-                  onReconnect={() => void reconnectTerminal(connectionId, sessionId)}
-                  visible={
-                    visible && tab === "terminal" && selected === connectionId
-                  }
+                  selected={selectedTerminal}
+                  visible={visible && selectedTerminal}
                   onError={onError}
                 />
               </Suspense>
-            </div>
-          ))}
+            );
+          })}
           {tab === "logs" && <Suspense fallback={<div className="loading">Preparing logs…</div>}><ServerLogs key={current.id} connection={current} session={session} projectId={project.id} roots={project.roots} onOpenFile={onOpenFile} patch={patch} onError={onError}/></Suspense>}
           {tab === "files" && (
             <div className="service-content">

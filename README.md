@@ -110,6 +110,15 @@ To rebuild the existing **Octode Check** profile instead, use `npm run buildDev 
 
 Run `npm run setupSigning` once on your Mac to create the free `Octode Local Development` signing identity in your login Keychain. Setup trusts that certificate for code signing only. All bundle builds then use that same identity and verify the completed signature, allowing Keychain to recognize the app across rebuilds. Keep the certificate and its private key; replacing them changes the identity. Existing saved credentials may require Always Allow once after switching from ad-hoc signing. The setup is safe to rerun and reuses an existing valid identity; builds stop if it is missing rather than falling back to ad-hoc signing. Developer ID signing and notarization for distribution require a separate release setup. For live frontend refresh during development, use `npm run desktop` with a supported Node selected (for example `nvm use 20.20.2`). `npm run build` remains the frontend-only build.
 
+Linux production packages (build on Linux, including an x86_64 Linux container for Intel/AMD releases):
+
+```sh
+npm ci
+npm run tauri -- build --ci -- --locked
+```
+
+Install the [Tauri Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux), Node 20.19+ or 22.12+, and Rust 1.90+ first. The Linux-specific configuration produces `.deb` and `.AppImage` files under `src-tauri/target/release/bundle/`. Build on Ubuntu 22.04 for a compatible baseline; newer build systems can require newer glibc versions. Linux credentials need an unlocked Secret Service provider (such as GNOME Keyring); system Trash uses `gio` from `libglib2.0-bin`, and external links use `xdg-open` from `xdg-utils`. Git operations need Git and, for SSH remotes, OpenSSH. The Debian package declares these runtime dependencies. AppImage users must provide these desktop services and command-line tools too. The macOS `buildDev`/`buildProd` signing wrapper does not build Linux packages.
+
 Browser-only layout preview:
 
 ```sh
