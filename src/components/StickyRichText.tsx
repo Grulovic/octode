@@ -18,7 +18,6 @@ const extensions = [StarterKit.configure({
   trailingNode: false,
 }), TableKit.configure({ table: { resizable: false, renderWrapper: true } })];
 const schema = getSchema(extensions);
-const previewHeight = 154;
 const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
 function initialDocument(item: StickyItem) {
   const content = stickyDocument(item);
@@ -34,11 +33,14 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
 }) {
   const latest = useRef({ item, onChange, onNewItem, onIndent });
   latest.current = { item, onChange, onNewItem, onIndent };
-  const host = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
   const contentId = useId();
   const [expanded, setExpanded] = useStoredPreference(`octode-view:sticky-expanded:${item.id}`, false, isBoolean);
   const [long, setLong] = useState(false);
-  const collapsed = long && !expanded;
+  const [editing, setEditing] = useState(false);
+  const collapsed = long && !expanded && !editing;
+  const [title, ...body] = item.text.trim().split("\n");
+  const hasBody = body.length > 0;
   const [linkOpen, setLinkOpen] = useState(false), [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const editor = useEditor({
@@ -84,24 +86,31 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
     editor.commands.selectAll(); return true;
   }), [editor]);
   useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    const document = editor.view.dom;
+    const label = preview.current;
+    if (!editor || editor.isDestroyed || !label) return;
     const measure = () => {
       // Hidden List View panels have no layout; keep their last measured state.
-      if (document.getClientRects().length) setLong(document.scrollHeight > previewHeight + 1);
+      if (label.getClientRects().length) {
+        const hasTable = editor.state.doc.firstChild?.type.name === "table";
+        setLong(hasBody || hasTable || label.scrollHeight > label.clientHeight);
+      }
     };
     measure();
     const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(document);
-    editor.on("update", measure);
-    return () => { observer?.disconnect(); editor.off("update", measure); };
-  }, [editor]);
+    observer?.observe(label);
+    return () => observer?.disconnect();
+  }, [editor, title, hasBody, item.content]);
   useEffect(() => {
     if (editor && !editor.isDestroyed) editor.setEditable(!collapsed, false);
   }, [editor, collapsed]);
   if (!editor || editor.isDestroyed) return null;
   const button = (label: string, icon: React.ReactNode, run: () => void, pressed?: boolean, disabled = false) => <button type="button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={run}>{icon}</button>;
-  return <div className={`sticky-rich-editor${collapsed ? " is-collapsed" : ""}`} ref={host} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as globalThis.Node | null)) setLinkOpen(false); }}>
+  return <div className={`sticky-rich-editor${collapsed ? " is-collapsed" : ""}`} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget as globalThis.Node | null)) {
+      setEditing(false);
+      setLinkOpen(false);
+    }
+  }}>
     <div className="sticky-rich-toolbar" role="toolbar" aria-label="Item formatting">
       {button("Bold", <Bold size={13}/>, () => { editor.chain().focus().toggleBold().run(); }, state.bold)}
       {button("Italic", <Italic size={13}/>, () => { editor.chain().focus().toggleItalic().run(); }, state.italic)}
@@ -124,7 +133,10 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
     {linkOpen && <form className="sticky-link-form" onSubmit={event => { event.preventDefault(); if (!url.trim()) editor.chain().focus().extendMarkRange("link").unsetLink().run(); else if (/^https?:\/\/[^\s]+$/i.test(url.trim())) editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run(); else { setError("Use a full http:// or https:// link."); return; } setLinkOpen(false); setError(""); }}>
       <input aria-label="Link URL" placeholder="https://… (empty to remove)" autoFocus value={url} onChange={event => setUrl(event.target.value)}/><button type="submit">Apply</button><button type="button" aria-label="Cancel link" onClick={() => { setLinkOpen(false); editor.commands.focus(); }}><X size={12}/></button>
     </form>}
-    <div id={contentId} className="sticky-rich-content" style={collapsed ? { maxHeight: previewHeight, overflow: "hidden" } : undefined} inert={collapsed || undefined}>
+    <div className="sticky-rich-document sticky-rich-preview" aria-hidden={!collapsed}>
+      <div ref={preview}>{title || "Write an item…"}</div>
+    </div>
+    <div id={contentId} hidden={collapsed} onFocus={() => setEditing(true)}>
     <EditorContent editor={editor} onClick={event => {
       const link = (event.target as Element).closest("a");
       if (!link) return;
@@ -135,7 +147,7 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
       }
     }}/>
     </div>
-    {long && <button type="button" className="sticky-expand" aria-expanded={!collapsed} aria-controls={contentId} onClick={() => { setLinkOpen(false); setExpanded(!expanded); }}>{collapsed ? <ChevronDown size={12}/> : <ChevronUp size={12}/>} {collapsed ? "Show more" : "Show less"}</button>}
+    {long && <button type="button" className="sticky-expand" aria-expanded={!collapsed} aria-controls={contentId} onClick={() => { setLinkOpen(false); setEditing(false); setExpanded(collapsed); }}>{collapsed ? <ChevronDown size={12}/> : <ChevronUp size={12}/>} {collapsed ? "Show more" : "Show less"}</button>}
     {error && <div className="sticky-rich-error" role="alert">{error}</div>}
     <span className="sticky-rich-hint">Enter for a new line · ⌘/Ctrl+Enter for a new item</span>
   </div>;

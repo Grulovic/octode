@@ -87,7 +87,7 @@
 .sticky-tab-count { color:var(--oc-muted); font-size:10px; }
 
 .sticky-card[hidden] { display:none; }
-.sticky-rich-editor { flex:1; min-width:0; font:12px/1.5 var(--oc-font-ui); }
+.sticky-rich-editor { position:relative; flex:1; min-width:0; font:12px/1.5 var(--oc-font-ui); }
 .sticky-rich-document { min-height:28px; padding:4px 8px; border:1px solid transparent; border-radius:4px; color:var(--oc-text-strong); overflow-wrap:anywhere; cursor:text; }
 .sticky-rich-document:hover { background:#ffffff06; }
 .app-shell .sticky-rich-document:focus-visible { background:#ffffff08; outline:1px solid color-mix(in srgb,var(--sticky-color),transparent 40%); outline-offset:0; box-shadow:none; }
@@ -123,8 +123,9 @@
 .sticky-link-form button { font-size:10px; }
 .sticky-rich-error { color:var(--oc-error); font-size:10px; padding:3px 6px; }
 .sticky-row.is-closed .sticky-rich-document { text-decoration:line-through; opacity:.65; }
-.sticky-rich-content { position:relative; }
-.sticky-rich-editor.is-collapsed .sticky-rich-content { mask-image:linear-gradient(to bottom,#000 calc(100% - 22px),transparent); }
+.sticky-rich-preview { cursor:default; }
+.sticky-rich-preview > div { max-height:3em; overflow:hidden; }
+.sticky-rich-editor:not(.is-collapsed) .sticky-rich-preview { position:absolute; inset:0 0 auto; visibility:hidden; }
 .sticky-rich-editor.is-collapsed .sticky-rich-toolbar,.sticky-rich-editor.is-collapsed .sticky-rich-hint { display:none; }
 .sticky-card .sticky-expand { margin:2px 4px; padding:3px 4px; font-size:10px; color:var(--sticky-color); }
 

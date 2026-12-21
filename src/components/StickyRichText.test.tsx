@@ -86,17 +86,20 @@ it("reopens native JSON with sorted keys under StrictMode without replacing the 
   expect(saved.text).toBe("Saved");
 });
 
-it("remembers long-item expansion without changing content or losing editor undo", async () => {
+it("shows only the title when collapsed and remembers expansion without losing editor undo", async () => {
   vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([new DOMRect(0, 0, 220, 500)] as unknown as DOMRectList);
-  vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(500);
-  await act(async () => root.render(<Harness/>));
+  const initial = { ...fresh(), text: "Item title\nItem details" };
+  await act(async () => root.render(<Harness initial={initial}/>));
   const toggle = () => host.querySelector<HTMLButtonElement>(".sticky-expand")!;
-  const document = host.querySelector<HTMLElement>(".sticky-rich-document")!;
+  const document = host.querySelector<HTMLElement>(".sticky-rich-document[contenteditable]")!;
   expect(toggle().textContent).toContain("Show more");
   expect(document.getAttribute("contenteditable")).toBe("false");
-  expect(saved).toEqual(fresh());
+  expect(document.closest("[hidden]")).not.toBeNull();
+  expect(host.querySelector(".sticky-rich-preview")?.textContent).toBe("Item title");
+  expect(saved).toEqual(initial);
   await act(async () => toggle().click());
   const retained = editor();
+  expect(document.closest("[hidden]")).toBeNull();
   await act(async () => { retained.commands.insertContent("New "); });
   const edited = saved.text;
   await act(async () => toggle().click());
@@ -104,10 +107,10 @@ it("remembers long-item expansion without changing content or losing editor undo
   await act(async () => toggle().click());
   expect(editor()).toBe(retained);
   await act(async () => { editor().commands.undo(); });
-  expect(saved.text).toBe(fresh().text);
-  await act(async () => root.render(<Harness key="reopened"/>));
+  expect(saved.text).toBe(initial.text);
+  await act(async () => root.render(<Harness key="reopened" initial={initial}/>));
   expect(toggle().getAttribute("aria-expanded")).toBe("true");
   await act(async () => toggle().click());
-  await act(async () => root.render(<Harness key="collapsed-again"/>));
+  await act(async () => root.render(<Harness key="collapsed-again" initial={initial}/>));
   expect(toggle().getAttribute("aria-expanded")).toBe("false");
 });
