@@ -127,6 +127,32 @@ npm run dev
 
 Open `http://127.0.0.1:1420`, then **New project** to open the sample workspace. Preview edits stay in memory for that page session. It cannot access local folders or execute shell commands.
 
+### Capture screenshots
+
+```sh
+npx playwright install chromium
+npm run makeScreenhots
+npm run makeScreenhots -- --only database,api,stickies
+```
+
+Install Chromium once per Playwright version. A full run saves PNGs in
+`~/Desktop/octode_screenshots_YYYY-MM-DD` with numbered category folders and
+filenames such as `1. Projects - Project picker.png`. Additional runs on the same
+day get a numeric suffix. Use `npm run makeScreenhots -- --list` to see the
+available categories. `npm run makeScreenshots` is also accepted.
+
+The command starts its own headless browser and renders the current source with
+fictional projects and simulated Tauri services. The catalog covers workspaces,
+menus, app-rendered dialogs, empty screens, and selected error states. Use
+`--only terminal` to capture all four local terminal dropdowns, including
+empty and populated saved-command menus and folder selection. It runs
+without a desktop rebuild and leaves the running Octode app alone. Native macOS
+dialogs and window chrome require native captures. Workflow captures include
+Code recovery and replacement reviews, Git stash review, server logs and
+transfers, database row conflicts and CSV import, API responses, and failed
+saves with drafts preserved. The manifest lists each captured state and any
+failed scenarios. The command exits nonzero if a scenario fails.
+
 Stickies opens with Cmd/Ctrl+7, between Notes and Vault in the rail. Toggle **List View** in the toolbar for project tabs with one compact list and nearby status tags; all editing, nesting, reordering and closed-item controls remain available. The selected tab, list width and view preference are remembered separately from card widths. Its horizontal board autosaves colored notes, nested list items, status tags and individual widths (370–800 px). Click any item to edit formatted text directly. The focus toolbar supports headings, bold/italic, links, lists, inline code and tables with row/column controls. Enter adds a paragraph; Cmd/Ctrl+Enter adds a task. In tables, Tab moves between cells. Content autosaves locally with a plain-text fallback and is included in app-data backups. Use the pen icon to edit a title or note color. Drag notes to arrange them, drag items right to nest, or use Tab/Shift+Tab. Closed items are hidden by default. Stickies is global and included in app-data backups.
 
 ## Codex MCP

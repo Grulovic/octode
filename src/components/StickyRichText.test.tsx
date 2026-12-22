@@ -114,3 +114,21 @@ it("shows only the title when collapsed and remembers expansion without losing e
   await act(async () => root.render(<Harness key="collapsed-again" initial={initial}/>));
   expect(toggle().getAttribute("aria-expanded")).toBe("false");
 });
+
+it("opens a collapsed preview directly for editing and collapses it again on blur", async () => {
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([new DOMRect(0, 0, 220, 500)] as unknown as DOMRectList);
+  const initial = { ...fresh(), text: "Item title\nItem details" };
+  await act(async () => root.render(<><Harness initial={initial}/><button type="button">Outside</button></>));
+  const preview = host.querySelector<HTMLButtonElement>(".sticky-rich-preview")!;
+  const textbox = host.querySelector<HTMLElement>('[role="textbox"]')!;
+  expect(textbox.closest("[hidden]")).not.toBeNull();
+
+  await act(async () => { preview.focus(); preview.click(); });
+  expect(textbox.closest("[hidden]")).toBeNull();
+  expect(textbox.getAttribute("contenteditable")).toBe("true");
+  expect(document.activeElement).toBe(textbox);
+  await act(async () => { editor().commands.insertContent("Edited "); });
+  await act(async () => host.querySelector<HTMLButtonElement>(":scope > button")!.focus());
+  expect(textbox.closest("[hidden]")).not.toBeNull();
+  expect(saved.text).toBe("Edited Item title\nItem details");
+});

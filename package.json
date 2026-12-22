@@ -13,6 +13,8 @@
     "benchmark:refactor": "node scripts/benchmark-refactor.mjs",
     "test:search-core": "node scripts/test-native-core.mjs search_core",
     "test:native-core": "node scripts/test-native-core.mjs",
+    "makeScreenhots": "node scripts/make-screenshots.mjs",
+    "makeScreenshots": "node scripts/make-screenshots.mjs",
     "doctor": "node scripts/doctor.mjs",
     "setupSigning": "node scripts/setup-local-signing.mjs",
     "buildDev": "node scripts/build-desktop.mjs dev",
@@ -45,6 +47,7 @@
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^6.3.0",
     "jsdom": "^26.0.0",
+    "playwright": "1.60.0",
     "typescript": "~5.7.2",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"

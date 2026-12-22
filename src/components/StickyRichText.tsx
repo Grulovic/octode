@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import { Extension, getSchema } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
@@ -33,7 +33,8 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
 }) {
   const latest = useRef({ item, onChange, onNewItem, onIndent });
   latest.current = { item, onChange, onNewItem, onIndent };
-  const preview = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLSpanElement>(null);
+  const focusOnExpand = useRef(false);
   const contentId = useId();
   const [expanded, setExpanded] = useStoredPreference(`octode-view:sticky-expanded:${item.id}`, false, isBoolean);
   const [long, setLong] = useState(false);
@@ -100,8 +101,13 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
     observer?.observe(label);
     return () => observer?.disconnect();
   }, [editor, title, hasBody, item.content]);
-  useEffect(() => {
-    if (editor && !editor.isDestroyed) editor.setEditable(!collapsed, false);
+  useLayoutEffect(() => {
+    if (!editor || editor.isDestroyed) return;
+    editor.setEditable(!collapsed, false);
+    if (!collapsed && focusOnExpand.current) {
+      focusOnExpand.current = false;
+      editor.view.focus();
+    }
   }, [editor, collapsed]);
   if (!editor || editor.isDestroyed) return null;
   const button = (label: string, icon: React.ReactNode, run: () => void, pressed?: boolean, disabled = false) => <button type="button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onMouseDown={event => event.preventDefault()} onClick={run}>{icon}</button>;
@@ -133,9 +139,12 @@ export default function StickyRichText({ item, onChange, onNewItem, onIndent }: 
     {linkOpen && <form className="sticky-link-form" onSubmit={event => { event.preventDefault(); if (!url.trim()) editor.chain().focus().extendMarkRange("link").unsetLink().run(); else if (/^https?:\/\/[^\s]+$/i.test(url.trim())) editor.chain().focus().extendMarkRange("link").setLink({ href: url.trim() }).run(); else { setError("Use a full http:// or https:// link."); return; } setLinkOpen(false); setError(""); }}>
       <input aria-label="Link URL" placeholder="https://… (empty to remove)" autoFocus value={url} onChange={event => setUrl(event.target.value)}/><button type="submit">Apply</button><button type="button" aria-label="Cancel link" onClick={() => { setLinkOpen(false); editor.commands.focus(); }}><X size={12}/></button>
     </form>}
-    <div className="sticky-rich-document sticky-rich-preview" aria-hidden={!collapsed}>
-      <div ref={preview}>{title || "Write an item…"}</div>
-    </div>
+    <button type="button" className="sticky-rich-document sticky-rich-preview" aria-hidden={!collapsed} tabIndex={collapsed ? 0 : -1} aria-controls={contentId} onClick={() => {
+      focusOnExpand.current = true;
+      setEditing(true);
+    }}>
+      <span ref={preview}>{title || "Write an item…"}</span>
+    </button>
     <div id={contentId} hidden={collapsed} onFocus={() => setEditing(true)}>
     <EditorContent editor={editor} onClick={event => {
       const link = (event.target as Element).closest("a");
