@@ -16,6 +16,7 @@ export default function PanelResize({
   title,
   minSize = 160,
   maxSize,
+  maxFraction,
   minRemainingSize,
   reverse = false,
 }: {
@@ -29,6 +30,7 @@ export default function PanelResize({
   minSize?: number;
   maxSize?: number;
   minRemainingSize?: number;
+  maxFraction?: number;
   reverse?: boolean;
 }) {
   const drag = useRef<{ start: number; size: number } | null>(null);
@@ -47,6 +49,7 @@ export default function PanelResize({
       max: Math.max(
         minSize,
         Math.min(
+          maxFraction ? (available ?? 800) * maxFraction : Infinity,
           maxSize ?? (axis === "x" ? 640 : 1600),
           (available ?? 800) - (minRemainingSize ?? (axis === "x" ? 320 : 140)),
         ),
@@ -90,7 +93,7 @@ export default function PanelResize({
       window.removeEventListener("pointercancel", end);
       window.removeEventListener("blur", end);
     };
-  }, [axis, reverse, minSize, maxSize, minRemainingSize]);
+  }, [axis, reverse, minSize, maxSize, minRemainingSize, maxFraction]);
   const begin = (
     event:
       | React.PointerEvent<HTMLDivElement>

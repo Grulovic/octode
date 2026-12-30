@@ -1,5 +1,5 @@
-import TerminalTabs from "./TerminalTabs";
-import { moveTab } from "../hooks/useTabReorder";
+import TerminalCards from "./TerminalCards";
+import { editLayout, splitLayout, type Direction, type Layout } from "../lib/terminalCardLayout";
 import CustomSelect from "./CustomSelect";
 import "./code-tools.css";
 import "./terminal.css";
@@ -63,10 +63,21 @@ export default function TerminalPanel({
   const hasOutput = tabs.some((tab) => activity[tab.id]);
   useEffect(() => { onActivityChange?.(hasOutput); }, [hasOutput, onActivityChange]);
   const current = tabs.find((item) => item.id === active);
-  const add = (root = initialRoot) => {
-    const tab = { id: crypto.randomUUID(), root, number: nextTabNumber.current++, generation: 0 };
-    setTabs((previous) => [...previous, tab]);
+  const [layout, setLayout] = useState<Layout>(tabs[0]?.id ?? null);
+  const [minimized, setMinimized] = useState(new Set<string>());
+  const [zoom, setZoom] = useState<string | null>(null);
+  const insert = (tab: typeof tabs[number], target = active, direction: Direction = "right") => {
+    setLayout(tree => splitLayout(tree, target, tab.id, direction));
+    setZoom(null);
+    setTabs(previous => [...previous, tab]);
     setActive(tab.id);
+  };
+  const add = (root = initialRoot, target = active, direction: Direction = "right") =>
+    insert({ id: crypto.randomUUID(), root, number: nextTabNumber.current++, generation: 0 }, target, direction);
+  const restore = (id: string) => {
+    setMinimized(previous => { const next = new Set(previous); next.delete(id); return next; });
+    setZoom(null);
+    setActive(id);
   };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -92,9 +103,9 @@ export default function TerminalPanel({
     return () => window.removeEventListener("keydown", key, true);
   });
   useEffect(() => {
-    if (visible && !tabs.length)
+    if (visible && !active)
       panelRef.current?.focus({ preventScroll: true });
-  }, [visible, tabs.length]);
+  }, [visible, active]);
   const handledLaunch = useRef<number | null>(null);
   const launchCommand = (root: string, command: string, title?: string) => {
     if (!project.roots.includes(root))
@@ -110,8 +121,7 @@ export default function TerminalPanel({
         startupCommand: command,
         title: title ? `${title} / ${filename(root)}` : undefined,
       };
-      setTabs((previous) => [...previous, tab]);
-      setActive(tab.id);
+      insert(tab);
     }
   };
   useEffect(() => {
@@ -127,18 +137,21 @@ export default function TerminalPanel({
       ))
     )
       return;
+    setLayout(tree => editLayout(tree, id, () => null));
+    setMinimized(previous => { const next = new Set(previous); next.delete(id); return next; });
+    setZoom(previous => previous === id ? null : previous);
     const remaining = tabs.filter((tab) => tab.id !== id);
     setTabs(remaining);
-    if (active === id) setActive(remaining.at(-1)?.id ?? "");
+    if (active === id) setActive(remaining.filter(tab => !minimized.has(tab.id)).at(-1)?.id ?? "");
   };
   useEffect(() =>
     registerTabCloser({
       priority: 10,
       active: () =>
         visible &&
-        !!current &&
+        (!!current || !!document.activeElement?.closest("[data-minimized-terminal]")) &&
         !!panelRef.current?.contains(document.activeElement),
-      close: () => close(active),
+      close: () => close(document.activeElement?.closest<HTMLElement>("[data-minimized-terminal]")?.dataset.minimizedTerminal ?? active),
     }),
   );
   return (
@@ -152,28 +165,14 @@ export default function TerminalPanel({
         target={panelRef}
         size={height}
         axis="y"
+        maxFraction={0.9}
+        minRemainingSize={0}
         onResize={setHeight}
         label="Resize local terminal"
         className="terminal-resize"
       />
       <div className="terminal-toolbar">
         <span className="terminal-heading"><TerminalSquare size={14} />Terminal</span>
-        <TerminalTabs
-          tabs={tabs.map((tab) => ({
-            id: tab.id,
-            number: tab.number,
-            label: tab.title ?? (tab.startupCommand?.trim()
-              ? `${tab.startupCommand.trim()} / ${filename(tab.root)}`
-              : `${filename(tab.root)} ${tab.number}`),
-            tooltip: tab.title ? `${tab.title}\n${tab.root}` : tab.root,
-            status: statuses[tab.id] ?? "Starting shell",
-            activity: activity[tab.id],
-          }))}
-          {...{ active, visible, close }}
-          onSelect={setActive}
-          onRename={(id, title) => setTabs((items) => items.map((tab) => tab.id === id ? { ...tab, title } : tab))}
-          onMove={(source, target, after) => setTabs((items) => moveTab(items, source, target, after, (item) => item.id))}
-        />
         {[false, true].map((ai) => <CustomSelect
           key={String(ai)}
           className={`terminal-add terminal-folder-menu ${ai ? "terminal-ai-launch" : ""}`}
@@ -247,13 +246,32 @@ export default function TerminalPanel({
           </button>
         </div>
       </div>
-      {tabs.map((tab) => (
-        <div
-          key={`${tab.id}:${tab.generation}`}
-          className="local-terminal-session"
-          style={{ display: active === tab.id ? "flex" : "none" }}
-        >
-          <Suspense
+      {!!tabs.length && <TerminalCards layout={layout} setLayout={setLayout} active={active} zoom={zoom} minimized={minimized}
+        cards={tabs.map(tab => ({
+          id: tab.id, number: tab.number, connected: statuses[tab.id] === "Connected", activity: activity[tab.id],
+          tooltip: tab.title ? `${tab.title}\n${tab.root}` : tab.root,
+          label: tab.title ?? (tab.startupCommand?.trim() ? `${tab.startupCommand.trim()} / ${filename(tab.root)}` : `${filename(tab.root)} ${tab.number}`),
+        }))}
+        select={setActive} close={close} restore={restore}
+        maximize={id => {
+          if (zoom === id) restore(id);
+          else {
+            setActive(id);
+            setZoom(id);
+          }
+          requestAnimationFrame(() => terminals.current.get(id)?.focus?.());
+        }}
+        minimize={id => {
+          setMinimized(previous => new Set([...previous, id]));
+          setZoom(null);
+          setActive(tabs.find(tab => tab.id !== id && !minimized.has(tab.id))?.id ?? "");
+        }}
+        split={(id, direction) => add(tabs.find(tab => tab.id === id)?.root, id, direction)}
+        rename={(id, title) => setTabs(previous => previous.map(tab => tab.id === id ? { ...tab, title } : tab))}
+        session={(id, showing) => {
+          const tab = tabs.find(item => item.id === id)!;
+          return (
+          <Suspense key={tab.generation}
             fallback={<div className="loading">Preparing terminal…</div>}
           >
             <LocalTerminal
@@ -262,14 +280,16 @@ export default function TerminalPanel({
               project={project}
               root={tab.root}
               startupCommand={tab.startupCommand}
-              visible={visible && active === tab.id}
+              visible={visible && showing}
+              focused={visible && showing && active === tab.id}
               onError={onError}
               onActivityChange={(active) => setActivity((previous) => previous[tab.id] === active ? previous : { ...previous, [tab.id]: active })}
               onStatusChange={(status) => setStatuses((previous) => previous[tab.id] === status ? previous : { ...previous, [tab.id]: status })}
             />
           </Suspense>
-        </div>
-      ))}
+          );
+        }}
+      />}
       {!tabs.length && (
         <EmptyTool icon={<TerminalSquare size={24} />} title="No terminal sessions." actions={<button className="secondary-button" onClick={() => add()}>Open terminal</button>}>Open a local terminal to run commands in your project folder.</EmptyTool>
       )}

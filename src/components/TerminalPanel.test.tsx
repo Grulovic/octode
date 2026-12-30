@@ -30,10 +30,10 @@ it("middle-click closes only its terminal and respects cancellation", async () =
     );
     await chooseFolder(host, "New terminal", "project");
     const tabs = () =>
-      host.querySelectorAll<HTMLElement>(".local-terminal-tabs > div");
+      host.querySelectorAll<HTMLElement>(".terminal-card");
     expect(tabs()).toHaveLength(2);
     await act(async () =>
-      tabs()[0].dispatchEvent(
+      tabs()[0].querySelector(".terminal-card-header")!.dispatchEvent(
         new MouseEvent("auxclick", {
           button: 1,
           bubbles: true,
@@ -44,7 +44,7 @@ it("middle-click closes only its terminal and respects cancellation", async () =
     expect(tabs()).toHaveLength(2);
     confirm.mockReturnValue(true);
     await act(async () =>
-      tabs()[0].dispatchEvent(
+      tabs()[0].querySelector(".terminal-card-header")!.dispatchEvent(
         new MouseEvent("mouseup", {
           button: 1,
           bubbles: true,
@@ -85,7 +85,7 @@ it("Cmd+W closes the focused terminal tab only after confirmation", async () => 
       ),
     );
     host
-      .querySelector<HTMLButtonElement>(".local-terminal-tabs button")!
+      .querySelector<HTMLButtonElement>(".terminal-card-title")!
       .focus();
     const close = async () =>
       act(async () => {
@@ -98,12 +98,12 @@ it("Cmd+W closes the focused terminal tab only after confirmation", async () => 
         );
       });
     await close();
-    expect(host.querySelectorAll(".local-terminal-tabs > div")).toHaveLength(1);
+    expect(host.querySelectorAll(".terminal-card")).toHaveLength(1);
     expect(confirm).toHaveBeenCalledOnce();
     confirm.mockReturnValue(true);
     time.mockReturnValue(2_001_000);
     await close();
-    expect(host.querySelectorAll(".local-terminal-tabs > div")).toHaveLength(0);
+    expect(host.querySelectorAll(".terminal-card")).toHaveLength(0);
     expect(host.querySelector(".terminal-panel")).not.toBeNull();
   } finally {
     stop();
@@ -138,11 +138,11 @@ it("launches in a fresh tab once per request beyond six sessions and rejects una
         onLaunchHandled={handled}
       />,
     );
-  const tabs = () => host.querySelectorAll(".local-terminal-tabs > div");
+  const tabs = () => host.querySelectorAll(".terminal-card");
   try {
     await act(async () => render(1));
     expect(tabs()).toHaveLength(2);
-    expect(tabs()[0].textContent).toBe("api 1");
+    expect(tabs()[0].querySelector(".terminal-tab-label")?.textContent).toBe("api 1");
     expect(tabs()[1].classList.contains("selected")).toBe(true);
     expect(tabs()[1].querySelector("button")?.title).toBe("/frontend");
     expect(handled).toHaveBeenCalledExactlyOnceWith(1);
@@ -189,10 +189,10 @@ it("Cmd/Ctrl+T opens plain tabs beyond six sessions only in the focused visible 
         onHide={() => {}}
       />,
     );
-  const tabs = () => host.querySelectorAll(".local-terminal-tabs > div");
+  const tabs = () => host.querySelectorAll(".terminal-card");
   const focus = () =>
     host
-      .querySelector<HTMLButtonElement>(".local-terminal-tabs button")!
+      .querySelector<HTMLButtonElement>(".terminal-card-title")!
       .focus();
   const key = async (extra: KeyboardEventInit = {}) => {
     const event = new KeyboardEvent("keydown", {
@@ -266,7 +266,7 @@ it("Cmd+T creates the first session from an empty pane without needing an existi
       />,
     );
   const count = () =>
-    host.querySelectorAll(".local-terminal-tabs > div").length;
+    host.querySelectorAll(".terminal-card").length;
   const key = async () => {
     const event = new KeyboardEvent("keydown", {
       key: "t",
@@ -300,7 +300,7 @@ it("Cmd+T creates the first session from an empty pane without needing an existi
     expect(count()).toBe(1);
     expect(
       host
-        .querySelector(".local-terminal-tabs > div")
+        .querySelector(".terminal-card")
         ?.classList.contains("selected"),
     ).toBe(true);
   } finally {
@@ -318,7 +318,7 @@ it("AI star offers folders and launches the current configured command on select
   try {
     localStorage.setItem(key, JSON.stringify({ version: 1, terminalCommand: "codex --resume" }));
     await act(async () => root.render(<TerminalPanel project={{ id: "ai", name: "AI", roots: ["/api", "/frontend"], updatedAt: 0 }} initialRoot="/api" visible onError={() => {}} onHide={() => {}} />));
-    const tabs = () => host.querySelectorAll(".local-terminal-tabs > div");
+    const tabs = () => host.querySelectorAll(".terminal-card");
     const star = host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="New AI terminal"]')!;
     await act(async () => star.click()); expect(tabs()).toHaveLength(1);
     const option = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')].find((item) => item.textContent === "frontend")!;
@@ -374,9 +374,9 @@ it("plus launches in the chosen folder and Cmd+T always follows the active Code 
   const root = createRoot(host);
   const project = { id: "folders", name: "Folders", roots: ["/api", "/frontend"], updatedAt: 0 };
   const render = (folder: string) => root.render(<TerminalPanel project={project} initialRoot={folder} visible onError={() => {}} onHide={() => {}} />);
-  const tabs = () => host.querySelectorAll(".local-terminal-tabs > div");
+  const tabs = () => host.querySelectorAll(".terminal-card");
   const shortcut = async () => {
-    host.querySelector<HTMLButtonElement>(".local-terminal-tabs button")!.focus();
+    host.querySelector<HTMLButtonElement>(".terminal-card-title")!.focus();
     await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "t", metaKey: true, cancelable: true, bubbles: true })));
   };
   try {
@@ -421,7 +421,7 @@ it("launches saved commands in named new terminals using the active Code folder,
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   const project = { id: "p", name: "P", roots: ["/api", "/frontend"], updatedAt: 0 };
   const render = (folder: string) => root.render(<TerminalPanel project={project} initialRoot={folder} visible onError={() => {}} onHide={() => {}} />);
-  const tabs = () => [...host.querySelectorAll<HTMLElement>(".local-terminal-tabs > div")];
+  const tabs = () => [...host.querySelectorAll<HTMLElement>(".terminal-card")];
   const chooseCommand = async (label: string, folder?: string) => {
     await act(async () => host.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Run saved command in new terminal"]')!.click());
     const options = [...document.querySelectorAll<HTMLButtonElement>('[role="option"]')];
@@ -474,16 +474,39 @@ it("keeps terminal numbers attached to their sessions after dragging and closing
   try {
     await act(async () => root.render(<TerminalPanel project={{ id: "p", name: "P", roots: ["/project"], updatedAt: 0 }} initialRoot="/project" visible onError={() => {}} onHide={() => {}} />));
     await chooseFolder(host, "New terminal", "project");
-    const tabs = () => [...host.querySelectorAll<HTMLElement>(".local-terminal-tabs > div")];
+    const tabs = () => [...host.querySelectorAll<HTMLElement>(".terminal-card")];
     const labels = () => tabs().map((tab) => tab.querySelector(".terminal-tab-label")!.textContent!.trim());
     const [first, second] = tabs();
+    const session = first.querySelector(".local-terminal-session");
     document.elementFromPoint = () => second;
-    await act(async () => {
-      first.querySelector("button")!.dispatchEvent(new MouseEvent("mousedown", { button: 0, bubbles: true, clientX: 5 }));
-      window.dispatchEvent(new MouseEvent("mousemove", { clientX: 100 }));
-      window.dispatchEvent(new MouseEvent("mouseup", { clientX: 100 }));
-    });
-    expect(labels()).toEqual(["project 2", "project 1"]);
+    second.getBoundingClientRect = () => new DOMRect(0, 0, 500, 300);
+    const title = first.querySelector("button")!;
+    title.setPointerCapture = vi.fn();
+    const pointer = (type: string, x: number, y: number) =>
+      title.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }));
+    await act(async () => pointer("pointerdown", 0, 0));
+    await act(async () => pointer("pointermove", 250, 299));
+    expect(host.querySelector(".terminal-dock-preview")).not.toBeNull();
+    await act(async () => pointer("pointerup", 250, 299));
+    expect(host.querySelector("[aria-orientation=horizontal]")).not.toBeNull();
+    expect(first.querySelector(".local-terminal-session")).toBe(session);
+    const press = async (el: Element, name: string) => act(async () =>
+      el.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!.click());
+    await press(first, "Minimize terminal");
+    expect(first.style.display).toBe("none");
+    await press(host, "Expand terminal");
+    await press(first, "Maximize terminal");
+    expect(second.style.display).toBe("none");
+    expect(host.querySelector(".terminal-card-shelf .terminal-tab-label")?.textContent).toBe("project 2");
+    await act(async () => host.querySelector<HTMLButtonElement>(".terminal-card-shelf .terminal-card-title")!.click());
+    expect(first.style.display).toBe("none");
+    expect(second.style.display).not.toBe("none");
+    await press(second, "Restore layout");
+    expect(second.classList.contains("selected")).toBe(true);
+    expect(first.style.display).not.toBe("none");
+    expect(host.querySelector("[aria-orientation=horizontal]")).not.toBeNull();
+    expect(second.style.display).not.toBe("none");
+    expect(first.querySelector(".local-terminal-session")).toBe(session);
     await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Close terminal 1"]')!.click());
     expect(labels()).toEqual(["project 2"]);
     await chooseFolder(host, "New terminal", "project");

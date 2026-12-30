@@ -21,7 +21,7 @@ import { createTerminalInputQueue } from "../lib/terminal";
 import "@xterm/xterm/css/xterm.css";
 import { Search, ChevronDown } from "./DesignIcons";
 
-export interface TerminalHandle { runCommand: (command: string) => void }
+export interface TerminalHandle { focus?: () => void; runCommand: (command: string) => void }
 
 export default function LocalTerminal({
   ref,
@@ -30,6 +30,7 @@ export default function LocalTerminal({
   startupCommand,
   mcpTabId,
   visible,
+  focused = visible,
   onError,
   onStatusChange,
   onActivityChange,
@@ -40,16 +41,19 @@ export default function LocalTerminal({
   startupCommand?: string;
   mcpTabId?: string;
   visible: boolean;
+  focused?: boolean;
   onError: (error: string) => void;
   onStatusChange?: (status: string) => void;
   onActivityChange?: (active: boolean) => void;
 }) {
   const runCommand = useRef<(command: string) => void>(() => onError("Wait for a connected terminal before running a command."));
-  useImperativeHandle(ref, () => ({ runCommand: (command) => runCommand.current(command) }), []);
+  useImperativeHandle(ref, () => ({ focus: () => termRef.current?.focus(), runCommand: (command) => runCommand.current(command) }), []);
   const activity = useTerminalActivity(visible, onActivityChange);
   const container = useRef<HTMLDivElement>(null);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  const focusedRef = useRef(focused);
+  focusedRef.current = focused;
   const [dragging, setDragging] = useState(false);
   const initialCommand = useRef(startupCommand).current;
   const fitRef = useRef<FitAddon | null>(null);
@@ -207,7 +211,7 @@ export default function LocalTerminal({
             }
           }
           setStatus(exited ? "Shell exited" : "Connected");
-          if (visibleRef.current) term.focus();
+          if (focusedRef.current && !container.current?.closest(".terminal-card")?.contains(document.activeElement)) term.focus();
         })
         .catch((reason) => {
           if (!disposed) {
@@ -235,10 +239,10 @@ export default function LocalTerminal({
     if (!visible) return;
     const frame = requestAnimationFrame(() => {
       fitRef.current?.fit();
-      termRef.current?.focus();
+      if (focused && !container.current?.closest(".terminal-card")?.contains(document.activeElement)) termRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
-  }, [visible]);
+  }, [visible, focused]);
   const find = (backward = false) => {
     if (!termRef.current) return;
     const result = findTerminalMatch(termRef.current, search, lastMatch.current, backward);

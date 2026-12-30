@@ -504,7 +504,7 @@ describe("browser sandbox workflows", () => {
         document.querySelector(".preview-terminal code")?.textContent ===
         "codex",
     );
-    expect(document.querySelector(".local-terminal-tabs .selected")?.textContent).toContain("codex / welcome");
+    expect(document.querySelector(".terminal-card.selected")?.textContent).toContain("codex / welcome");
     await click('[aria-label="Settings"]');
     await type('[aria-label="Terminal launch command"]', "codex --resume");
     expect(localStorage.getItem("octode-editor-settings")).toBeNull();
@@ -523,7 +523,7 @@ describe("browser sandbox workflows", () => {
         (item) => item.textContent === "codex --resume",
       ),
     );
-    expect(document.querySelector(".local-terminal-tabs .selected")?.textContent).toContain("codex --resume / welcome");
+    expect(document.querySelector(".terminal-card.selected")?.textContent).toContain("codex --resume / welcome");
     expect(
       document
         .querySelector('.main-workspace > .workspace-terminal-dock')
@@ -2860,7 +2860,7 @@ it("opens a home-folder terminal from global Notes without a project and keeps i
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "2", metaKey: true, bubbles: true, cancelable: true })));
   await waitFor(() => document.querySelector(".preview-terminal"));
   const session = document.querySelector(".local-terminal-session");
-  expect(document.querySelector('.local-terminal-tabs button[title="/home"]')).not.toBeNull();
+  expect(document.querySelector('.terminal-card button[title="/home"]')).not.toBeNull();
   expect(document.querySelector<HTMLElement>(".workspace-terminal-dock")?.style.display).toBe("flex");
   await click('[aria-label="Workspace home"]');
   expect(document.querySelector(".dashboard")).not.toBeNull();

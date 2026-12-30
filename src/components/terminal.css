@@ -273,3 +273,27 @@
 }
 .remote-terminal-search > button:hover { background: var(--oc-surface); color: var(--oc-text-strong); }
 .remote-terminal-search > .terminal-search-result { white-space: nowrap; }
+
+.terminal-card-viewport { flex: 1; min-height: 0; min-width: 0; overflow: auto; margin: 5px; }
+.terminal-card-board { position: relative; }
+.terminal-card { position: absolute; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; border: 1px solid var(--oc-border); border-radius: 6px; background: var(--oc-well); }
+.terminal-card.selected { border-color: color-mix(in srgb, var(--oc-accent) 65%, var(--oc-border)); }
+.terminal-card-header { display: flex; align-items: center; gap: 2px; flex: 0 0 28px; height: 28px; padding: 0 4px; background: var(--oc-panel); color: var(--oc-muted); user-select: none; }
+.terminal-card-header button { display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 22px; padding: 0; border-radius: 4px; color: inherit; }
+.terminal-card-header button:hover { background: var(--oc-surface); color: var(--oc-text-strong); }
+.terminal-card-header .terminal-card-title { flex: 1; min-width: 0; justify-content: flex-start; padding-left: 5px; cursor: grab; touch-action: none; }
+.terminal-card-header .terminal-tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+.terminal-card-header input { min-width: 0; flex: 1; height: 23px; }
+.terminal-card .local-terminal-session { display: flex; overflow: hidden; }
+.terminal-card-divider { position: absolute; touch-action: none; }
+.terminal-card-divider[aria-orientation=vertical] { cursor: col-resize; }
+.terminal-card-divider[aria-orientation=horizontal] { cursor: row-resize; }
+.terminal-card-divider:hover { background: var(--oc-border-strong); }
+.terminal-dock-preview { pointer-events: none; position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--oc-accent); border-radius: 5px; background: color-mix(in srgb, var(--oc-accent) 23%, transparent); }
+.terminal-card-shelf { flex: none; max-height: 35%; overflow: auto; padding: 0 5px 5px; }
+.terminal-card-shelf > div { margin-top: 2px; border: 1px solid var(--oc-border); border-radius: 4px; overflow: hidden; }
+.terminal-card { container-type: inline-size; }
+@container (max-width: 460px) {
+  .workspace-terminal-host .terminal-card .terminal-search-field { min-width: 64px; }
+  .workspace-terminal-host .terminal-card .terminal-search > .terminal-status { display: none; }
+}
