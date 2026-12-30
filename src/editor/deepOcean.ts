@@ -1,3 +1,4 @@
+import type { IdeTheme } from "../theme/ideThemes";
 import { deepOceanColors as colors, syntax, lightColors, lightSyntax } from "../theme/palette";
 import type { editor } from "monaco-editor";
 // Adapted from Kostya Safonov's DeepOcean.theme.json and themes/DeepOcean.xml.
@@ -96,3 +97,19 @@ export const lightTerminalTheme = {
   brightRed: lightColors.errorText, brightGreen: lightSyntax.string, brightYellow: lightColors.warning,
   brightBlue: lightSyntax.function, brightMagenta: lightSyntax.keyword, brightCyan: lightColors.accent, brightWhite: "#798495",
 };
+
+export function ideEditorTheme({ ui, syntax: highlighting }: IdeTheme): editor.IStandaloneThemeData {
+  const palette = { ...colors, ...ui, selection: ui.borderStrong, accent: highlighting.function };
+  return {
+    base: "vs-dark",
+    inherit: true,
+    rules: Object.entries({
+      "": ui.text, ...highlighting, variable: ui.text, delimiter: highlighting.operator,
+      tag: highlighting.keyword, "attribute.name": highlighting.type, "attribute.value": highlighting.string,
+    }).map(([token, value]) => ({ token, foreground: value.slice(1) })),
+    colors: Object.fromEntries(Object.entries(deepOcean.colors).map(([name, value]) => {
+      const key = (Object.keys(colors) as (keyof typeof colors)[]).find(key => value.startsWith(colors[key]));
+      return [name, key ? palette[key] + value.slice(colors[key].length) : value];
+    })),
+  };
+}

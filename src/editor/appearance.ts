@@ -1,9 +1,12 @@
+import { ideTheme } from "../theme/ideThemes";
 import { monaco } from "./runtime";
-import { daylight, deepOcean } from "./deepOcean";
+import { daylight, deepOcean, ideEditorTheme } from "./deepOcean";
 import { loadSettings } from "../lib/settings";
 
 function applyEditorAppearance() {
-  monaco.editor.defineTheme("octode", loadSettings().theme === "light" ? daylight : deepOcean);
+  const theme = loadSettings().theme;
+  const preset = ideTheme(theme);
+  monaco.editor.defineTheme("octode", preset ? ideEditorTheme(preset) : theme === "light" ? daylight : deepOcean);
 }
 applyEditorAppearance();
 window.addEventListener("octode-editor-settings", applyEditorAppearance);

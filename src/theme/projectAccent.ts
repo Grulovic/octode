@@ -1,3 +1,4 @@
+import { ideTheme, normalizeTheme, type ThemeName } from "./ideThemes";
 import { projectColor, lightProjectAccent, colorLuminance } from "../lib/projectColors";
 import { colors, lightColors } from "./palette";
 
@@ -11,8 +12,8 @@ function mix(accent: string, background: string, weight: number) {
 
 let currentColor: string | undefined;
 
-export function projectAccentTokens(color?: string, theme: "dark" | "light" = "dark") {
-  const palette = theme === "light" ? lightColors : colors;
+export function projectAccentTokens(color?: string, theme: ThemeName = "dark") {
+  const palette = theme === "light" ? lightColors : ideTheme(theme)?.ui ?? colors;
   const accent = theme === "light" ? lightProjectAccent(color) : projectColor(color);
   return {
     "--oc-accent": accent,
@@ -33,7 +34,7 @@ export function applyProjectAccent(color?: string) {
 }
 
 export function refreshProjectAccent() {
-  const theme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  const theme = normalizeTheme(document.documentElement.dataset.theme);
   for (const [name, value] of Object.entries(projectAccentTokens(currentColor, theme))) {
     document.documentElement.style.setProperty(name, value);
   }

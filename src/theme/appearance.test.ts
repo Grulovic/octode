@@ -38,3 +38,17 @@ it("updates a running terminal's options and removes its listener on disposal", 
   expect(terminal.options.theme?.background).toBe("#ffffff");
   expect(currentTerminalTheme(true).foreground).toBe("#d4dae0");
 });
+
+it.each([
+  ["one-dark", "#282c34", "#23272e"],
+  ["dracula", "#282a36", "#242530"],
+  ["nord", "#2e3440", "#2a303b"],
+] as const)("restores %s across the workspace and terminal", (theme, content, well) => {
+  saveSettings({ ...loadSettings(), theme });
+  expect(loadSettings().theme).toBe(theme);
+  expect(document.documentElement.style.colorScheme).toBe("dark");
+  expect(document.documentElement.style.getPropertyValue("--oc-content")).toBe(content);
+  expect(currentTerminalTheme(true).background).toBe(well);
+  saveSettings({ ...loadSettings(), theme: "dark" });
+  expect(document.documentElement.style.getPropertyValue("--oc-content")).toBe("");
+});

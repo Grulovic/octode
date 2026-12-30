@@ -1,3 +1,4 @@
+import { normalizeTheme, type ThemeName } from "../theme/ideThemes";
 import { validateTerminalCommand } from "./terminalCommand";
 export interface SavedTerminalCommand {
   id: string;
@@ -20,7 +21,7 @@ function normalizeCommands(value: unknown): SavedTerminalCommand[] {
 
 export interface EditorSettings {
   version: 1;
-  theme: "dark" | "light";
+  theme: ThemeName;
   terminalCommand: string;
   terminalCommands: SavedTerminalCommand[];
   fontSize: number;
@@ -53,7 +54,7 @@ export function loadSettings(): EditorSettings {
     try { terminalCommands = normalizeCommands(value.terminalCommands ?? []); } catch { /* Invalid saved lists stay inert. */ }
     return {
       version: 1,
-      theme: value.theme === "light" ? "light" : "dark",
+      theme: normalizeTheme(value.theme),
       terminalCommands,
       terminalCommand,
       fontSize: Math.max(10, Math.min(22, Number(value.fontSize) || 13)),

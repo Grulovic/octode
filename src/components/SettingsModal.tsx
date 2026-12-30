@@ -1,3 +1,4 @@
+import { ideThemes, normalizeTheme } from "../theme/ideThemes";
 import { exportAppData, importAppData, parseAppData, type ImportMode } from "../lib/appData";
 import CustomSelect from "./CustomSelect";
 import McpSettings from "./McpSettings";
@@ -103,10 +104,11 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
           <CustomSelect
             aria-label="Theme"
             value={value.theme}
-            onChange={(event) => setValue({ ...value, theme: event.target.value === "light" ? "light" : "dark" })}
+            onChange={(event) => setValue({ ...value, theme: normalizeTheme(event.target.value) })}
           >
             <option value="dark">Dark</option>
             <option value="light">Light</option>
+            {Object.entries(ideThemes).map(([id, preset]) => <option key={id} value={id}>{preset.label}</option>)}
           </CustomSelect>
         </label>
         </section>
