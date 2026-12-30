@@ -1061,7 +1061,7 @@ kbd {
   overflow: hidden;
   flex-direction: column;
   border-top: 1px solid var(--oc-border);
-  background: var(--oc-panel);
+  background: var(--oc-well);
 }
 .terminal-toolbar {
   height: 34px;
@@ -1438,10 +1438,9 @@ input[type="checkbox"]:focus-visible {
 }
 .terminal-content,
 .terminal-mount .xterm,
-.terminal-mount .xterm-viewport,
 .remote-terminal .xterm,
-.remote-terminal .xterm-viewport {
-  background-color: var(--oc-panel);
+:is(.terminal-mount, .remote-terminal) .xterm .xterm-viewport {
+  background-color: var(--oc-well);
 }
 .terminal-content {
   display: flex;

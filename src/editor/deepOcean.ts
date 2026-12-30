@@ -30,12 +30,12 @@ export const deepOcean: editor.IStandaloneThemeData = {
     { token: "metatag", foreground: "58abdc" },
   ],
   colors: {
-    "editor.background": colors.panel, "editor.foreground": colors.text,
+    "editor.background": colors.content, "editor.foreground": colors.text,
     "editor.lineHighlightBackground": colors.surface, "editorLineNumber.foreground": colors.faint,
     "editorLineNumber.activeForeground": colors.text, "editor.selectionBackground": colors.selection,
     "editor.inactiveSelectionBackground": colors.surface, "editorCursor.foreground": colors.accent,
     "editorIndentGuide.background1": colors.border, "editorIndentGuide.activeBackground1": colors.borderStrong,
-    "editorWhitespace.foreground": colors.borderStrong, "editorGutter.background": colors.panel,
+    "editorWhitespace.foreground": colors.borderStrong, "editorGutter.background": colors.content,
     "editorWidget.background": colors.raised, "editorWidget.border": colors.borderStrong,
     "editorWidget.foreground": colors.text, "widget.border": colors.borderStrong,
     "widget.shadow": "#00000055", "focusBorder": colors.accent,
@@ -60,7 +60,7 @@ export const deepOcean: editor.IStandaloneThemeData = {
   },
 };
 export const terminalTheme = {
-  background: colors.panel, foreground: colors.text, cursor: colors.accent,
+  background: colors.well, foreground: colors.text, cursor: colors.accent,
   selectionBackground: colors.selection, black: colors.bg, red: colors.error,
   green: syntax.string, yellow: syntax.type, blue: syntax.function, magenta: syntax.keyword,
   cyan: syntax.operator, white: colors.text, brightBlack: colors.faint,

@@ -1,4 +1,5 @@
 import Modal from "./components/Modal";
+import ProjectRootList from "./components/ProjectRootList";
 import CloneRepositoryDialog from "./components/CloneRepositoryDialog";
 import { useEventCallback } from "./hooks/useEventCallback";
 import { StickiesProvider, useStickiesStatus } from "./components/StickiesProvider";
@@ -113,6 +114,11 @@ function ProjectFolders({ project, visible }: { project: Project; visible: boole
   const branches = useRootBranches(project, visible, 0);
   return <div className="project-folder-chips">{project.roots.map((root) => <span key={root} title={root}><Folder size={11}/>{filename(root)}{branches[root] && <small>{branches[root]}</small>}</span>)}</div>;
 }
+
+function sameProjectRoots(previous: string[], next: string[]) {
+  return previous.length === next.length && previous.every((root) => next.includes(root));
+}
+
 export default function App() {
   useEffect(installCaseShortcut, []);
   useEffect(installCloseTabShortcut, []);
@@ -164,8 +170,8 @@ export default function App() {
     setSlots((previous) =>
       previous.flatMap((slot) => {
         if (slot.key !== next.id) return [slot];
-        // Editing roots explicitly resets that workspace; metadata preserves it.
-        if (JSON.stringify(slot.project?.roots) !== JSON.stringify(next.roots))
+        // Folder membership changes reset the workspace. Reordering preserves it.
+        if (slot.project && !sameProjectRoots(slot.project.roots, next.roots))
           return [];
         return [{ ...slot, project: next }];
       }),
@@ -256,7 +262,8 @@ function WorkspaceApp({
   const notes = useNotesStatus();
   const vault = useVaultStatus();
   const [projects, setProjects] = useState<Project[]>([]);
-  const projectRoots = JSON.stringify(initialProject?.roots);
+  // Session and editor lifecycles depend on membership. Folder menus use the saved order.
+  const projectRoots = JSON.stringify(initialProject && [...initialProject.roots].sort());
   const project = useMemo(
     () => initialProject,
     [initialProject?.id, projectRoots],
@@ -343,6 +350,7 @@ function WorkspaceApp({
   const [commandQuery, setCommandQuery] = useState("");
   const [name, setName] = useState("");
   const [roots, setRoots] = useState<string[]>([]);
+  const savedRoots = projects.find((item) => item.id === editingProject)?.roots;
   const [error, setError] = useState("");
   const [toolErrors, setToolErrors] = useState<Record<string, string>>({});
   const codeError = useCallback(
@@ -392,7 +400,7 @@ function WorkspaceApp({
     }).catch((reason) => { if (!gone) setError(`Could not open home terminal: ${String(reason)}`); });
     return () => { gone = true; };
   }, [project]);
-  const terminalProject = project ?? homeTerminal;
+  const terminalProject = initialProject ?? homeTerminal;
   const terminal = useProjectTerminal(
     terminalProject,
     tool,
@@ -429,13 +437,14 @@ function WorkspaceApp({
   useEffect(() => {
     if (!session || restoredSection.current || !project) return;
     restoredSection.current = true;
-    const next = initialRoot || session.tool === "home" ? "code" : session.tool;
+    const next = initialRoot || codeFilesRequest.revision || session.tool === "home" ? "code" : session.tool;
     if (initialRoot) updateSession({ activeRoot: initialRoot, tool: "code" });
+    else if (codeFilesRequest.revision) updateSession({ tool: "code" });
     setTool(next);
     setNavigationReady(true);
     if (next !== "code")
       setVisited((previous) => ({ ...previous, [next]: true }));
-  }, [session, project, initialRoot, updateSession]);
+  }, [session, project, initialRoot, updateSession, codeFilesRequest.revision]);
   const activeError = error || (project ? toolErrors[tool] : "");
   const onDirtyChange = useCallback(
     (value: boolean) => {
@@ -576,7 +585,13 @@ function WorkspaceApp({
         if (event.key === "0") { event.preventDefault(); setSettings(false); notes.setVisible(false); vault.setVisible(false); stickies.setVisible(false); }
         return;
       }
-      if (event.key === "1" && (event.repeat || event.altKey || event.shiftKey || event.isComposing)) return;
+      if (event.key === "1" || event.code === "Digit1") {
+        if (event.repeat || event.altKey || event.shiftKey || event.isComposing) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        showCodeSection(tool === "code" && !settings && !notes.visible && !stickies.visible && !vault.visible && !terminal.value.visible && !everywhere);
+        return;
+      }
       const destination = tools.find(
         (item) => item.number === Number(event.key),
       );
@@ -587,15 +602,6 @@ function WorkspaceApp({
         setTool(destination.id);
         updateSession({ tool: destination.id });
         terminal.value.hide();
-        if (destination.id === "code") {
-          event.stopImmediatePropagation();
-          window.dispatchEvent(new Event("octode-dismiss-popovers"));
-          setCodeVisited(true);
-          setCodeFilesRequest((value) => ({
-            revision: value.revision + 1,
-            cycleFolder: tool === "code" && !settings && !notes.visible && !stickies.visible && !vault.visible && !terminal.value.visible,
-          }));
-        }
       }
       if (event.key === "0") {
         event.preventDefault();
@@ -619,6 +625,13 @@ function WorkspaceApp({
     setTool(next);
     updateSession({ tool: next });
     if (next === "code") setCodeVisited(true);
+  };
+  const showCodeSection = (cycleFolder = false) => {
+    window.dispatchEvent(new Event("octode-dismiss-popovers"));
+    setEverywhere(false);
+    terminal.value.hide();
+    navigate("code");
+    setCodeFilesRequest((value) => ({ revision: value.revision + 1, cycleFolder }));
   };
   const leaveProject = async () => {
     // Switching parks the live workspace. Nothing is discarded or disconnected.
@@ -775,8 +788,8 @@ function WorkspaceApp({
             else if (destination === "stickies") stickies.setVisible(true);
             else vault.setVisible(true);
           } else if (project) {
-            navigate(destination);
-            if (destination === "code") setCodeFilesRequest((value) => ({ revision: value.revision + 1, cycleFolder: false }));
+            if (destination === "code") showCodeSection();
+            else navigate(destination);
           }
         }} />
       <div
@@ -1089,6 +1102,7 @@ function WorkspaceApp({
                     >
                       <CodeWorkspace
                         project={project}
+                        folderOrder={initialProject?.roots ?? project.roots}
                         breadcrumbHost={breadcrumbHost}
                         headerVisible={active && !settings}
                         onHeaderError={setError}
@@ -1137,6 +1151,7 @@ function WorkspaceApp({
                         onOpenFile={openServerFile}
                         searchTarget={searchTarget}
                         project={project}
+                        folderOrder={initialProject?.roots ?? project.roots}
                         visible={active && tool === "servers" && !notes.visible && !stickies.visible && !vault.visible && !settings}
                         onError={serverError}
                         onDirty={serversDirty}
@@ -1355,25 +1370,7 @@ function WorkspaceApp({
                 </label>
               </div>
               </div><div className="project-folder-field"><span className="field-label">Folders {roots.length > 0 && <span className="muted">{roots.length}</span>}</span>
-              <div className="root-list">
-                {roots.map((root) => (
-                  <div key={root}>
-                    <Folder size={15} />
-                    <span><strong>{filename(root)}</strong><small>{root.replace(/^\/Users\/[^/]+(?=\/|$)/, "~")}</small></span>
-                    <button
-                      type="button"
-                      aria-label={`Remove ${root}`}
-                      onClick={() =>
-                        setRoots((previous) =>
-                          previous.filter((item) => item !== root),
-                        )
-                      }
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <ProjectRootList roots={roots} setRoots={setRoots} disabled={busy} />
               <div className="project-folder-actions">
                 <button type="button" className="secondary-button folder-picker" disabled={busy}
                   onClick={() => void chooseFolder()}>
@@ -1387,10 +1384,10 @@ function WorkspaceApp({
               </div>
               {editingProject && (
                 <>
-                  <p className="service-hint project-folder-warning"><AlertTriangle size={13} aria-hidden="true"/><span>
-                    Folder changes reset the saved file layout and close this
+                  {savedRoots && !sameProjectRoots(savedRoots, roots) && <p className="service-hint project-folder-warning"><AlertTriangle size={13} aria-hidden="true"/><span>
+                    Adding or removing folders resets the saved file layout and closes this
                     project's parked workspace. Source folders stay on disk.
-                  </span></p>
+                  </span></p>}
                   <div className="project-remove-row"><span><strong>Remove project from Octode</strong><small>Folders on disk are not touched.</small></span><button
                     className="secondary-button danger-outline"
                     type="button"
@@ -1468,7 +1465,7 @@ function WorkspaceApp({
 
               <div className="shortcut-columns">
                 {[
-                  {title: "Sections", items: [["Section switcher", "Ctrl Tab"], ["Projects", "0"], ["Code / next folder in Files", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Stickies", "6"], ["Notes", "7"], ["Vault", "8"]]},
+                  {title: "Sections", items: [["Section switcher", "Ctrl Tab"], ["Projects", "0"], ["Code / next folder", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Stickies", "6"], ["Notes", "7"], ["Vault", "8"]]},
                   {title: "Git", items: [["Update project", "T"], ["Commit", "K"], ["Commit and push", "Alt K"], ["Push", "Shift K"]]},
                   {title: "Edit & search", items: [["Save current section", "S"], ["New note in Notes", "N"], ["Cycle selected text case", "Option Shift U"], ["Find in file", "F"], ["Quick open file", "P"], ["Search project", "Shift F"], ["Search all sections", "Shift Shift"], ["Close active tab", "W"], ["New tab in focused terminal", "T"], ["Run terminal launch command", "2 2"]]},
                 ].map((group) => <section className="shortcut-group" key={group.title}><h3>{group.title}</h3>{group.items.map(([title, key]) => (

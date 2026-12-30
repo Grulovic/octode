@@ -270,7 +270,7 @@ describe("browser sandbox workflows", () => {
     expect(Array.from(document.querySelectorAll('article li'), (item) => item.textContent)).toEqual(["Alpha", "Beta"]);
     expect(document.querySelector('[aria-label="Edit README.md"]')).toBe(editor);
   });
-  it("Cmd+1 always selects Files from Git, Search and another section", async () => {
+  it("Cmd+1 preserves Git and Search within Code and across sections", async () => {
     await enterCode();
     const choose = async (name: string) => {
       const button = [
@@ -280,11 +280,12 @@ describe("browser sandbox workflows", () => {
       ].find((button) => button.textContent?.trim() === name)!;
       await act(async () => button.click());
     };
-    const files = async () =>
+    const files = async (key = "1") =>
       act(async () =>
         window.dispatchEvent(
           new KeyboardEvent("keydown", {
-            key: "1",
+            key,
+            code: "Digit1",
             metaKey: true,
             bubbles: true,
             cancelable: true,
@@ -297,14 +298,14 @@ describe("browser sandbox workflows", () => {
       document
         .querySelector(".explorer-tabs button.active")
         ?.textContent?.trim(),
-    ).toBe("Files");
+    ).toBe("Git");
     await choose("Search");
-    await files();
+    await files("&");
     expect(
       document
         .querySelector(".explorer-tabs button.active")
         ?.textContent?.trim(),
-    ).toBe("Files");
+    ).toBe("Search");
     await choose("Git");
     await click('[aria-label="API"]');
     await files();
@@ -312,7 +313,7 @@ describe("browser sandbox workflows", () => {
       document
         .querySelector(".explorer-tabs button.active")
         ?.textContent?.trim(),
-    ).toBe("Files");
+    ).toBe("Git");
   });
   it("keeps separate live files, terminal tabs, API drafts and responses for each project", async () => {
     await act(async () => root.unmount());
@@ -2584,7 +2585,55 @@ describe("browser sandbox workflows", () => {
     expect(document.querySelectorAll(".document-tab")).toHaveLength(1);
   });
 
-  it("cycles folders with Cmd+1 only after opening Code Files", async () => {
+  it("saves dragged project folders in navigation order without remounting a parked editor", async () => {
+    await act(async () => root.unmount());
+    const folders = ["/welcome", "/welcome/app", "/welcome/routes"];
+    let project = { ...bridge.previewProject, roots: folders };
+    vi.spyOn(bridge, "listProjects").mockImplementation(async () => [project]);
+    const save = vi.spyOn(bridge, "invoke").mockImplementation(async (command, args) => {
+      if (command !== "update_project") throw new Error(`Unexpected command ${command}`);
+      project = { ...project, roots: args?.roots as string[] };
+      return project as never;
+    });
+    root = createRoot(document.getElementById("root")!);
+    await act(async () => root.render(<App />));
+    await click(".project-card");
+    await click('.file-tree [title="/welcome/README.md"]');
+    const editor = await waitFor(() => document.querySelector('[aria-label="Edit README.md"]'));
+    await click('[aria-label="Back to projects"]');
+    await click('[aria-label="Edit project Welcome to Octode"]');
+
+    const row = document.querySelector('[data-project-root="/welcome/app"]')!;
+    const hitTest = Object.getOwnPropertyDescriptor(document, "elementFromPoint");
+    Object.defineProperty(document, "elementFromPoint", { configurable: true, value: () => row });
+    try {
+      await act(async () => {
+        document.querySelector('[aria-label="Reorder /welcome/routes"]')!.dispatchEvent(
+          new MouseEvent("pointerdown", { button: 0, clientY: 20, bubbles: true }),
+        );
+        window.dispatchEvent(new MouseEvent("pointermove", { clientY: -10 }));
+        window.dispatchEvent(new MouseEvent("pointerup", { clientY: -10 }));
+      });
+    } finally {
+      if (hitTest) Object.defineProperty(document, "elementFromPoint", hitTest);
+      else Reflect.deleteProperty(document, "elementFromPoint");
+    }
+    const reordered = [folders[0], folders[2], folders[1]];
+    expect(Array.from(document.querySelectorAll<HTMLElement>("[data-project-root]"), (item) => item.dataset.projectRoot)).toEqual(reordered);
+    await click('.project-modal button[data-save-shortcut]');
+    await waitFor(() => !document.querySelector(".project-modal"));
+    expect(save).toHaveBeenCalledWith("update_project", expect.objectContaining({ roots: reordered }));
+
+    await click(".project-card");
+    const selector = await waitFor(() => document.querySelector<HTMLSelectElement>('select[aria-label="Current project folder"]'));
+    expect(Array.from(selector.options, (option) => option.value)).toEqual(reordered);
+    expect(selector.value).toBe("/welcome");
+    expect(document.querySelector('[aria-label="Edit README.md"]')).toBe(editor);
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "1", metaKey: true, cancelable: true })));
+    expect(selector.value).toBe("/welcome/routes");
+  });
+
+  it("cycles folders with Cmd+1 in the current Code tab", async () => {
     await act(async () => root.unmount());
     vi.spyOn(bridge, "listProjects").mockResolvedValue([{
       ...bridge.previewProject,
@@ -2626,10 +2675,10 @@ describe("browser sandbox workflows", () => {
     terminalInput.remove();
     await click('[title="Search project (Cmd/Ctrl+Shift+F)"]');
     await key();
-    expect(selector.value).toBe("/welcome/app");
-    expect(document.querySelector(".explorer-tabs button.active")?.textContent).toContain("Files");
-    await key("1", { metaKey: false, ctrlKey: true });
     expect(selector.value).toBe("/welcome");
+    expect(document.querySelector(".explorer-tabs button.active")?.textContent).toContain("Search");
+    await key("1", { metaKey: false, ctrlKey: true });
+    expect(selector.value).toBe("/welcome/app");
   });
 
   it("uses the folder dropdown to scope the file list and follows file-tab selections across roots", async () => {

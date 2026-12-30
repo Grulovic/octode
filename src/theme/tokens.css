@@ -1,11 +1,13 @@
 /* Octode · neutral charcoal UI — runtime design tokens. */
 :root {
   /* surfaces */
-  --oc-bg: #141518;
-  --oc-panel: #1b1c20;
-  --oc-surface: #23252a;
-  --oc-raised: #2b2d33;
-  --oc-selection: #293537;
+  --oc-bg: #0d1015;
+  --oc-panel: #11151b;
+  --oc-content: #14181f;
+  --oc-well: #0f1318;
+  --oc-surface: #1a1f27;
+  --oc-raised: #161b22;
+  --oc-selection: #1e242d;
   --oc-border: #303239;
   --oc-border-subtle: #27292f;
   --oc-border-strong: #42454f;
@@ -96,6 +98,8 @@
 :root[data-theme='light'] {
   --oc-bg: #f1f3f5;
   --oc-panel: #ffffff;
+  --oc-content: var(--oc-panel);
+  --oc-well: var(--oc-panel);
   --oc-surface: #e9edf1;
   --oc-raised: #ffffff;
   --oc-selection: #dcece9;

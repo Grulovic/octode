@@ -25,6 +25,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -89,6 +90,7 @@ import { WorkspaceTerminalContext } from "./WorkspaceTerminal";
 
 export default memo(function CodeWorkspace({
   project,
+  folderOrder,
   visible,
   onError,
   initialSession,
@@ -103,6 +105,7 @@ export default memo(function CodeWorkspace({
   onShowCode,
 }: {
   project: Project;
+  folderOrder: string[];
   breadcrumbHost?: Element | null;
   headerVisible?: boolean;
   onHeaderError?: (error: string) => void;
@@ -212,15 +215,15 @@ export default memo(function CodeWorkspace({
   }, [active, project.roots]);
   const [tab, setTab] = useState<"files" | "git" | "search">("files");
   const handledFilesRequest = useRef(filesRequest);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!filesRequest || handledFilesRequest.current === filesRequest) return;
     handledFilesRequest.current = filesRequest;
-    if (filesRequest.cycleFolder && tab === "files" && !restoring && !gitBusy && !fileBusy && project.roots.length > 1) {
-      const nextRoot = project.roots[(project.roots.indexOf(root) + 1) % project.roots.length];
+    if (filesRequest.cycleFolder && !quickOpen && !restoring && !gitBusy && !fileBusy && folderOrder.length > 1) {
+      const nextRoot = folderOrder[(folderOrder.indexOf(root) + 1) % folderOrder.length];
       setRoot(nextRoot);
       setSelectedEntry({ path: nextRoot, name: filename(nextRoot), directory: true });
     }
-    setTab("files");
+    setQuickOpen(false);
   }, [filesRequest]);
   useEffect(() => {
     setFileMenu(null);
@@ -1076,7 +1079,7 @@ export default memo(function CodeWorkspace({
             setSelectedEntry({ path: event.target.value, name: filename(event.target.value), directory: true });
           }}
         >
-          {project.roots.map((path) => <option key={path} value={path}>{folderBranchLabel(path, rootBranches[path])}</option>)}
+          {folderOrder.map((path) => <option key={path} value={path}>{folderBranchLabel(path, rootBranches[path])}</option>)}
         </CustomSelect>
       </>, breadcrumbHost)}
       <aside

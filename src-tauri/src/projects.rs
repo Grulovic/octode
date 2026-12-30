@@ -1,5 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -193,30 +194,42 @@ impl Store {
     }
 
     pub fn update(&self, id: &str, name: String, roots: Vec<String>) -> Result<Project, String> {
-        let previous = self.get(id)?;
         if name.trim().is_empty() || name.chars().count() > 100 || roots.is_empty() {
             return Err("Use a project name and at least one folder".into());
         }
-        let mut normalized = Vec::new();
-        for root in roots {
-            let path = Path::new(&root).canonicalize().map_err(|e| e.to_string())?;
-            if !path.is_dir() {
-                return Err("Project roots must be folders".into());
+        let mut db = self.0.lock().map_err(|e| e.to_string())?;
+        let transaction = db.transaction().map_err(|e| e.to_string())?;
+        let (previous_roots, color): (String, String) = transaction.query_row(
+            "SELECT p.roots, COALESCE(c.color, '#80cbc4') FROM projects p LEFT JOIN project_colors c ON p.id=c.project_id WHERE p.id=?1",
+            [id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        ).optional().map_err(|e| e.to_string())?.ok_or("Project does not exist")?;
+        let previous_roots: Vec<String> = serde_json::from_str(&previous_roots).map_err(|e| e.to_string())?;
+        let previous_members: HashSet<_> = previous_roots.iter().collect();
+        let roots = if roots.len() == previous_roots.len() && roots.iter().collect::<HashSet<_>>() == previous_members {
+            roots
+        } else {
+            let mut normalized = Vec::new();
+            for root in roots {
+                let path = Path::new(&root).canonicalize().map_err(|e| e.to_string())?;
+                if !path.is_dir() {
+                    return Err("Project roots must be folders".into());
+                }
+                let path = path.to_string_lossy().into_owned();
+                if !normalized.contains(&path) {
+                    normalized.push(path);
+                }
             }
-            let path = path.to_string_lossy().into_owned();
-            if !normalized.contains(&path) {
-                normalized.push(path);
-            }
-        }
+            normalized
+        };
+        let membership_changed = roots.iter().collect::<HashSet<_>>() != previous_members;
         let project = Project {
             id: id.into(),
             name: name.trim().into(),
-            color: previous.color.clone(),
-            roots: normalized,
+            color,
+            roots,
             updated_at: now(),
         };
-        let mut db = self.0.lock().map_err(|e| e.to_string())?;
-        let transaction = db.transaction().map_err(|e| e.to_string())?;
         transaction
             .execute(
                 "UPDATE projects SET name=?2,roots=?3,updated_at=?4 WHERE id=?1",
@@ -228,7 +241,7 @@ impl Store {
                 ],
             )
             .map_err(|e| e.to_string())?;
-        if previous.roots != project.roots {
+        if membership_changed {
             transaction
                 .execute("DELETE FROM workspace_state WHERE project_id=?1", [id])
                 .map_err(|e| e.to_string())?;
@@ -568,10 +581,14 @@ mod tests {
     #[test]
     fn roundtrips_workspace_state_and_rejects_unknown_roots() {
         let store = Store::open(Path::new(":memory:")).unwrap();
+        let directory = std::env::temp_dir();
         let project = store
             .create(
                 "Test".into(),
-                vec![std::env::temp_dir().to_string_lossy().into_owned()],
+                vec![
+                    directory.to_string_lossy().into_owned(),
+                    directory.parent().unwrap().to_string_lossy().into_owned(),
+                ],
             )
             .unwrap();
         assert!(store.load_session(&project.id).unwrap().is_none());
@@ -592,6 +609,9 @@ mod tests {
         session.open_files = vec![format!("{}/pinned.txt", project.roots[0])];
         session.pinned_files = session.open_files.clone();
         store.save_session(&project.id, &session).unwrap();
+        let reversed: Vec<String> = project.roots.iter().rev().cloned().collect();
+        store.update(&project.id, project.name.clone(), reversed.clone()).unwrap();
+        assert_eq!(store.get(&project.id).unwrap().roots, reversed);
         assert_eq!(
             store
                 .load_session(&project.id)

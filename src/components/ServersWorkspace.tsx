@@ -29,12 +29,13 @@ const ServerLogs = lazy(() => import("./ServerLogs"));
 const ServerTerminalPanel = lazy(() => import("./ServerTerminalPanel"));
 export default memo(function ServersWorkspace({
   project,
+  folderOrder = project.roots,
   visible,
   searchTarget,
   onError,
   onDirty,
   onOpenFile,
-}: ToolProps & { onOpenFile?: (path: string, line: number) => void }) {
+}: ToolProps & { folderOrder?: string[]; onOpenFile?: (path: string, line: number) => void }) {
   const {
     document: doc,
     savedDocument = doc,
@@ -413,7 +414,7 @@ export default memo(function ServersWorkspace({
               </Suspense>
             );
           })}
-          {tab === "logs" && <Suspense fallback={<div className="loading">Preparing logs…</div>}><ServerLogs key={current.id} connection={current} session={session} projectId={project.id} roots={project.roots} onOpenFile={onOpenFile} patch={patch} onError={onError}/></Suspense>}
+          {tab === "logs" && <Suspense fallback={<div className="loading">Preparing logs…</div>}><ServerLogs key={current.id} connection={current} session={session} projectId={project.id} roots={folderOrder} onOpenFile={onOpenFile} patch={patch} onError={onError}/></Suspense>}
           {tab === "files" && (
             <div className="service-content">
               <div className="sftp-toolbar">

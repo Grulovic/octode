@@ -1,10 +1,12 @@
 // Neutral app UI palette. Keep values aligned with tokens.css.
 export const colors = {
-  "bg": "#141518",
-  "panel": "#1b1c20",
-  "surface": "#23252a",
-  "raised": "#2b2d33",
-  "selection": "#293537",
+  "bg": "#0d1015",
+  "panel": "#11151b",
+  "content": "#14181f",
+  "well": "#0f1318",
+  "surface": "#1a1f27",
+  "raised": "#161b22",
+  "selection": "#1e242d",
   "border": "#303239",
   "borderSubtle": "#27292f",
   "borderStrong": "#42454f",
@@ -45,7 +47,6 @@ export const monoFont = '"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monos
 // Share neutral surfaces with the app while retaining Deep Ocean text colors.
 export const deepOceanColors = {
   ...colors,
-  selection: "#34373f",
   text: "#c6ccd3",
   textStrong: "#e3e7ea",
   muted: "#8d9aa3",
@@ -55,7 +56,7 @@ export const deepOceanColors = {
 
 // Light surfaces and syntax retain the same neutral/teal visual language.
 export const lightColors = {
-  bg: "#f1f3f5", panel: "#ffffff", surface: "#e9edf1", raised: "#ffffff",
+  bg: "#f1f3f5", panel: "#ffffff", content: "#ffffff", well: "#ffffff", surface: "#e9edf1", raised: "#ffffff",
   selection: "#dcece9", border: "#d4d9e0", borderSubtle: "#e5e8ed", borderStrong: "#b9c1cc",
   text: "#354052", textStrong: "#172132", muted: "#5e6a7c", faint: "#697588", disabled: "#8792a2",
   accent: "#246e68", accentInk: "#131518", accentTint: "rgba(36,110,104,0.10)",

@@ -50,7 +50,7 @@
   padding: 5px;
   border: 1px solid var(--oc-border-strong);
   border-radius: 8px;
-  background: var(--oc-panel);
+  background: var(--oc-raised);
   color: var(--oc-text);
   box-shadow: 0 12px 36px #0008;
 }

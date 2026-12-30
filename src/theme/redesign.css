@@ -57,7 +57,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .rail-unsaved-dot { width: 6px; height: 6px; background: var(--oc-unsaved); }
 .app-shell .statusbar { height: var(--oc-statusbar-h); min-height: var(--oc-statusbar-h); padding: 0 var(--oc-space-5); background: var(--oc-bg); font: var(--oc-text-meta); color: var(--oc-muted); }
 .section-status { margin-left: var(--oc-space-5); padding-left: var(--oc-space-5); border-left: 1px solid var(--oc-border-strong); }
-.app-shell .main-home, .app-shell .service-main { background: var(--oc-panel); }
+.app-shell .main-home, .app-shell .service-main { background: var(--oc-content); }
 .app-shell .dashboard { width: min(920px, 100%); padding: 40px 32px; }
 .app-shell .section-label { font: var(--oc-text-title); color: var(--oc-text-strong); }
 .app-shell .section-toolbar { margin-bottom: var(--oc-space-7); }
@@ -212,10 +212,10 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .file-actions svg { width: 13px; height: 13px; }
 .app-shell .tree-row { height: var(--oc-row-tree); min-height: var(--oc-row-tree); padding-top: 0; padding-bottom: 0; font-size: 12px; }
 .app-shell .tree-row.selected, .app-shell .tree-row.active { background: var(--oc-selection); }
-.app-shell .editor-section, .app-shell .editor-surface { background: var(--oc-panel); }
+.app-shell :is(.editor-section, .editor-surface, .editor-status) { background: var(--oc-content); }
 .app-shell .editor-tabs { min-height: var(--code-tabs-height); height: var(--code-tabs-height); background: var(--oc-bg); }
 .app-shell .document-tab { height: 100%; font-size: 12px; border-top: 2px solid transparent; }
-.app-shell .document-tab.active { border-top-color: var(--oc-accent); background: var(--oc-panel); }
+.app-shell .document-tab.active { border-top-color: var(--oc-accent); background: var(--oc-content); }
 .app-shell .editor-breadcrumb { height: 28px; min-height: 28px; background: var(--oc-panel); font-size: 11px; color: var(--oc-muted); }
 .app-shell .editor-status { height: 22px; min-height: 22px; font: var(--oc-text-meta); }
 .app-shell .git-tools { padding: var(--oc-space-5); font-size: 12px; }
@@ -465,6 +465,10 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .project-modal .root-list { display: flex; flex-direction: column; gap: 6px; }
 .app-shell .project-modal .root-list:empty { display: none; }
 .app-shell .project-modal .root-list > div { padding: 8px 6px 8px 10px; background: var(--oc-surface); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); }
+.app-shell .project-modal .root-list > div[data-drop-edge="before"] { box-shadow: 0 -2px var(--oc-accent); }
+.app-shell .project-modal .root-list > div[data-drop-edge="after"] { box-shadow: 0 2px var(--oc-accent); }
+.app-shell .project-modal .project-root-grip { display: grid; place-items: center; flex: 0 0 24px; height: 26px; padding: 0; cursor: grab; touch-action: none; }
+.app-shell .project-modal .project-root-grip:active { cursor: grabbing; }
 .app-shell .project-modal .root-list strong { display: block; font: 500 12px/16px var(--oc-font-mono); color: var(--oc-text-strong); }
 .app-shell .project-modal .root-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--oc-text-meta); color: var(--oc-faint); }
 .app-shell :is(.project-modal,.settings-modal) .modal-footer { margin: 0; padding: 12px 20px; gap: 8px; border-top-color: var(--oc-border-strong); background: transparent; }
@@ -680,3 +684,17 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .project-custom-color > svg { pointer-events:none; color:#131518; }
 .app-shell .project-custom-color input[type=color] { position:absolute; inset:0; width:100%; height:100%; min-height:0; padding:0; opacity:0; cursor:pointer; }
 .app-shell .project-custom-color:is(:focus-within,[data-selected=true]) { outline:2px solid var(--project-color,var(--oc-accent)); outline-offset:3px; }
+
+/* Workspace surfaces whose dark and light layouts use different background roles. */
+:root:not([data-theme='light']) .app-shell :is(.explorer, .service-sidebar, .service-toolbar, .editor-tabs, .notes-sidebar, .vault-sidebar, .settings-sidebar) {
+  background: var(--oc-panel);
+}
+:root:not([data-theme='light']) .app-shell :is(.notes-main, .vault-main, .settings-workspace, .preview-editor textarea) {
+  background: var(--oc-content);
+}
+:root:not([data-theme='light']) .app-shell :is(.stickies-workspace, .server-log-output, .response-panel, .syntax-code) {
+  background: var(--oc-well);
+}
+:root:not([data-theme='light']) .app-shell :is(.database-json-drawer, .server-log-discovery, .stickies-tags-dialog) {
+  background: var(--oc-raised);
+}
