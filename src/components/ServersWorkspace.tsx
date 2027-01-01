@@ -199,14 +199,10 @@ export default memo(function ServersWorkspace({
     delete sessionsRef.current[selected];
     setSessions(sessionsRef.current);
     transfers.cancelSession(session);
-    await callTool("ssh_close", { id: session });
-    setSessions((previous) => {
-      const next = { ...previous };
-      delete next[selected];
-      return next;
-    });
-    setTab("settings");
+    selectFile(null);
     setEntries([]);
+    if (tab === "files") setChoosing(true);
+    await callTool("ssh_close", { id: session });
   };
   listingRef.current = () =>
     session && tab === "files" ? list(path) : Promise.resolve();

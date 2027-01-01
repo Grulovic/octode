@@ -44,6 +44,17 @@ it("does not read logs on mount, discovers candidates, and adds only checked sou
   expect(patch.mock.calls[0][0].logSources).toHaveLength(2);
   expect(native.call).toHaveBeenCalledTimes(1);
 });
+it("replaces the server list with checked paths and retains existing names and IDs", async () => {
+  const current = connection();
+  const [existing] = current.logSources!;
+  current.logSources!.push({ id: "old", name: "Old", path: "/old.log" });
+  const added = { id: "new", name: "Worker", path: "/worker.log" };
+  native.call.mockResolvedValue({ sources: [{ ...existing, id: "scan", name: "Scan result" }, added], warnings: [] });
+  await act(async () => root.render(<Harness initial={current}/>));
+  await click("Discover logs");
+  await click("Replace all with selected");
+  expect(patch).toHaveBeenCalledWith({ logSources: [existing, added] });
+});
 it("starts only on Watch, polls with a cursor, and stops reading on Stop", async () => {
   const cursor = { path: "/app/storage/logs/laravel.log", offset: 12, anchor: [] };
   native.call.mockResolvedValue({ cursor, bytes: [...new TextEncoder().encode("[date] ERROR failed\n#0 /app/a.php(42)\n")], reset: false, skipped: false });

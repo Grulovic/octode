@@ -98,10 +98,22 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
     try {
       const result = await callTool("ssh_log_discover", { id: session, root: connection.logRoot ?? "" });
       if (!alive.current) return;
-      const fresh = result.sources.filter(s => !sources.some(existing => existing.path === s.path));
-      setDiscovery({ ...result, sources: fresh }); setChecked(new Set(fresh.map(s => s.id)));
+      const listed = new Map(sources.map(item => [item.path, item]));
+      const candidates = result.sources.map(item => listed.get(item.path) ?? item);
+      setDiscovery({ ...result, sources: candidates });
+      setChecked(new Set(candidates.map(item => item.id)));
     } catch (reason) { if (alive.current) setError(String(reason)); }
     finally { if (alive.current) setScanning(false); }
+  };
+  const selectedCandidates = discovery?.sources.filter(item => checked.has(item.id)) ?? [];
+  const listedPaths = new Set(sources.map(item => item.path));
+  const additions = selectedCandidates.filter(item => !listedPaths.has(item.path));
+  const applyDiscovery = (replace: boolean) => {
+    const next = replace ? selectedCandidates : [...sources, ...additions];
+    patch({ logSources: next });
+    if (!next.some(item => item.id === selected)) choose(next[0]?.id ?? "");
+    if (replace) setEditor(null);
+    setDiscovery(null);
   };
   const saveSource = () => {
     if (!editor?.name.trim() || !editor.path.trim()) { setError("Enter a source name and remote path."); return; }
@@ -171,16 +183,20 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
     </div>
     {discovery && <dialog ref={dialog} className="server-log-discovery code-review-modal" onCancel={() => setDiscovery(null)}>
       <header><strong>Discovered log sources</strong><button aria-label="Close log discovery" onClick={() => setDiscovery(null)}><X size={17}/></button></header>
-      <div className="server-log-discovery-body"><p className="service-hint">Select sources to add. Already listed paths are excluded. Files may require additional read permissions.</p>
+      <div className="server-log-discovery-body"><p className="service-hint">Add new paths or replace this server’s entire source list with the checked paths. Save to keep your changes.</p>
         {discovery.warnings.map(w => <p key={w} className="service-hint">{w}</p>)}
-        {!discovery.sources.length && <p>No new logs found. Try setting the remote project folder, or add a path manually. Missing or inaccessible common folders are skipped.</p>}
+        {!discovery.sources.length && <p>No logs found. Try setting the remote project folder, or add a path manually. Missing or inaccessible common folders are skipped.</p>}
         {discovery.sources.length > 0 && <div className="server-log-discovery-selection">
           <button className="secondary-button" disabled={checked.size === discovery.sources.length} onClick={() => setChecked(new Set(discovery.sources.map(source => source.id)))}>Select all</button>
           <button className="secondary-button" disabled={!checked.size} onClick={() => setChecked(new Set())}>Deselect all</button>
           <span className="service-hint">{checked.size} of {discovery.sources.length} selected</span>
         </div>}
         {discovery.sources.map(s => <label className="server-log-candidate" key={s.id}><input type="checkbox" checked={checked.has(s.id)} onChange={e => setChecked(previous => { const next = new Set(previous); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })}/><span>{s.name}<small>{s.path}</small></span></label>)}
-      </div><footer><button className="secondary-button" onClick={() => setDiscovery(null)}>Cancel</button><button className="primary-button" disabled={!checked.size} onClick={() => { const added = discovery.sources.filter(s => checked.has(s.id)); patch({ logSources: [...sources, ...added] }); if (!selected && added[0]) select(added[0].id); setDiscovery(null); }}>Add selected ({checked.size})</button></footer>
+      </div><footer>
+        <button className="secondary-button" onClick={() => setDiscovery(null)}>Cancel</button>
+        <button className="secondary-button" disabled={!checked.size} onClick={() => applyDiscovery(true)}>Replace all with selected</button>
+        <button className="primary-button" disabled={!additions.length} onClick={() => applyDiscovery(false)}>Add selected ({additions.length})</button>
+      </footer>
     </dialog>}
   </div>;
 }

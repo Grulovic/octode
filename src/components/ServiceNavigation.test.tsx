@@ -254,6 +254,22 @@ it("opens Logs on the explicitly chosen server and duplicates only connection se
   expect(document.querySelector<HTMLInputElement>('[aria-label="Log discovery project folder"]')?.value).toBe("");
 });
 
+it.each(["Logs", "SFTP"])("keeps %s selected after disconnecting", async section => {
+  harness.document = { version: 1, connections: [{ ...serverConnection(), name: "Fixture", host: "fixture.invalid" }] };
+  harness.native.mockImplementation(async command => {
+    if (command === "ssh_connect") return "fixture-session";
+    if (command === "sftp_list") return { path: "/", entries: [] };
+  });
+  await act(async () => root.render(<ServersWorkspace {...props}/>));
+  await click(section);
+  await act(async () => document.querySelector<HTMLButtonElement>(".server-picker button")!.click());
+  if (section === "Logs") await click("Connect");
+  await click("Disconnect");
+  expect(harness.native).toHaveBeenCalledWith("ssh_close", { id: "fixture-session" });
+  expect(document.querySelector('.server-tabs [aria-pressed="true"]')?.textContent).toBe(section);
+  if (section === "SFTP") expect(document.querySelector(".server-picker button")).toBeTruthy();
+});
+
 it.each(["Terminals", "SFTP"])("shows the chosen host while %s connects", async (section) => {
   harness.document = { version: 1, connections: [{ ...serverConnection(), id: "qa", name: "QA host", host: "qa.invalid", port: 2222 }] };
   let fail!: (reason: Error) => void;
