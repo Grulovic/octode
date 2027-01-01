@@ -611,6 +611,12 @@
     },
     "result": "Result<ssh::Directory, String>"
   },
+  "sftp_local_directory": {
+    "arguments": {
+      "path": "String"
+    },
+    "result": "Result<Vec<files::LocalFileDetails>, String>"
+  },
   "sftp_mutate": {
     "arguments": {
       "id": "String",

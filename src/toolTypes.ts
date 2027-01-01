@@ -80,6 +80,7 @@ export interface ServerDocument {
   connections: ServerConnection[];
 }
 export interface RemoteEntry {
+  mode?: number | null;
   name: string;
   path: string;
   directory: boolean;

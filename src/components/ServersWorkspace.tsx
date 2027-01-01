@@ -1,3 +1,5 @@
+import SftpTable from "./SftpTable";
+import SftpLocalFiles from "./SftpLocalFiles";
 import CredentialPicker from "./CredentialPicker";
 import { callTool } from "../lib/nativeCommands";
 import { useLatestRequest } from "../hooks/useLatestRequest";
@@ -12,7 +14,7 @@ import type { SearchEntry } from "../lib/searchEverywhere";
 import { useToolView } from "../hooks/useToolView";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUp, Download, Upload } from "lucide-react";
-import { Server, Copy, Folder, Plus, RefreshCw, Trash2 } from "./DesignIcons";
+import { Server, Copy, Plus, RefreshCw, Trash2 } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import { serverDocument, serverConnection } from "../lib/toolDefaults";
 import type { RemoteEntry, ServerConnection } from "../toolTypes";
@@ -26,7 +28,7 @@ import {
 } from "./ToolLayout";
 import { useTransfers } from "../hooks/useTransfers";
 const ServerLogs = lazy(() => import("./ServerLogs"));
-const ServerTerminalPanel = lazy(() => import("./ServerTerminalPanel"));
+import ServerTerminalPanel from "./ServerTerminalPanel";
 export default memo(function ServersWorkspace({
   project,
   folderOrder = project.roots,
@@ -62,6 +64,16 @@ export default memo(function ServersWorkspace({
   useEffect(() => registerMcpState(`servers:${project.id}`, () => ({ sessions: sessionsRef.current })), [project.id]);
   const alive = useRef(true);
   const [tab, setTab] = useState("settings");
+  const [choosing, setChoosing] = useState(true);
+  const [localFile, setLocalFile] = useState("");
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!visible) opened.current = false;
+    if (!visible || loading || opened.current) return;
+    opened.current = true;
+    setTab(savedDocument.connections.length ? "terminal" : "settings");
+    setChoosing(true);
+  }, [visible, loading, savedDocument.connections.length]);
   const handledSearch = useRef<SearchEntry | undefined>(undefined);
   useEffect(() => {
     if (
@@ -78,6 +90,7 @@ export default memo(function ServersWorkspace({
   const directoryReads = useLatestRequest();
   const selectedRef = useRef(selected); selectedRef.current = selected;
   const [path, setPath] = useState(".");
+  const [pathInput, setPathInput] = useState(".");
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [file, selectFile] = useState<RemoteEntry | null>(null);
   const [newName, setNewName] = useState("");
@@ -140,33 +153,45 @@ export default memo(function ServersWorkspace({
   };
   const actions = useAsyncAction({ onBusy: setBusy, lock: working });
   const task = (job: () => Promise<void>) => actions.run(job, { start: () => setMessage(""), error: error => onError(String(error)) });
-  const list = async (location: string, sessionId = session) => {
+  const list = async (location: string, sessionId = session, connectionId = selected) => {
     if (!sessionId) return;
-    const connectionId = selected, isLatest = directoryReads.begin();
+    const isLatest = directoryReads.begin();
     const isCurrent = () => isLatest() && selectedRef.current === connectionId && sessionsRef.current[connectionId] === sessionId;
     try {
       const value = await callTool("sftp_list", { id: sessionId, path: location });
       if (!isCurrent()) return;
       setPath(value.path);
+      setPathInput(value.path);
       setEntries([...value.entries].sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)));
       selectFile(null);
     } catch (error) { if (isCurrent()) throw error; }
   };
-  const connect = (destination = "terminal") =>
+  const [connecting, setConnecting] = useState<{ name: string; address: string; stage: string } | null>(null);
+  const connect = (destination = "terminal", connection = current) =>
     task(async () => {
-      if (!current) return;
-      const value = await callTool("ssh_connect", {
-        projectId: project.id,
-        connection: current,
-      });
-      if (!alive.current) {
-        void callTool("ssh_close", { id: value });
-        return;
+      if (!connection) return;
+      const host = { name: connection.name, address: connection.host + ":" + connection.port };
+      setConnecting({ ...host, stage: "Connecting over SSH…" });
+      try {
+        const value = sessionsRef.current[connection.id] ?? await callTool("ssh_connect", {
+          projectId: project.id,
+          connection,
+        });
+        if (!alive.current) {
+          void callTool("ssh_close", { id: value });
+          return;
+        }
+        sessionsRef.current = { ...sessionsRef.current, [connection.id]: value };
+        setSessions(sessionsRef.current);
+        if (destination !== "terminal") setTab(destination);
+        setChoosing(false);
+        if (destination === "files") {
+          setConnecting({ ...host, stage: "Opening remote folder…" });
+          await list(".", value, connection.id);
+        }
+      } finally {
+        if (alive.current) setConnecting(null);
       }
-      sessionsRef.current = { ...sessionsRef.current, [current.id]: value };
-      setSessions(sessionsRef.current);
-      setTab(destination);
-      if (destination === "files") await list(path, value);
     });
   const disconnect = async () => {
     if (!session) return;
@@ -191,7 +216,7 @@ export default memo(function ServersWorkspace({
       let local: string | null = null;
       let remote = "";
       if (upload) {
-        local = await chooseLocalFile("Choose a file to upload");
+        local = localFile || await chooseLocalFile("Choose a file to upload");
         if (!local) return;
         remote = `${path.replace(/\/$/, "")}/${local.split(/[\\/]/).pop()}`;
         if (
@@ -214,6 +239,9 @@ export default memo(function ServersWorkspace({
   const duplicate = () => {
     if (!current || busy) return;
     const copy = structuredClone(current);
+    delete copy.logSources;
+    delete copy.logRoot;
+    delete copy.logLocalRoot;
     copy.id = crypto.randomUUID();
     copy.name = `${current.name} copy`;
     if (copy.credentialDraft) copy.credentialDraft.id = crypto.randomUUID();
@@ -245,11 +273,47 @@ export default memo(function ServersWorkspace({
       select("");
       setTab("settings");
     });
+  function openHost(item: ServerConnection) {
+    select(item.id);
+    selectedRef.current = item.id;
+    setEntries([]);
+    selectFile(null);
+    setNewName("");
+    setPath(".");
+    setPathInput(".");
+    if (tab === "logs") setChoosing(false);
+    else void connect(tab, item);
+  }
+  const emptyServers = <EmptyTool icon={<Server size={24}/>} title="Your servers, close by"
+    actions={<button className="primary-button" disabled={busy} onClick={add}><Plus size={15}/>New connection</button>}>
+    Add an SSH connection to open a terminal or transfer files.
+  </EmptyTool>;
+  const renderPicker = (choose: (item: ServerConnection) => void) => !savedDocument.connections.length ? emptyServers : (
+    <section className="server-picker" aria-label="Choose a server">
+      <h3>Choose a server</h3>
+      <div className="server-picker-list">
+        {savedDocument.connections.map(item => (
+          <button key={item.id} className="service-list-item" disabled={busy} onClick={() => choose(item)}>
+            <span className="server-picker-icon"><Server size={16}/></span>
+            <strong title={item.name}>{item.name}</strong>
+            <code title={item.host}>{item.host}{item.host && item.port !== 22 ? `:${item.port}` : ""}</code>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
   return (
     <ToolLayout
       title="Servers"
       toolbarActions={
-        <button
+        <><nav className="service-tabs server-tabs" aria-label="Servers sections">
+          {Object.entries({ terminal: "Terminals", files: "SFTP", logs: "Logs", settings: "Server Settings" }).map(([value, label]) =>
+            <button key={value} aria-label={label} aria-pressed={tab === value} disabled={busy} className={tab === value ? "active" : ""} onClick={() => {
+              setTab(value);
+              setChoosing(true);
+              setLocalFile("");
+            }}>{label}</button>)}
+        </nav>{tab === "settings" && <button
           type="button"
           className="secondary-button"
           title="New server"
@@ -258,10 +322,10 @@ export default memo(function ServersWorkspace({
         >
           <Plus size={15} />
           New connection
-        </button>
+        </button>}</>
       }
       {...{ loading, dirty, saving, save, saveError, changes }}
-      sidebar={
+      sidebar={tab === "files" ? <SftpLocalFiles selected={localFile} select={setLocalFile}/> : tab !== "settings" ? null :
         <>
           {doc.connections.map((item) => (
             <div
@@ -270,6 +334,7 @@ export default memo(function ServersWorkspace({
             >
               <button
                 className={`service-list-item ${selected === item.id ? "selected" : ""}`}
+                disabled={busy}
                 onClick={() => {
                   select(item.id);
                   setTab("settings");
@@ -294,26 +359,26 @@ export default memo(function ServersWorkspace({
         </>
       }
     >
-      {!current ? (
-        <>
-          <EmptyTool icon={<Server size={24} />} title="Your servers, close by">
-            Add an SSH connection to open a terminal or transfer files.
-            Host fingerprints are checked automatically when connecting.
-          </EmptyTool>
-        </>
+      {tab === "terminal" ? null : connecting ? <div className="service-empty server-connecting" role="status">
+        <span className="empty-state-icon"><Server size={24}/></span><h2>{connecting.name}</h2>
+        <p>{connecting.address}</p><progress aria-label={connecting.stage}/><p>{connecting.stage}</p>
+      </div> : tab !== "settings" && (choosing || !current) ? renderPicker(openHost) : !current ? (
+        emptyServers
       ) : (
         <>
-          <div className="service-content connection-header">
+          <div className={tab === "files" ? "sftp-host-header connection-header" : "service-content connection-header"}>
             <div>
               <div className="connection-title">
                 <h2>{current.name}</h2>
               </div>
-              <p className="service-hint">
+              {tab !== "files" && <p className="service-hint">
                 {recovery.includes(selected) ? "Reconnecting…" : session ? "SSH connected" : "Not connected"} · Changes require
                 Save
-              </p>
+              </p>}
             </div>
-            <div className="connection-header-buttons">                <button
+            <div className={tab === "settings" ? "connection-header-buttons" : "connection-header-buttons server-session-actions"}>{tab !== "settings" && <button disabled={busy} onClick={() => setChoosing(true)}>Choose server</button>}
+              {tab === "settings" && <>
+                <button
                   title="Duplicate server"
                   aria-label={`Duplicate server ${current.name}`}
                   disabled={busy}
@@ -330,35 +395,17 @@ export default memo(function ServersWorkspace({
                   <Trash2 size={18} />
                 </button>
 
+              </>}
               <button
                 className="primary-button"
                 disabled={busy}
                 onClick={() =>
-                  session ? void task(disconnect) : void connect()
+                  session ? void task(disconnect) : void connect(tab)
                 }
               >
                 {busy ? "Working…" : session ? "Disconnect" : "Connect"}
               </button>
             </div>
-          </div>
-          <div className="service-tabs server-tabs">
-            {["settings", "terminal", "files", "logs"].map((value) => (
-              <button
-                key={value}
-                className={tab === value ? "active" : ""}
-                disabled={busy}
-                onClick={() => {
-                  if (value !== "settings" && value !== "logs" && !session) {
-                    void connect(value);
-                    return;
-                  }
-                  setTab(value);
-                  if (value === "files") void task(() => list(path));
-                }}
-              >
-                {value === "files" ? "SFTP files" : value}
-              </button>
-            ))}
           </div>
           <div className="service-content" hidden={tab !== "settings"}>
             <fieldset
@@ -401,22 +448,9 @@ export default memo(function ServersWorkspace({
             <p className="service-hint server-fingerprint-hint">Host fingerprints are recorded automatically on first connection and verified on every reconnect.</p>
 
           </div>
-          {Object.entries(sessions).map(([connectionId, sessionId]) => {
-            const selectedTerminal = tab === "terminal" && selected === connectionId;
-            return (
-              <Suspense key={connectionId} fallback={selectedTerminal ? <div className="loading">Preparing terminal…</div> : null}>
-                <ServerTerminalPanel
-                  session={sessionId}
-                  selected={selectedTerminal}
-                  visible={visible && selectedTerminal}
-                  onError={onError}
-                />
-              </Suspense>
-            );
-          })}
           {tab === "logs" && <Suspense fallback={<div className="loading">Preparing logs…</div>}><ServerLogs key={current.id} connection={current} session={session} projectId={project.id} roots={folderOrder} onOpenFile={onOpenFile} patch={patch} onError={onError}/></Suspense>}
           {tab === "files" && (
-            <div className="service-content">
+            <div className="sftp-remote">
               <div className="sftp-toolbar">
                 <button
                   title="Parent folder"
@@ -427,10 +461,10 @@ export default memo(function ServersWorkspace({
                 </button>
                 <input
                   aria-label="Remote folder"
-                  value={path}
-                  onChange={(e) => setPath(e.target.value)}
+                  value={pathInput}
+                  onChange={(e) => setPathInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") void task(() => list(path));
+                    if (e.key === "Enter") void task(() => list(pathInput));
                   }}
                 />
                 <button
@@ -439,23 +473,6 @@ export default memo(function ServersWorkspace({
                   onClick={() => void task(() => list(path))}
                 >
                   <RefreshCw size={15} />
-                </button>
-                <button disabled={busy || !file || file.directory} onClick={() => {
-                  if (!file || file.directory) return;
-                  const existing = current.logSources?.find(source => source.path === file.path);
-                  if (!existing) patch({ logSources: [...(current.logSources ?? []), { id: crypto.randomUUID(), name: file.name, path: file.path }] });
-                  setTab("logs");
-                }}>Add to Logs</button>
-                <button disabled={busy} onClick={() => void transfer(true)}>
-                  <Upload size={14} />
-                  Upload
-                </button>
-                <button
-                  disabled={busy || !file || file.directory}
-                  onClick={() => void transfer(false)}
-                >
-                  <Download size={14} />
-                  Download
                 </button>
               </div>
               {message && <p role="status">{message}</p>}
@@ -489,46 +506,28 @@ export default memo(function ServersWorkspace({
                   ))}
                 </section>
               )}
-              <div className="data-grid">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Size</th>
-                      <th>Modified</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {entries.map((entry) => (
-                      <tr
-                        key={entry.path}
-                        className={file?.path === entry.path ? "selected" : ""}
-                        onClick={() => selectFile(entry)}
-                        onDoubleClick={() => {
-                          if (entry.directory)
-                            void task(() => list(entry.path));
-                        }}
-                      >
-                        <td>
-                          {entry.directory && <Folder size={13} />} {entry.name}
-                        </td>
-                        <td>
-                          {entry.directory ? "—" : entry.size.toLocaleString()}
-                        </td>
-                        <td>
-                          {entry.modified
-                            ? new Date(entry.modified * 1000).toLocaleString()
-                            : "—"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <SftpTable label="Remote files" entries={entries} selected={file?.path} select={selectFile}
+                open={entry => void task(() => list(entry.path))}/>
+              <details className="sftp-file-actions"><summary>File actions</summary>
+              <div className="sftp-toolbar">
+                <button disabled={busy || !file || file.directory} onClick={() => {
+                  if (!file || file.directory) return;
+                  const existing = current.logSources?.find(source => source.path === file.path);
+                  if (!existing) patch({ logSources: [...(current.logSources ?? []), { id: crypto.randomUUID(), name: file.name, path: file.path }] });
+                  setTab("logs");
+                }}>Add to Logs</button>
+                <button disabled={busy} onClick={() => void transfer(true)}>
+                  <Upload size={14} />
+                  Upload
+                </button>
+                <button
+                  disabled={busy || !file || file.directory}
+                  onClick={() => void transfer(false)}
+                >
+                  <Download size={14} />
+                  Download
+                </button>
               </div>
-              <p className="service-hint">
-                Double-click folders to open them. Transfers run only when you
-                choose Upload or Download.
-              </p>
               <div className="sftp-toolbar">
                 <input
                   aria-label="New remote name"
@@ -594,11 +593,17 @@ export default memo(function ServersWorkspace({
                 >
                   Delete selected
                 </button>
-              </div>
+              </div></details>
             </div>
           )}
         </>
       )}
+      <Suspense fallback={tab === "terminal" ? <div className="loading">Preparing terminals…</div> : null}>
+        <ServerTerminalPanel sessions={sessions} selected={tab === "terminal"} visible={visible && tab === "terminal"}
+          onError={onError} connect={async host => { await connect("terminal", host); return !!sessionsRef.current[host.id]; }}
+          pendingHost={connecting && tab === "terminal" ? connecting : null}
+          picker={renderPicker} />
+      </Suspense>
     </ToolLayout>
   );
 });

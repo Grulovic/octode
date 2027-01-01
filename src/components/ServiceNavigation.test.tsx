@@ -224,6 +224,53 @@ it("keeps the visible grid while sorting and replaces rows only after success", 
   expect(document.querySelector(".data-grid")).toBeNull();
 });
 
+it("opens Logs on the explicitly chosen server and duplicates only connection settings", async () => {
+  const servers = ["Web", "Worker"].map(name => ({
+    ...serverConnection(), name, host: name.toLowerCase() + ".invalid",
+    logRoot: "/" + name, logSources: [{ id: "errors", name: name + " errors", path: "/" + name + ".log" }],
+  }));
+  harness.document = { version: 1, connections: servers };
+  await act(async () => root.render(<ServersWorkspace {...props}/>));
+  const choose = async (name: string) => act(async () => {
+    const rows = [...document.querySelectorAll<HTMLButtonElement>(".server-picker button")];
+    rows.find(row => row.textContent?.startsWith(name))!.click();
+    await import("./ServerLogs");
+  });
+  await click("Logs");
+  await choose("Web");
+  expect(document.querySelector(".server-log-sources")?.textContent).toContain("/Web.log");
+  await click("Server Settings");
+  await click("Logs");
+  expect(document.querySelector(".server-log-sources")).toBeNull();
+  await choose("Worker");
+  const sources = document.querySelector(".server-log-sources")?.textContent;
+  expect(sources).toContain("/Worker.log");
+  expect(sources).not.toContain("/Web.log");
+  await click("Server Settings");
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Duplicate server Worker"]')!.click());
+  await click("Logs");
+  await choose("Worker copy");
+  expect(document.querySelectorAll(".server-log-source-row")).toHaveLength(0);
+  expect(document.querySelector<HTMLInputElement>('[aria-label="Log discovery project folder"]')?.value).toBe("");
+});
+
+it.each(["Terminals", "SFTP"])("shows the chosen host while %s connects", async (section) => {
+  harness.document = { version: 1, connections: [{ ...serverConnection(), id: "qa", name: "QA host", host: "qa.invalid", port: 2222 }] };
+  let fail!: (reason: Error) => void;
+  harness.native.mockImplementation(async command => {
+    if (command === "ssh_connect") return new Promise((_, reject) => { fail = reject; });
+  });
+  await act(async () => root.render(<ServersWorkspace {...props}/>));
+  await click(section);
+  await act(async () => document.querySelector<HTMLButtonElement>(".server-picker button")!.click());
+  const status = document.querySelector(".server-connecting");
+  expect(status?.textContent).toContain("QA host");
+  expect(status?.textContent).toContain("qa.invalid:2222");
+  await act(async () => fail(new Error("Connection refused")));
+  expect(document.querySelector(".server-connecting")).toBeNull();
+  expect(document.querySelector(".server-picker button")).toBeTruthy();
+});
+
 it("connects directly into SFTP with the newly returned session, then reuses it for Terminal", async () => {
   harness.document = {
     version: 1,
@@ -235,11 +282,13 @@ it("connects directly into SFTP with the newly returned session, then reuses it 
     if (command === "sftp_list") return { path: "/home/test", entries: [] };
   });
   await act(async () => root.render(<ServersWorkspace {...props} />));
+  expect(document.querySelector(".server-picker")).toBeTruthy();
+  await click("SFTP");
+  expect(harness.native).not.toHaveBeenCalledWith("ssh_connect", expect.anything());
   const server =
     document.querySelector<HTMLButtonElement>(".service-list-item")!;
   expect(server.textContent).toContain("Test server");
   await act(async () => server.click());
-  await click("SFTP files");
   expect(harness.native).toHaveBeenCalledWith("sftp_list", {
     id: "new-ssh-session",
     path: ".",
@@ -248,7 +297,8 @@ it("connects directly into SFTP with the newly returned session, then reuses it 
     (document.querySelector('[aria-label="Remote folder"]') as HTMLInputElement)
       .value,
   ).toBe("/home/test");
-  await click("terminal");
+  await click("Terminals");
+  await act(async () => document.querySelector<HTMLButtonElement>(".server-picker button")!.click());
   expect(
     harness.native.mock.calls.filter(([command]) => command === "ssh_connect"),
   ).toHaveLength(1);
@@ -273,51 +323,41 @@ it("keeps independent server terminals alive across navigation and only restarts
   const labeled = (label: string) => act(async () =>
     document.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!.click(),
   );
-  const shells = () => [...document.querySelectorAll(".remote-terminal-container")];
-  const activeShell = () => document.querySelector(".server-terminal-panel:not([hidden]) .remote-terminal-container:not([hidden])");
+  const shells = () => [...document.querySelectorAll(".terminal-card .local-terminal-session")];
+  const activeShell = () => document.querySelector(".server-terminal-panel:not([hidden]) .terminal-card.selected .local-terminal-session");
   try {
     await act(async () => root.render(<ServersWorkspace {...props} />));
     await selectServer("Test server");
-    await click("terminal");
     await act(async () => { await import("./ServerTerminalPanel"); });
     expect(activeShell()?.textContent).toContain("Terminal session-ssh");
     await labeled("New server terminal");
-
     const [first, second] = shells();
-    expect(first.hasAttribute("hidden")).toBe(true);
     expect(activeShell()).toBe(second);
-    expect(harness.native.mock.calls.filter(([command]) => command === "ssh_connect")).toHaveLength(1);
-
-    await click("SFTP files");
-    expect(activeShell()).toBeNull();
+    expect(first.closest<HTMLElement>(".terminal-card")?.style.display).not.toBe("none");
+    expect(second.textContent).toContain("Choose a server");
+    expect(harness.native.mock.calls.filter(([cmd]) => cmd === "ssh_connect")).toHaveLength(1);
     await selectServer("Other server");
-    await click("terminal");
-    expect(activeShell()?.textContent).toContain("Terminal session-other");
+    expect(second.textContent).toContain("Terminal session-other");
+    expect(first.textContent).toContain("Terminal session-ssh");
+    await click("SFTP");
+    expect(activeShell()).toBeNull();
     await selectServer("Test server");
-    await click("terminal");
+    expect(harness.native).toHaveBeenCalledWith("sftp_list", { id: "session-ssh", path: "." });
+    await click("Terminals");
     expect(activeShell()).toBe(second);
-
     const firstShell = first.firstElementChild;
     const secondShell = second.firstElementChild;
     await act(async () => second.querySelector("button")!.click());
     expect(first.firstElementChild).toBe(firstShell);
     expect(second.firstElementChild).not.toBe(secondShell);
     expect(harness.native.mock.calls.some(([command]) => command === "ssh_close" || command === "ssh_write")).toBe(false);
-
     await labeled("Close terminal 2");
     expect(second.isConnected).toBe(false);
     expect(activeShell()).toBe(first);
     await labeled("Close terminal 1");
-    expect(activeShell()).toBeNull();
-    await click("SFTP files");
-    expect(harness.native).toHaveBeenCalledWith("sftp_list", { id: "session-ssh", path: "." });
-    await click("terminal");
-    expect(activeShell()).toBeNull();
-    await click("Open terminal");
-    expect(activeShell()?.textContent).toContain("Terminal session-ssh");
-    await click("Disconnect");
-    expect(harness.native).toHaveBeenCalledWith("ssh_close", { id: "session-ssh" });
-    expect(shells()).toHaveLength(1);
+    expect(first.isConnected).toBe(false);
+    expect(activeShell()?.textContent).toContain("Choose a server");
+    expect(buttons().some(button => ["Choose server", "Disconnect"].includes(button.textContent ?? ""))).toBe(false);
   } finally {
     confirm.mockRestore();
   }

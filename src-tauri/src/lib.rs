@@ -258,6 +258,22 @@ async fn list_directory(
 }
 
 #[tauri::command]
+async fn sftp_local_directory(
+    window: WebviewWindow,
+    app: tauri::AppHandle,
+    path: String,
+) -> Result<Vec<files::LocalFileDetails>, String> {
+    let home = PathBuf::from(terminal_home(window, app)?);
+    tauri::async_runtime::spawn_blocking(move || {
+        let directory = home.join(path).canonicalize().map_err(|e| e.to_string())?;
+        if !directory.starts_with(&home) {
+            return Err("Choose a folder inside your home directory".into());
+        }
+        files::local_details(&directory)
+    }).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn read_file(
     window: WebviewWindow,
     store: State<'_, Store>,
@@ -660,6 +676,7 @@ pub fn run() {
             create_project,
             activate_project,
             list_directory,
+            sftp_local_directory,
             read_file,
             save_file,
             git_status,

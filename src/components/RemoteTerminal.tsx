@@ -23,6 +23,7 @@ import { Search, ChevronDown, RefreshCw } from "./DesignIcons";
 export default function RemoteTerminal({
   session,
   visible,
+  focused,
   onError,
   onRestart,
   onStatusChange,
@@ -30,6 +31,7 @@ export default function RemoteTerminal({
 }: {
   session: string;
   visible: boolean;
+  focused: boolean;
   onError: (error: string) => void;
   onRestart: () => void;
   onStatusChange: (status: string) => void;
@@ -52,6 +54,8 @@ export default function RemoteTerminal({
   const [highlighting, setHighlighting] = useState(terminalHighlightEnabled);
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
+  const focusedRef = useRef(focused);
+  focusedRef.current = focused;
   const highlighter = useRef<ReturnType<
     typeof installTerminalHighlighting
   > | null>(null);
@@ -161,7 +165,7 @@ export default function RemoteTerminal({
           void callTool("ssh_resize", { id: session, shellKey, cols: terminal.cols, rows: terminal.rows })
             .catch((error) => errorRef.current(String(error)));
         }
-        if (visibleRef.current) terminal.focus();
+        if (visibleRef.current && focusedRef.current) terminal.focus();
       })
       .catch((error) => {
         if (!disposed) {
@@ -191,7 +195,7 @@ export default function RemoteTerminal({
     if (!visible) return;
     const frame = requestAnimationFrame(() => {
       fitRef.current?.fit();
-      termRef.current?.focus();
+      if (focusedRef.current) termRef.current?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, [visible]);

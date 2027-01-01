@@ -2946,6 +2946,7 @@ it("Cmd+S saves only the active explicit-save section, including Notes over a di
   });
   await enterCode();
   await click('[aria-label="Servers"]');
+  await click('[aria-label="Server Settings"]');
   await click('[aria-label="Servers workspace"] button[title="New server"]');
   await type('input[aria-label="Host"]', "save-shortcut.invalid");
   await click('[aria-label="API"]');

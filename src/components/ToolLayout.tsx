@@ -62,7 +62,7 @@ export function ToolLayout({
         </header>
       )}
       <div className="service-body">
-        <aside
+        {sidebar != null && <><aside
           className="service-sidebar"
           ref={sidebarRef}
           style={{ width: sidebarWidth }}
@@ -75,6 +75,7 @@ export function ToolLayout({
           onResize={setSidebarWidth}
           label={`Resize ${title} sidebar`}
         />
+        </>}
         <div className="service-right">
           <div className={`service-main ${mainClassName}`}>
             {loading ? (

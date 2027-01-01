@@ -1899,3 +1899,100 @@ fieldset.service-form-grid {
   max-width: none;
   background: transparent;
 }
+
+.service-servers .service-toolbar .server-tabs {
+  position: static;
+  flex-direction: row;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.service-servers .service-body:has(.sftp-local) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.service-servers .service-sidebar:has(.sftp-local) {
+  width: auto !important;
+  min-width: 0;
+  max-width: none;
+}
+.service-servers .service-sidebar:has(.sftp-local) + * { display: none; }
+.service-servers .sftp-toolbar { flex-wrap: wrap; }
+.server-picker {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(620px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  min-height: 0;
+  margin: auto;
+  padding: 12px;
+  border: 1px solid var(--oc-border);
+  border-radius: 12px;
+  background: var(--oc-well);
+}
+.server-picker h3 { flex: none; margin: 4px 6px 12px; font-size: 14px; }
+.server-picker-list { overflow-y: auto; min-height: 0; border-top: 1px solid var(--oc-border); padding-top: 6px; }
+.server-picker-list .service-list-item { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: 12px; min-height: 42px; padding: 5px 10px; }
+.server-picker-list .service-list-item:nth-child(even) { background: var(--oc-surface); }
+.server-picker-list .service-list-item:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--oc-accent) 13%, var(--oc-surface)); }
+.server-picker-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; color: var(--oc-accent); background: color-mix(in srgb, var(--oc-accent) 11%, var(--oc-well)); }
+.server-picker-list :is(strong, code) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.server-picker-list strong { font-size: 13px; font-weight: 550; }
+.server-picker-list code { max-width: 24ch; color: var(--oc-muted); font-size: 11px; }
+.server-terminal-panel { min-height: 0; }
+
+.app-shell .service-servers > .service-toolbar {
+  padding-block: 0;
+}
+.service-servers .service-toolbar-actions,
+.service-servers .service-toolbar .server-tabs {
+  align-self: stretch;
+}
+.service-servers .service-toolbar .server-tabs { height: auto; }
+.sftp-entry-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  vertical-align: middle;
+}
+.sftp-entry-name > :first-child { flex: none; }
+.sftp-entry-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sftp-folder-icon { color: var(--oc-accent); fill: color-mix(in srgb, currentColor 17%, transparent); }
+.sftp-entry-arrow { flex: none; margin-left: auto; color: var(--oc-muted); }
+.service-servers .sftp-local .sftp-entry { width: 100%; min-height: 32px; padding: 5px 8px; }
+.sftp-local > .sftp-toolbar { margin: 8px 0; padding-bottom: 8px; border-bottom: 1px solid var(--oc-border); }
+
+.service-servers .service-sidebar:has(.sftp-local) { padding: 0; }
+.sftp-local, .sftp-remote { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+.sftp-local h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; font-size: 13px; }
+.sftp-path, .sftp-remote > .sftp-toolbar { display: flex; gap: 5px; padding: 7px 12px; border-block: 1px solid var(--oc-border); }
+.sftp-path { flex-wrap: wrap; }
+.sftp-table-scroll { overflow: auto; min-height: 0; flex: 1; }
+.sftp-table { width: 100%; min-width: 390px; border-spacing: 0; text-align: left; font-size: 11px; }
+.sftp-table th { position: sticky; top: 0; background: var(--oc-surface); z-index: 1; padding: 8px; font-weight: 600; }
+.sftp-table td { padding: 6px 8px; color: var(--oc-muted); white-space: nowrap; }
+.sftp-table td:first-child { max-width: 15vw; }
+.sftp-table .sftp-entry-name { width: 100%; text-align: left; padding: 0; color: var(--oc-text); }
+.sftp-table small { display: block; font: 9px var(--font-mono, monospace); color: var(--oc-muted); }
+.sftp-table tr:hover td { background: var(--oc-surface); }
+.sftp-table tr.selected td { background: var(--oc-selection, var(--oc-surface)); }
+.sftp-file-actions { padding: 8px 12px; border-top: 1px solid var(--oc-border); }
+.sftp-file-actions summary { cursor: pointer; font-size: 12px; }
+.server-connecting progress { display: block; margin: 14px auto; width: 180px; height: 5px; accent-color: var(--oc-accent); }
+.service-servers .sftp-host-header, .service-servers .sftp-local h3 {
+  height: 44px; flex: none; box-sizing: border-box; margin: 0; padding: 0 12px; align-items: center;
+}
+.service-servers .sftp-host-header .connection-title h2 { font-size: 13px; }
+.sftp-path, .sftp-remote > .sftp-toolbar { min-height: 38px; box-sizing: border-box; align-items: center; margin: 0; }
+.sftp-remote { height: auto; flex: 1; }
+
+.app-shell .service-servers .server-session-actions {
+  gap: 14px;
+}
+.app-shell .service-servers .server-session-actions > button:not(.primary-button) {
+  width: auto;
+  white-space: nowrap;
+  padding-inline: 8px;
+}

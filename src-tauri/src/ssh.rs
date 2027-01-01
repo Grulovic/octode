@@ -510,6 +510,7 @@ impl Session {
                     directory: entry.file_type().is_dir(),
                     size: metadata.size.unwrap_or(0),
                     modified: metadata.mtime,
+                    mode: metadata.permissions,
                 }
             })
             .collect();
@@ -641,6 +642,7 @@ pub struct RemoteEntry {
     directory: bool,
     size: u64,
     modified: Option<u32>,
+    mode: Option<u32>,
 }
 
 struct DownloadCleanup(std::path::PathBuf);

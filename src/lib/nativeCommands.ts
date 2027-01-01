@@ -27,7 +27,7 @@ export interface NativeLogCursor { path: string; offset: number; anchor: number[
 export interface NativeLogChunk { cursor: NativeLogCursor; bytes: number[]; reset: boolean; skipped: boolean }
 interface RustTypes {
   String: string; bool: boolean; Value: unknown;
-  Project: Project; FileEntry: FileEntry; GitStatus: GitStatus; WorkspaceSession: WorkspaceSession; SearchResults: SearchResults;
+  Project: Project; FileEntry: FileEntry; LocalFileDetails: FileEntry & { size: number | null; modified: number | null; mode: number | null }; GitStatus: GitStatus; WorkspaceSession: WorkspaceSession; SearchResults: SearchResults;
   ApiRequest: ApiRequest; ApiResponse: ApiResponse; ValueRow: ValueRow; ServerConnection: ServerConnection; DatabaseConnection: DatabaseConnection; DbResult: DbResult;
   FileAction: FileAction; InspectionRequest: { path: string; stamp: string }; Inspection: FileInspection;
   Action: { action: string; path?: string; value?: string; remote?: string; expectedHead?: string; expectedBranch?: string | null; expectedStaged?: string; reviewedDiff?: string | null; paths?: string[] };
