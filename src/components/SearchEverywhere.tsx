@@ -307,9 +307,9 @@ export default function SearchEverywhere({
               setSelected(0);
             }}
           />
-          <button
+          <button className="icon-button compact"
             ref={closeButton}
-            aria-label="Close search everywhere"
+            aria-label="Close search everywhere" title="Close search everywhere"
             onClick={onClose}
           >
             <X size={16} />

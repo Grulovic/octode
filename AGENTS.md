@@ -79,6 +79,7 @@ npm run buildDev -- --check --offline
 
 ## Design conventions and known pitfalls
 
+- Buttons: `src/theme/controls.css` is the only owner of type, size, and state. Use `primary-button` for an area's one main action, `secondary-button` for supporting ones (add `danger-outline` when destructive), and `icon-button` with a title and label for quiet utilities (add `danger` for delete). Add `compact` in dense areas. Tool CSS sets layout only. Tool headers are 44 px with Save last; unsaved state uses the orange dot; empty screens use `EmptyTool` with a filled first action.
 - Deep Ocean tokens: `src/theme/tokens.css`, `palette.ts`, `redesign.css`; shared icons in `DesignIcons.tsx`, file-extension icons in `FileIcon.tsx`, dropdowns in `CustomSelect.tsx`.
 - UI font is bundled Inter; code/terminal font is bundled JetBrains Mono. Fonts and SIL OFL notices ship in `public/fonts`; no runtime download/install is required.
 - Composite search/filter controls own focus styling on the **whole wrapper**. Inner inputs must not show a second outline/ring. The broad `redesign.css` `:focus-visible` rule can beat component CSS; check selector specificity and native appearance. Notes search uses whole-bar background change.

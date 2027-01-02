@@ -20,8 +20,8 @@ export default function CodeNavigationTargets({ targets, setTargets, open }: {
                   ? "Choose a target"
                   : "No target found"}
               </strong>
-              <button
-                aria-label="Close navigation"
+              <button className="icon-button"
+                aria-label="Close navigation" title="Close navigation"
                 onClick={() => setTargets(null)}
               >
                 <X size={17} />

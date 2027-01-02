@@ -11,7 +11,6 @@
 .server-log-toolbar { flex-wrap:wrap; }
 .server-log-toolbar strong { margin-right:auto; }
 .server-log-toolbar input { flex:1; min-width:120px; }
-.server-log-toolbar button { display:inline-flex; gap:6px; align-items:center; }
 .server-log-status { overflow-wrap:anywhere; margin:0; }
 .server-log-output { flex:1; overflow:auto; min-height:180px; background:var(--oc-bg); border:1px solid var(--oc-border); border-radius:6px; padding:10px; user-select:text; }
 .server-log-output pre { margin:0; padding:3px 5px; font:12px/1.6 'JetBrains Mono',monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -28,10 +27,9 @@
 .server-log-discovery { height:auto; min-height:200px; }
 .app-shell .server-log-source-row { gap:8px; }
 .app-shell .server-log-source-open { display:flex; flex:1; min-width:0; padding:0; border:0; background:transparent; color:inherit; font:inherit; line-height:inherit; text-align:left; }
-.app-shell .server-log-source-remove { display:flex; flex:0 0 24px; align-items:center; justify-content:center; width:24px; height:24px; padding:0; border:0; background:transparent; color:var(--oc-muted); opacity:0; }
+.server-log-source-remove { opacity:0; }
 .server-log-source-row:hover .server-log-source-remove,
 .server-log-source-row:focus-within .server-log-source-remove,
 .server-log-source-row.selected .server-log-source-remove { opacity:1; }
-.app-shell .server-log-source-remove:hover { color:var(--oc-error); background:var(--oc-error-tint); }
 .server-log-discovery-selection { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:12px 0; }
 .server-log-discovery-selection .service-hint { margin:0 0 0 auto; }

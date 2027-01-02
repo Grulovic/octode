@@ -50,15 +50,8 @@
 .app-shell .settings-workspace .settings-body > .settings-note { margin-top: 32px; color: var(--oc-muted); }
 .settings-heading-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .app-shell .settings-heading-actions > button { align-items: center; justify-content: center; }
-.settings-heading-actions > button:first-child { color: var(--oc-muted); }
-.settings-heading-actions > button:first-child:hover:not(:disabled) { color: var(--oc-text-strong); }
 .app-shell .settings-workspace .settings-command-list { max-height: none; overflow: visible; }
 .app-shell .settings-workspace .settings-data-actions { flex-wrap: wrap; }
-.app-shell .settings-workspace .settings-data-actions > button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 6px 12px; border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); background: var(--oc-surface); color: var(--oc-text); font: var(--oc-text-control); line-height: 18px; }
-.app-shell .settings-workspace .settings-data-actions > button:hover:not(:disabled) { background: var(--oc-selection); border-color: var(--oc-border-strong); color: var(--oc-text-strong); }
-.app-shell .settings-workspace .settings-data-actions > button.primary-button { background: var(--oc-accent); border-color: var(--oc-accent); color: var(--oc-on-accent); }
-.app-shell .settings-workspace .settings-data-actions > button.primary-button:hover:not(:disabled) { background: color-mix(in srgb, var(--oc-accent) 88%, var(--oc-text-strong)); color: var(--oc-on-accent); }
-.app-shell .settings-workspace .settings-data-actions > button:disabled { background: var(--oc-surface); border-color: var(--oc-border); color: var(--oc-disabled); }
 .app-shell .settings-workspace .settings-mcp-access label { line-height: 19px; align-items: flex-start; }
 .app-shell .settings-workspace .settings-mcp-access input { margin-top: 3px; }
 .app-shell .settings-workspace .settings-body input[type='text'] { max-width: 100%; }

@@ -245,13 +245,13 @@ export default function RemoteTerminal({
               }}
             />
           </label>
-          <button type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" onClick={() => find(true)}><ChevronDown className="terminal-previous-icon" size={13} /></button>
-          <button type="button" aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
+          <button className="icon-button compact" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" onClick={() => find(true)}><ChevronDown className="terminal-previous-icon" size={13} /></button>
+          <button className="icon-button compact" type="button" aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
           <span className="terminal-search-result" role="status">{searchStatus}</span>
         </div>
-        <button type="button" onClick={onRestart} title="Restart this SSH shell"><RefreshCw size={13}/>Restart shell</button>
+        <button className="secondary-button compact" type="button" onClick={onRestart} title="Restart this SSH shell"><RefreshCw size={13}/>Restart shell</button>
         <span className="remote-terminal-status">{activity.active && <span className="terminal-output-dot" role="img" aria-label="New terminal output" />}{status}</span>
-        <button
+        <button className="secondary-button compact"
           type="button"
           aria-pressed={highlighting}
           title="Highlight plain output in all server terminals. Existing program colors are preserved."

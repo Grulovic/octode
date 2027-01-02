@@ -67,10 +67,6 @@ button {
   background: none;
   border: 0;
 }
-button:disabled {
-  opacity: 0.38;
-  cursor: default;
-}
 button:focus-visible,
 input:focus-visible,
 :is(select, .custom-select):focus-visible {
@@ -311,34 +307,6 @@ h1 > span {
 }
 .search input::placeholder {
   color: var(--oc-faint);
-}
-.primary-button,
-.secondary-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: 6px;
-  font-size: 11px;
-  line-height: 1.2;
-}
-.primary-button {
-  background: var(--oc-accent);
-  border: 1px solid var(--oc-accent);
-  color: var(--oc-panel);
-  font-weight: 600;
-}
-.primary-button:hover:not(:disabled) {
-  background: var(--oc-accent);
-}
-.secondary-button {
-  border: 1px solid var(--oc-border);
-  background: var(--oc-panel);
-  color: var(--oc-text);
-}
-.secondary-button:hover {
-  background: var(--oc-surface);
 }
 .projects-grid {
   display: grid;
@@ -702,10 +670,6 @@ h1 > span {
   color: var(--oc-muted);
   margin-bottom: 22px;
 }
-.modal-heading button {
-  display: flex;
-  color: var(--oc-muted);
-}
 .modal h2 {
   font-weight: 500;
   letter-spacing: -0.7px;
@@ -983,18 +947,6 @@ kbd {
   width: 5px;
   background: var(--oc-unsaved);
   border-radius: 50%;
-}
-.icon-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--oc-muted);
-  padding: 6px;
-}
-.icon-button.active {
-  color: var(--oc-accent);
-  background: var(--oc-border);
-  border-radius: 4px;
 }
 .editor-main {
   flex: 1;
@@ -1323,9 +1275,6 @@ kbd {
 .command-palette > button:hover {
   background: var(--oc-surface);
 }
-.command-palette > button:disabled {
-  opacity: 0.4;
-}
 .settings-check {
   display: flex !important;
   align-items: center;
@@ -1580,10 +1529,6 @@ input[type="checkbox"]:focus-visible {
   background: var(--oc-surface);
   border-color: var(--oc-accent);
 }
-.footer-restart:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
 
 .file-context-menu {
   position: fixed;
@@ -1664,7 +1609,6 @@ input[type="checkbox"]:focus-visible {
 }
 
 .settings-data-actions { display: flex; gap: 10px; margin: 12px 0; }
-.settings-data-actions button { border: 1px solid var(--oc-border-strong); padding: 8px 12px; border-radius: var(--oc-radius-control); }
 
 .file-type-icon { display: inline-block; flex-shrink: 0; object-fit: contain; vertical-align: middle; }
 

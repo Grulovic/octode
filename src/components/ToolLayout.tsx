@@ -142,9 +142,9 @@ function ToolSaveControls({
           >
             <header>
               <strong>Unsaved changes</strong>
-              <button
+              <button className="icon-button"
                 autoFocus
-                aria-label="Close changes review"
+                aria-label="Close changes review" title="Close changes review"
                 onClick={() => setReview(false)}
               >
                 <X size={17} />
@@ -244,7 +244,7 @@ export function SecretField({
           </span>
         )}
         {value.hasSecret && (
-          <button
+          <button className="secondary-button"
             title="Clear stored value for this field"
             onClick={(e) => {
               e.preventDefault();
@@ -290,7 +290,7 @@ export function ValueRows({
       {fileError && <p className="error-banner" role="alert">{fileError}</p>}
       <div className="service-subheading">
         <strong>{label}</strong>
-        <button onClick={() => onChange([...values, row()])}>
+        <button className="secondary-button compact" onClick={() => onChange([...values, row()])}>
           <Plus size={14} />
           Add
         </button>
@@ -339,7 +339,7 @@ export function ValueRows({
               File path
             </label>
           )}
-          <button
+          <button className="icon-button danger"
             title="Remove row"
             aria-label={`Remove ${label} ${index + 1}`}
             onClick={() =>

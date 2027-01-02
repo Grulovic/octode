@@ -128,10 +128,10 @@ export default function MergeEditor({ document, conflict, modelPath, readOnly, o
   const sourceDocument = (text: string): Document => ({ path: document.path, name: document.name, text, saved: text });
   return <div className="merge-workbench">
     <div className="merge-workbench-toolbar" role="toolbar" aria-label="Merge tools">
-      <button aria-label="Previous merge change" title="Previous change" onClick={() => navigate(-1)} disabled={!comparison.regions.length}><ChevronDown size={16} className="merge-previous-icon" /></button>
-      <button aria-label="Next merge change" title="Next change" onClick={() => navigate(1)} disabled={!comparison.regions.length}><ChevronDown size={16} /></button>
+      <button className="icon-button compact" aria-label="Previous merge change" title="Previous change" onClick={() => navigate(-1)} disabled={!comparison.regions.length}><ChevronDown size={16} className="merge-previous-icon" /></button>
+      <button className="icon-button compact" aria-label="Next merge change" title="Next change" onClick={() => navigate(1)} disabled={!comparison.regions.length}><ChevronDown size={16} /></button>
       <span>{comparing ? "Comparing…" : `${comparison.regions.length} changes · ${conflictCount} conflict${conflictCount === 1 ? "" : "s"}`}</span>
-      <div className="merge-workbench-actions"><button disabled={readOnly} onClick={() => void acceptAll("left")}>Accept all ours</button><button disabled={readOnly} onClick={() => void acceptAll("right")}>Accept all theirs</button></div>
+      <div className="merge-workbench-actions"><button className="secondary-button compact" disabled={readOnly} onClick={() => void acceptAll("left")}>Accept all ours</button><button className="secondary-button compact" disabled={readOnly} onClick={() => void acceptAll("right")}>Accept all theirs</button></div>
     </div>
     <div className="merge-workbench-headings"><strong>Ours <span>{conflict.rebasing ? "rebased tree" : "current branch"}</span></strong><strong>Result <span>editable · autosaves</span></strong><strong>Theirs <span>{conflict.rebasing ? "commit being replayed" : conflict.cherryPicking ? "picked commit" : "incoming branch"}</span></strong></div>
     <div className="merge-workbench-panes">

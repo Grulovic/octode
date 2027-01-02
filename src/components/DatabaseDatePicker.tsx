@@ -150,9 +150,9 @@ export default function DatabaseDatePicker({
             }}
           >
             <header>
-              <button
+              <button className="icon-button"
                 type="button"
-                aria-label="Previous month"
+                aria-label="Previous month" title="Previous month"
                 onClick={() => setMonth(moveCalendarMonth(month, -1))}
               >
                 <ChevronLeft size={16} />
@@ -164,9 +164,9 @@ export default function DatabaseDatePicker({
                   timeZone: "UTC",
                 }).format(new Date(`${month}-01T12:00:00Z`))}
               </strong>
-              <button
+              <button className="icon-button"
                 type="button"
-                aria-label="Next month"
+                aria-label="Next month" title="Next month"
                 onClick={() => setMonth(moveCalendarMonth(month, 1))}
               >
                 <ChevronRight size={16} />

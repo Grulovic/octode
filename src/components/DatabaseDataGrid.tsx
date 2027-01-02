@@ -410,7 +410,7 @@ export default function DatabaseDataGrid({
         {changes.length > 0 && <>
           <button className="secondary-button" disabled={disabled || busy || !!edit} onClick={() => { setChanges([]); setPlan(null); setError(""); }}>Discard changes</button>
           <button className="secondary-button" disabled={disabled || busy || !!edit} onClick={() => void reviewBatch()}>Review SQL</button>
-          <button className="primary-button" disabled={disabled || busy || !!edit} onClick={() => void apply()}>{busy ? "Working…" : "Apply changes"}</button>
+          <button className="primary-button" disabled={disabled || busy || !!edit} onClick={() => void apply()}>{busy ? "Applying…" : "Apply changes"}</button>
         </>}
       </div>}
       {plan && <details className="database-pending-sql"><summary>SQL and parameters ({plan.statements.length})</summary>{plan.statements.map((statement, index) => <pre key={index}>{statement.sql}{"\n"}{JSON.stringify(statement.parameters)}</pre>)}</details>}
@@ -447,7 +447,7 @@ export default function DatabaseDataGrid({
               {selectedRows.length} {selectedRows.length === 1 ? "row" : "rows"}{" "}
               selected
             </span>
-            <button
+            <button className="secondary-button compact"
               type="button"
               disabled={disabled || busy || !!edit}
               onClick={() => void copySelected()}
@@ -456,7 +456,7 @@ export default function DatabaseDataGrid({
               <Copy size={13} />
               Copy CSV
             </button>
-            <button
+            <button className="secondary-button compact"
               type="button"
               disabled={disabled || busy || !!edit}
               onClick={() => {
@@ -801,8 +801,8 @@ export default function DatabaseDataGrid({
                 </small>
                 {!edit.writable && <small>{edit.reason}</small>}
               </div>
-              <button
-                aria-label="Close JSON editor"
+              <button className="icon-button"
+                aria-label="Close JSON editor" title="Close JSON editor"
                 disabled={busy}
                 onClick={() => {
                   if (!changed) close();

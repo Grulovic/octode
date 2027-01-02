@@ -57,8 +57,8 @@ export default function FormatPhp({
       >
         <div className="modal-heading">
           <h2>Format PHP</h2>
-          <button
-            aria-label="Close formatter settings"
+          <button className="icon-button"
+            aria-label="Close formatter settings" title="Close formatter settings"
             disabled={busy}
             onClick={onClose}
           >
@@ -103,7 +103,7 @@ export default function FormatPhp({
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
         <div className="modal-footer">
-          <button
+          <button className="secondary-button"
             data-save-shortcut
             disabled={busy || !desktop}
             onClick={async () => {
@@ -141,7 +141,7 @@ export default function FormatPhp({
               }
             }}
           >
-            {busy ? "Working…" : "Format file"}
+            {busy ? "Formatting…" : "Format file"}
           </button>
         </div>
       </section>

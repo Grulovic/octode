@@ -13,6 +13,7 @@ vi.mock("../hooks/useToolDocument", () => ({
     const [document, setDocument] = useState(harness.document);
     return {
       document,
+      savedDocument: document,
       setDocument,
       loading: false,
       saving: false,
@@ -28,6 +29,7 @@ vi.mock("./RemoteTerminal", () => ({
 vi.mock("./EditorPane", () => ({
   default: ({ document }: any) => <pre>{document.text}</pre>,
 }));
+import ApiWorkspace from "./ApiWorkspace";
 import DatabaseWorkspace from "./DatabaseWorkspace";
 import ServersWorkspace from "./ServersWorkspace";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
@@ -566,4 +568,22 @@ it("opens Database transfers as the third tab without running database actions",
   await click("Database");
   expect(document.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe("Import");
   expect(harness.native.mock.calls.some(([command]) => ["database_export", "database_import_file", "database_query", "database_apply_rows"].includes(command))).toBe(false);
+});
+
+const emptyAction = () => document.querySelector<HTMLButtonElement>(".service-empty .empty-state-actions button")!;
+it("starts a connection draft from the empty Database screen without connecting", async () => {
+  harness.document = { version: 1, connections: [], queries: [] };
+  await act(async () => root.render(<DatabaseWorkspace {...props} />));
+  expect(emptyAction().textContent?.trim()).toBe("New connection");
+  await act(async () => emptyAction().click());
+  expect(document.querySelectorAll(".database-connections-list > .service-list-item")).toHaveLength(1);
+  expect(harness.native).not.toHaveBeenCalled();
+});
+it("starts a request draft from the empty API screen without sending", async () => {
+  harness.document = { version: 1, folders: [], requests: [], environments: [], activeEnvironmentId: null };
+  await act(async () => root.render(<ApiWorkspace {...props} />));
+  expect(emptyAction().textContent?.trim()).toBe("New request");
+  await act(async () => emptyAction().click());
+  expect(document.querySelector(".request-bar .primary-button")?.textContent).toContain("Send");
+  expect(harness.native).not.toHaveBeenCalled();
 });

@@ -727,15 +727,15 @@ export default function GitPanel({
           </CustomSelect>
   );
   const checkedStashPaths = state?.entries.filter((entry) => !entry.conflict && checkboxState(entry).staged).map((entry) => entry.path) ?? [];
-  const checkedStashAction = <button type="button" className="secondary-button git-stash-action"
+  const checkedStashAction = <button type="button" className="secondary-button compact git-stash-action"
     title="Stash all changes in checked files, including partially staged files"
     disabled={!checkedStashPaths.length || !canChangeBranch || hasConflicts}
     onClick={() => { setStashName(""); setStashPrompt({ paths: checkedStashPaths }); }}>Stash checked changes…</button>;
-  const stashAction = <button type="button" className="secondary-button git-stash-action"
+  const stashAction = <button type="button" className="secondary-button compact git-stash-action"
     title="Stash staged, unstaged, and new untracked files; ignored files are excluded"
     disabled={!hasChanges || !canChangeBranch || hasConflicts} onClick={() => { setStashName(""); setStashPrompt({}); }}>Stash all changes…</button>;
   const newBranchAction = (<button
-                  className="secondary-button"
+                  className="secondary-button compact"
                   disabled={!canChangeBranch || hasChanges}
                   title={hasChanges ? "Commit or stash local changes first" : undefined}
                   onClick={() => {
@@ -814,10 +814,10 @@ export default function GitPanel({
                     />
                   </label>
                   <div className="git-branch-actions">
-                    <button className="primary-button" type="submit" disabled={!canChangeBranch || !branchForm.value.trim() || (branchForm.kind === "create" ? hasChanges : branchForm.name === branchForm.value.trim() || !localBranches.includes(branchForm.name))}>
+                    <button className="primary-button compact" type="submit" disabled={!canChangeBranch || !branchForm.value.trim() || (branchForm.kind === "create" ? hasChanges : branchForm.name === branchForm.value.trim() || !localBranches.includes(branchForm.name))}>
                       {branchForm.kind === "create" ? "Create & switch" : "Rename branch"}
                     </button>
-                    <button className="secondary-button" type="button" disabled={busy} onClick={() => setBranchForm(null)}>Cancel</button>
+                    <button className="secondary-button compact" type="button" disabled={busy} onClick={() => setBranchForm(null)}>Cancel</button>
                   </div>
                 </form>
               ) : selectedRemote ? (
@@ -825,10 +825,10 @@ export default function GitPanel({
                   <h2>{selectedRemote.name}</h2>
                   <p className="git-help">Remote branch</p>
                   <div className="git-branch-actions">
-                    <button className="secondary-button" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "remote", name: selectedRemote.name })}>Compare with current</button>
+                    <button className="secondary-button compact" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "remote", name: selectedRemote.name })}>Compare with current</button>
                     {existingTrackingBranch
-                      ? <button className="secondary-button" disabled={busy} onClick={() => selectBranch("local", selectedRemote.localName)}>View local branch</button>
-                      : <button className="primary-button" disabled={!canChangeBranch || hasChanges} onClick={() => void act("track-branch", "", selectedRemote.name)}>Track & switch…</button>}
+                      ? <button className="secondary-button compact" disabled={busy} onClick={() => selectBranch("local", selectedRemote.localName)}>View local branch</button>
+                      : <button className="primary-button compact" disabled={!canChangeBranch || hasChanges} onClick={() => void act("track-branch", "", selectedRemote.name)}>Track & switch…</button>}
                   </div>
                 </>
               ) : selectedLocal ? (
@@ -837,12 +837,12 @@ export default function GitPanel({
                   <p className="git-help">{currentBranch ? "Current branch" : `${selectedLocal} → ${state.branch}`}</p>
                   <div className="git-branch-actions">
                     {!currentBranch && <>
-                      <button className="primary-button" disabled={!canChangeBranch} onClick={() => void act("switch", "", selectedLocal)}>Switch branch</button>
-                      <button className="secondary-button" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "local", name: selectedLocal })}>Compare with current</button>
-                      <button className="secondary-button" disabled={!canChangeBranch || hasChanges} onClick={() => void act("merge", "", selectedLocal)}>Merge into {state.branch}…</button>
+                      <button className="primary-button compact" disabled={!canChangeBranch} onClick={() => void act("switch", "", selectedLocal)}>Switch branch</button>
+                      <button className="secondary-button compact" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "local", name: selectedLocal })}>Compare with current</button>
+                      <button className="secondary-button compact" disabled={!canChangeBranch || hasChanges} onClick={() => void act("merge", "", selectedLocal)}>Merge into {state.branch}…</button>
                     </>}
-                    <button className="secondary-button" disabled={!canChangeBranch} onClick={() => setBranchForm({ kind: "rename", name: selectedLocal, value: selectedLocal })}>Rename…</button>
-                    {!currentBranch && <button className="secondary-button danger-outline" disabled={!canChangeBranch} onClick={() => void act("delete-branch", selectedLocal)}>Delete…</button>}
+                    <button className="secondary-button compact" disabled={!canChangeBranch} onClick={() => setBranchForm({ kind: "rename", name: selectedLocal, value: selectedLocal })}>Rename…</button>
+                    {!currentBranch && <button className="secondary-button compact danger-outline" disabled={!canChangeBranch} onClick={() => void act("delete-branch", selectedLocal)}>Delete…</button>}
                   </div>
                 </>
               ) : <p className="git-help">Select a branch to view its actions.</p>}
@@ -877,9 +877,9 @@ export default function GitPanel({
                       {view?.stash?.hash === stash.hash ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                       <span><code>{stash.reference}</code> {stash.subject}</span>
                     </button>
-                    <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply and keep this stash"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
-                    <button title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply this stash and drop it after success"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-pop", stash.reference, stash.hash)}>Apply &amp; Drop</button>
-                    <button className="danger-outline" disabled={!canChangeBranch} onClick={() => void act("stash-drop", stash.reference, stash.hash)}>Drop</button>
+                    <button className="secondary-button compact" title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply and keep this stash"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-apply", stash.reference, stash.hash)}>Apply</button>
+                    <button className="secondary-button compact" title={hasConflicts ? "Resolve existing conflicts before applying another stash" : "Apply this stash and drop it after success"} disabled={hasConflicts || !canChangeBranch} onClick={() => void act("stash-pop", stash.reference, stash.hash)}>Apply &amp; Drop</button>
+                    <button className="secondary-button compact danger-outline" disabled={!canChangeBranch} onClick={() => void act("stash-drop", stash.reference, stash.hash)}>Drop</button>
                   </div>
                   {view?.stash?.hash === stash.hash && <div className="git-stash-files" aria-label={`Files in ${stash.reference}`}>
                     {view.commitDiff?.files.length ? view.commitDiff.files.map((file, fileIndex) => (
@@ -933,8 +933,8 @@ export default function GitPanel({
         ) : (
           <strong>Repository</strong>
         )}
-        <button
-          title="Refresh Git"
+        <button className="icon-button compact"
+          title="Refresh Git" aria-label="Refresh Git"
           disabled={busy}
           onClick={() => void refresh()}
         >
@@ -987,7 +987,7 @@ export default function GitPanel({
             {(["fetch", "pull", "push"] as const).map((action) => (
               <button
                 key={action}
-                className="git-sync-action"
+                className="secondary-button"
                 disabled={busy || (action === "fetch" ? !remote : !syncRemote || state.branch === "Detached HEAD" || !!sequencer || (action === "pull" && inProgress))}
                 title={action === "fetch" ? undefined : `${action === "pull" ? "Pull from" : "Push to"} ${syncDestination}`}
                 onClick={() => action === "pull" && diverged
@@ -1033,14 +1033,14 @@ export default function GitPanel({
           <div className="git-changes-scroll">
             {state.merging && (
               <button
-                className="secondary-button git-wide"
+                className="secondary-button danger-outline git-wide"
                 disabled={busy}
                 onClick={() => void act("abort-merge")}
               >
                 Abort merge…
               </button>
             )}
-            {state.reverting && <button className="secondary-button git-wide" disabled={busy} onClick={() => void act("abort-revert")}>Abort revert…</button>}
+            {state.reverting && <button className="secondary-button danger-outline git-wide" disabled={busy} onClick={() => void act("abort-revert")}>Abort revert…</button>}
             {(["conflicts", "changes"] as const).map((group) => {
               const entries = state.entries.filter((entry) => group === "conflicts" ? entry.conflict
                 : !entry.conflict);
@@ -1072,9 +1072,9 @@ export default function GitPanel({
                       {entry.path.includes("/") && <span className="git-change-path">{entry.path.slice(0, entry.path.lastIndexOf("/"))}</span>}
                       {staged && <small className="git-stage-status">{unstaged ? "Partial" : "Staged"}</small>}
                     </button>
-                    {!entry.conflict && unstaged && entry.index !== "?" && <button disabled={busy}
+                    {!entry.conflict && unstaged && entry.index !== "?" && <button className="icon-button compact danger" disabled={busy}
                       aria-label={`Roll back ${entry.path}`} title="Roll back unstaged changes to this file" onClick={() => void act("rollback", entry.path)}><RotateCcw size={14} /></button>}
-                    {entry.conflict && <button disabled={busy} onClick={() => void openInCode(entry.path)} title="Edit conflict in Code">Edit</button>}
+                    {entry.conflict && <button className="secondary-button compact" disabled={busy} onClick={() => void openInCode(entry.path)} title="Edit conflict in Code">Edit</button>}
                   </div>;
                 })}
               </div>;
@@ -1155,7 +1155,7 @@ export default function GitPanel({
             }}
             onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setStashPrompt(null); } }}>
             <header><strong>{stashPrompt.paths ? "Stash checked changes" : "Stash all changes"}</strong>
-              <button type="button" aria-label="Close stash popup" onClick={() => setStashPrompt(null)}><X size={17} /></button>
+              <button className="icon-button" type="button" aria-label="Close stash popup" title="Close stash popup" onClick={() => setStashPrompt(null)}><X size={17} /></button>
             </header>
             <div className="git-push-options">
               <p className="git-help">{stashPrompt.paths
@@ -1193,9 +1193,9 @@ export default function GitPanel({
           >
             <header>
               <strong>Commit and push</strong>
-              <button
+              <button className="icon-button"
                 type="button"
-                aria-label="Close commit and push"
+                aria-label="Close commit and push" title="Close commit and push"
                 onClick={() => setPushPrompt(false)}
               >
                 <X size={17} />
@@ -1258,7 +1258,7 @@ export default function GitPanel({
                 <p tabIndex={0}>{feedback.detail}</p>
               </div>
               {actionError ? (
-                <button className="icon-button" type="button" aria-label="Dismiss Git message" onClick={() => setActionError(null)}>
+                <button className="icon-button" type="button" aria-label="Dismiss Git message" title="Dismiss Git message" onClick={() => setActionError(null)}>
                   <X size={15} />
                 </button>
               ) : (
@@ -1276,7 +1276,7 @@ export default function GitPanel({
               </div>
 
               <button className="primary-button" disabled={busy || hasConflicts} onClick={() => void act(`continue-${sequencer}`)}>Continue</button>
-              <button className="secondary-button" disabled={busy} onClick={() => void act(`abort-${sequencer}`)}>Abort…</button>
+              <button className="secondary-button danger-outline" disabled={busy} onClick={() => void act(`abort-${sequencer}`)}>Abort…</button>
             </div>
           )}
           <div className="git-review-area">
@@ -1339,7 +1339,7 @@ export default function GitPanel({
                     </button>
                   </div>
                 )}
-                <button aria-label="Close Git diff" onClick={() => setView(null)}>
+                <button className="icon-button" aria-label="Close Git diff" title="Close Git diff" onClick={() => setView(null)}>
                   <X size={17} />
                 </button>
               </header>
@@ -1412,7 +1412,7 @@ export default function GitPanel({
             >
               <header>
                 <strong>Conflict · {merge.path}</strong>
-                <button aria-label="Close merge" onClick={() => setMerge(null)}>
+                <button className="icon-button" aria-label="Close merge" title="Close merge" onClick={() => setMerge(null)}>
                   <X size={17} />
                 </button>
               </header>
@@ -1446,7 +1446,7 @@ export default function GitPanel({
                 </div>
                 <button className="secondary-button" disabled={busy || !comparison.stat} onClick={() => void inspectComparisonDiff()}>View branch diff</button>
                 <button className="secondary-button" disabled={busy} onClick={() => void openComparison(comparison.target)}>Refresh comparison</button>
-                <button className="icon-button" aria-label="Close branch comparison" onClick={() => setComparison(null)}><X size={15} /></button>
+                <button className="icon-button" aria-label="Close branch comparison" title="Close branch comparison" onClick={() => setComparison(null)}><X size={15} /></button>
               </header>
               {comparison.target.kind === "upstream" && comparison.ahead > 0 && comparison.behind > 0 && (
                 <div className="git-comparison-resolution">
@@ -1456,8 +1456,8 @@ export default function GitPanel({
                       : "Merge keeps both histories. Rebase replays your local commits on top of the upstream."}
                   </p>
                   <div className="git-branch-actions">
-                    <button className="secondary-button" disabled={!canChangeBranch || hasChanges || comparisonStale} onClick={() => void act("merge-upstream", comparison.reference, comparison.targetHead)}>Merge upstream…</button>
-                    <button className="secondary-button" disabled={!canChangeBranch || hasChanges || comparisonStale} onClick={() => void act("rebase-upstream", comparison.reference, comparison.targetHead)}>Rebase onto upstream…</button>
+                    <button className="secondary-button compact" disabled={!canChangeBranch || hasChanges || comparisonStale} onClick={() => void act("merge-upstream", comparison.reference, comparison.targetHead)}>Merge upstream…</button>
+                    <button className="secondary-button compact" disabled={!canChangeBranch || hasChanges || comparisonStale} onClick={() => void act("rebase-upstream", comparison.reference, comparison.targetHead)}>Rebase onto upstream…</button>
                   </div>
                 </div>
               )}

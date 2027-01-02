@@ -18,6 +18,8 @@ export function projectAccentTokens(color?: string, theme: ThemeName = "dark") {
   return {
     "--oc-accent": accent,
     "--oc-accent-ink": colorLuminance(projectColor(color)) < .3 ? "#eceef2" : colors.accentInk,
+    // Filled controls sit on the accent itself, so pick the ink that contrasts with it.
+    "--oc-on-accent": theme === "light" ? "#ffffff" : colorLuminance(accent) < .18 ? "#eceef2" : colors.accentInk,
     "--oc-accent-tint": `${accent}1f`,
     "--oc-focus-ring": `0 0 0 3px ${accent}40`,
     "--oc-selection": mix(accent, palette.panel, theme === "light" ? 0.18 : 0.14),

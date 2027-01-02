@@ -372,9 +372,9 @@ export default memo(function ServersWorkspace({
                 Save
               </p>}
             </div>
-            <div className={tab === "settings" ? "connection-header-buttons" : "connection-header-buttons server-session-actions"}>{tab !== "settings" && <button disabled={busy} onClick={() => setChoosing(true)}>Choose server</button>}
+            <div className={tab === "settings" ? "connection-header-buttons" : "connection-header-buttons server-session-actions"}>{tab !== "settings" && <button className="secondary-button" disabled={busy} onClick={() => setChoosing(true)}>Choose server</button>}
               {tab === "settings" && <>
-                <button
+                <button className="icon-button"
                   title="Duplicate server"
                   aria-label={`Duplicate server ${current.name}`}
                   disabled={busy}
@@ -382,7 +382,7 @@ export default memo(function ServersWorkspace({
                 >
                   <Copy size={18} />
                 </button>
-                <button
+                <button className="icon-button danger"
                   title="Delete server"
                   aria-label={`Delete server ${current.name}`}
                   disabled={busy || !!session}
@@ -393,13 +393,13 @@ export default memo(function ServersWorkspace({
 
               </>}
               <button
-                className="primary-button"
+                className={session ? "secondary-button" : "primary-button"}
                 disabled={busy}
                 onClick={() =>
                   session ? void task(disconnect) : void connect(tab)
                 }
               >
-                {busy ? "Working…" : session ? "Disconnect" : "Connect"}
+                {connecting ? "Connecting…" : session ? "Disconnect" : "Connect"}
               </button>
             </div>
           </div>
@@ -448,8 +448,8 @@ export default memo(function ServersWorkspace({
           {tab === "files" && (
             <div className="sftp-remote">
               <div className="sftp-toolbar">
-                <button
-                  title="Parent folder"
+                <button className="icon-button"
+                  title="Parent folder" aria-label="Parent folder"
                   disabled={busy}
                   onClick={() => void task(() => list(`${path}/..`))}
                 >
@@ -463,8 +463,8 @@ export default memo(function ServersWorkspace({
                     if (e.key === "Enter") void task(() => list(pathInput));
                   }}
                 />
-                <button
-                  title="Refresh remote files"
+                <button className="icon-button"
+                  title="Refresh remote files" aria-label="Refresh remote files"
                   disabled={busy}
                   onClick={() => void task(() => list(path))}
                 >
@@ -476,7 +476,7 @@ export default memo(function ServersWorkspace({
                 <section className="transfer-queue" aria-label="File transfers">
                   <div className="service-subheading">
                     <strong>Transfers</strong>
-                    <button onClick={transfers.clear}>Clear finished</button>
+                    <button className="secondary-button compact" onClick={transfers.clear}>Clear finished</button>
                   </div>
                   {transfers.jobs.map((job) => (
                     <div className="transfer-job" key={job.id}>
@@ -493,7 +493,7 @@ export default memo(function ServersWorkspace({
                         bytes
                       </small>
                       {["queued", "running"].includes(job.status) && (
-                        <button onClick={() => transfers.cancel(job.id)}>
+                        <button className="secondary-button compact" onClick={() => transfers.cancel(job.id)}>
                           Cancel
                         </button>
                       )}
@@ -506,17 +506,17 @@ export default memo(function ServersWorkspace({
                 open={entry => void task(() => list(entry.path))}/>
               <details className="sftp-file-actions"><summary>File actions</summary>
               <div className="sftp-toolbar">
-                <button disabled={busy || !file || file.directory} onClick={() => {
+                <button className="secondary-button" disabled={busy || !file || file.directory} onClick={() => {
                   if (!file || file.directory) return;
                   const existing = current.logSources?.find(source => source.path === file.path);
                   if (!existing) patch({ logSources: [...(current.logSources ?? []), { id: crypto.randomUUID(), name: file.name, path: file.path }] });
                   setTab("logs");
                 }}>Add to Logs</button>
-                <button disabled={busy} onClick={() => void transfer(true)}>
+                <button className="secondary-button" disabled={busy} onClick={() => void transfer(true)}>
                   <Upload size={14} />
                   Upload
                 </button>
-                <button
+                <button className="secondary-button"
                   disabled={busy || !file || file.directory}
                   onClick={() => void transfer(false)}
                 >
@@ -531,7 +531,7 @@ export default memo(function ServersWorkspace({
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                 />
-                <button
+                <button className="secondary-button"
                   disabled={busy || !newName || newName.includes("/")}
                   onClick={() =>
                     void task(async () => {
@@ -548,7 +548,7 @@ export default memo(function ServersWorkspace({
                 >
                   New folder
                 </button>
-                <button
+                <button className="secondary-button"
                   disabled={busy || !file || !newName || newName.includes("/")}
                   onClick={() =>
                     void task(async () => {
@@ -566,7 +566,7 @@ export default memo(function ServersWorkspace({
                 >
                   Rename selected
                 </button>
-                <button
+                <button className="secondary-button danger-outline"
                   disabled={busy || !file}
                   onClick={() =>
                     void task(async () => {

@@ -5,6 +5,7 @@ import App from "./App";
 import "./theme/tokens.css";
 import "./styles.css";
 import "./theme/redesign.css";
+import "./theme/controls.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

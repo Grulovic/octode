@@ -188,12 +188,6 @@ fieldset.service-form-grid {
   color: var(--oc-accent);
   font-size: 11px;
 }
-.input-with-button button,
-.secret-input button {
-  padding: 6px;
-  color: var(--oc-muted);
-  font-size: 11px;
-}
 .inline-check {
   display: flex;
   align-items: center;
@@ -224,10 +218,6 @@ fieldset.service-form-grid {
 .service-tabs button.active {
   color: var(--oc-accent);
   border-color: var(--oc-muted);
-}
-.service-tabs button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 .service-empty {
   padding: 70px 35px;
@@ -447,14 +437,6 @@ fieldset.service-form-grid {
   color: var(--oc-muted);
   font-size: 10px;
 }
-.remote-terminal-toolbar button {
-  padding: 2px 5px;
-  font-size: 10px;
-  color: var(--oc-muted);
-}
-.remote-terminal-toolbar button[aria-pressed="true"] {
-  color: var(--oc-accent);
-}
 .sftp-toolbar {
   display: flex;
   gap: 9px;
@@ -465,19 +447,6 @@ fieldset.service-form-grid {
 }
 .sftp-toolbar input {
   flex: 1;
-}
-.sftp-toolbar button {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  padding: 7px 8px;
-  border-radius: 5px;
-  color: var(--oc-muted);
-  background: var(--oc-surface);
-}
-.sftp-toolbar button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 .data-grid {
   overflow: auto;
@@ -538,10 +507,6 @@ fieldset.service-form-grid {
 }
 .sql-input {
   min-height: 160px;
-}
-.service-tool button:disabled {
-  cursor: default;
-  opacity: 0.5;
 }
 @media (max-width: 1000px) {
   .service-sidebar {
@@ -831,9 +796,6 @@ fieldset.service-form-grid {
   background: var(--oc-border-strong);
   color: var(--oc-accent);
 }
-.api-request-action:disabled {
-  opacity: 0.4;
-}
 
 .request-folder {
   min-height: 32px;
@@ -1097,15 +1059,6 @@ fieldset.service-form-grid {
   gap: 10px;
   align-items: center;
 }
-.connection-title button {
-  color: var(--oc-muted);
-  padding: 7px;
-}
-.connection-title button:hover {
-  color: var(--oc-accent);
-  background: var(--oc-surface);
-  border-radius: 5px;
-}
 .service-tabs[hidden],
 .database-sidebar-section[hidden] {
   display: none;
@@ -1142,15 +1095,6 @@ fieldset.service-form-grid {
   padding: 12px 24px;
   border-bottom: 1px solid var(--oc-border);
   color: var(--oc-accent);
-}
-.secondary-button.danger-outline {
-  color: var(--oc-error);
-  border-color: var(--oc-error-border);
-  background: transparent;
-}
-.secondary-button.danger-outline:hover:not(:disabled) {
-  border-color: var(--oc-error);
-  background: var(--oc-error-tint);
 }
 .connection-actions {
   margin-top: 26px;
@@ -1209,10 +1153,6 @@ fieldset.service-form-grid {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-.database-header-buttons .active {
-  color: var(--oc-accent);
-  border-color: var(--oc-accent);
 }
 .database-table-info {
   display: flex;
@@ -1302,18 +1242,7 @@ fieldset.service-form-grid {
   width: 180px;
   min-width: 0;
 }
-.service-toolbar-actions .secondary-button {
-  white-space: nowrap;
-  min-height: 36px;
-}
 
-.service-toolbar-actions .environment-icon-button {
-  width: 30px;
-  height: 30px;
-  min-height: 30px;
-  padding: 6px;
-  flex-shrink: 0;
-}
 
 .service-tabs.api-request-tabs {
   margin: 0;
@@ -1568,11 +1497,6 @@ fieldset.service-form-grid {
   text-align: center;
   margin-bottom: 10px;
 }
-.database-date-popup > header button {
-  display: flex;
-  justify-content: center;
-  padding: 6px;
-}
 .database-calendar-week,
 .database-calendar-grid {
   display: grid;
@@ -1636,13 +1560,6 @@ fieldset.service-form-grid {
   padding: 8px 0;
   color: var(--oc-accent);
   font-size: 11px;
-}
-.database-row-selection button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 5px;
-  color: var(--oc-muted);
 }
 .database-row-selection [role="status"] {
   color: var(--oc-muted);
@@ -1849,8 +1766,6 @@ fieldset.service-form-grid {
 .database-pending-sql { flex: none; max-height: 220px; overflow: auto; padding: 10px; border-bottom: 1px solid var(--oc-border); }
 .database-pending-sql pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 var(--oc-font-mono); }
 .database-row-actions { width: 48px; min-width: 48px; text-align: center; }
-.database-row-actions button { display: inline-flex; align-items: center; justify-content: center; padding: 6px; color: var(--oc-muted); border-radius: 4px; }
-.database-row-actions button:hover:not(:disabled) { color: var(--oc-error); background: var(--oc-surface); }
 .data-grid tr.database-row-insert > :is(td,th) { background: var(--oc-diff-add); }
 .data-grid tr.database-row-delete > :is(td,th) { background: var(--oc-diff-del); }
 .data-grid tr.database-row-delete .database-value { text-decoration: line-through; opacity: .65; }
@@ -1991,8 +1906,5 @@ fieldset.service-form-grid {
 .app-shell .service-servers .server-session-actions {
   gap: 14px;
 }
-.app-shell .service-servers .server-session-actions > button:not(.primary-button) {
-  width: auto;
-  white-space: nowrap;
-  padding-inline: 8px;
-}
+
+#api-history-panel > .service-subheading { padding: 0 6px; }

@@ -1,0 +1,69 @@
+/*
+ * One owner for button types, sizes and states.
+ * `:root` keeps these above `.some-tool button` rules, wherever a tool's CSS
+ * loads, and covers popups portaled to body. Tools set layout only.
+ */
+:root button:disabled { opacity: 1; color: var(--oc-disabled); cursor: default; }
+
+:root :is(.primary-button, .secondary-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--oc-space-3);
+  height: var(--oc-control);
+  min-height: var(--oc-control);
+  padding: 0 var(--oc-space-5);
+  border-radius: var(--oc-radius-control);
+  font: var(--oc-text-control);
+  white-space: nowrap;
+}
+:root :is(.primary-button, .secondary-button) > svg { flex: none; width: 14px; height: 14px; }
+
+/* Main: the one action an area is for. */
+:root .primary-button { border: 1px solid var(--oc-accent); background: var(--oc-accent); color: var(--oc-on-accent); font-weight: 600; }
+:root .primary-button:hover:not(:disabled) { border-color: transparent; background: color-mix(in srgb, var(--oc-accent) 86%, var(--oc-text-strong)); background-clip: border-box; }
+:root .primary-button:active:not(:disabled) { background: color-mix(in srgb, var(--oc-accent) 74%, var(--oc-text-strong)); }
+
+/* Supporting. */
+:root .secondary-button { border: 1px solid var(--oc-border-strong); background: var(--oc-surface); color: var(--oc-text); }
+:root .secondary-button:hover:not(:disabled) { background: var(--oc-selection); color: var(--oc-text-strong); }
+:root .secondary-button:is([aria-pressed="true"], .active):not(:disabled) { border-color: var(--oc-accent); background: var(--oc-accent-tint); color: var(--oc-accent); }
+
+:root :is(.primary-button, .secondary-button):disabled { border-color: var(--oc-border); background: var(--oc-panel); color: var(--oc-disabled); }
+
+/* Destructive, used together with .secondary-button. */
+:root .secondary-button.danger-outline:not(:disabled) { border-color: var(--oc-error-border); background: transparent; color: var(--oc-error); }
+:root .secondary-button.danger-outline:hover:not(:disabled) { border-color: var(--oc-error); background: var(--oc-error-tint); }
+
+/* Quiet utilities: refresh, copy, close. Always give them a title and label. */
+:root .icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: var(--oc-control);
+  min-width: var(--oc-control);
+  padding: 0 var(--oc-space-3);
+  border: 0;
+  border-radius: var(--oc-radius-control);
+  background: transparent;
+  color: var(--oc-muted);
+  font: var(--oc-text-control);
+}
+:root .icon-button > svg { flex: none; width: 16px; height: 16px; }
+:root .icon-button:hover:not(:disabled) { background: var(--oc-selection); color: var(--oc-text-strong); }
+:root .icon-button:is([aria-pressed="true"], .active):not(:disabled) { background: var(--oc-selection); color: var(--oc-accent); }
+:root .icon-button.danger:hover:not(:disabled) { background: var(--oc-error-tint); color: var(--oc-error); }
+:root .icon-button:disabled { color: var(--oc-disabled); }
+
+/* Banners tint their own actions. */
+:root .error-banner .icon-button:not(:disabled) { color: var(--oc-error-text); }
+:root .error-banner .icon-button:hover:not(:disabled) { background: var(--oc-error-border); }
+
+/* Dense areas: sidebars, panel headings, result bars. */
+:root :is(.primary-button, .secondary-button).compact { height: var(--oc-control-dense); min-height: var(--oc-control-dense); padding: 0 var(--oc-space-4); font: var(--oc-text-label); }
+:root .icon-button.compact { height: var(--oc-control-dense); min-width: var(--oc-control-dense); padding: 0 5px; }
+:root .icon-button.compact > svg { width: 14px; height: 14px; }
+
+/* Dialog footers. */
+:root :is(.modal-footer, [role="dialog"] > footer, [role="dialog"] > form > footer) :is(.primary-button, .secondary-button) { height: var(--oc-control-dialog); min-height: var(--oc-control-dialog); }

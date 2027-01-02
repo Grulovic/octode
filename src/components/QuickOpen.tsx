@@ -98,7 +98,7 @@ export default function QuickOpen({
             onChange={(event) => setQuery(event.target.value)}
             maxLength={256}
           />
-          <button aria-label="Close quick open" onClick={onClose}>
+          <button className="icon-button compact" aria-label="Close quick open" title="Close quick open" onClick={onClose}>
             <X size={16} />
           </button>
         </div>

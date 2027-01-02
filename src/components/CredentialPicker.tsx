@@ -55,7 +55,7 @@ export default function CredentialPicker({ projectId, kind, name, value, onChang
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
       }
     }}>
-      <header><strong>Create {kind === "privateKey" ? "SSH private key" : kind === "agent" ? "SSH agent identity" : "login"}</strong><button type="button" aria-label="Close credential dialog" onClick={close}><X size={17}/></button></header>
+      <header><strong>Create {kind === "privateKey" ? "SSH private key" : kind === "agent" ? "SSH agent identity" : "login"}</strong><button className="icon-button" type="button" aria-label="Close credential dialog" title="Close credential dialog" onClick={close}><X size={17}/></button></header>
       <CredentialEditor item={draft} autoFocus onChange={(patch) => { if (!draftRef.current) return; const next = { ...draftRef.current, ...patch }; draftRef.current = next; setDraft(next); onChange({ vaultItemId: "", credentialDraft: next }); }}/>
       <footer><button type="button" className="secondary-button" onClick={close}>Cancel</button><button type="submit" data-save-shortcut className="primary-button" disabled={!draft.label.trim() || (kind === "privateKey" && !draft.value.trim())}>Use credential</button></footer>
     </form></Modal>}

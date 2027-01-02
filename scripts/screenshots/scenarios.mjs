@@ -129,10 +129,11 @@ export const categories = {
     await rename.fill("Harbor web shell");
     await shot("Renaming a terminal tab", rename);
     await rename.press("Enter");
-    const search = page.locator(".local-terminal-session:visible").getByRole("textbox", { name: "Find in terminal" });
+    const session = page.locator(".terminal-card.selected .local-terminal-session");
+    const search = session.getByRole("textbox", { name: "Find in terminal" });
     await search.fill("/fixtures/harbor-web");
     await search.press("Enter");
-    const result = page.locator(".local-terminal-session:visible .terminal-search-result");
+    const result = session.locator(".terminal-search-result");
     await shot("Search finds saved command output", result.filter({ hasText: "1 / 1" }));
     await search.fill("no matching output");
     await search.press("Enter");
@@ -141,7 +142,8 @@ export const categories = {
     await fail("terminal_create", "The example shell could not start.");
     await select("New terminal").click();
     await option("harbor-web").click();
-    await shot("Shell startup error", status.filter({ hasText: "Could not start shell" }));
+    // Narrow cards hide the status label, so wait for the card that holds it.
+    await shot("Shell startup error", page.locator(".terminal-card").filter({ has: page.locator(".terminal-status", { hasText: "Could not start shell" }) }));
     await fail();
     for (const number of [3, 2, 1]) {
       const close = button("Close terminal " + number);
@@ -155,6 +157,7 @@ export const categories = {
     await openProject();
     await button("Servers").click();
     await shot("Connection list", button(/^Harbor staging/));
+    await button("Server Settings").click();
     await button(/^Harbor staging/).click();
     await shot("Connection settings", page.getByLabel("Host", { exact: true }));
     await select("Vault credential").click();
@@ -169,14 +172,20 @@ export const categories = {
     await button("Connect").click();
     await shot("Connection failure", page.getByText(/Connection timed out/));
     await fail();
-    await page.locator(".server-tabs").getByRole("button", { name: /^terminal$/i }).click();
-    await shot("Connected SSH shell", page.locator(".xterm"));
+    await page.locator(".server-tabs").getByRole("button", { name: "Terminals" }).click();
+    const chooseServer = () => page.locator(".server-terminal-panel .server-picker").getByRole("button", { name: /^Harbor staging/ }).click();
+    const shells = page.locator(".server-terminal-panel .terminal-card .xterm");
+    await chooseServer();
+    await shot("Connected SSH shell", shells);
     await button("New server terminal").click();
-    await shot("Multiple SSH terminal tabs", page.locator(".terminal-tab-label").getByText("SSH 2", { exact: true }));
-    await button("SFTP files").click();
+    await chooseServer();
+    await shot("Multiple SSH terminal cards", shells.nth(1));
+    await button("SFTP").click();
+    await page.locator(".server-picker:visible").getByRole("button", { name: /^Harbor staging/ }).click();
     await shot("SFTP browser", page.getByText("README.md", { exact: true }));
     await page.getByText("README.md", { exact: true }).click();
-    await shot("SFTP file selected for an action", page.locator(".data-grid tr.selected"));
+    await shot("SFTP file selected for an action", page.locator(".sftp-table tr.selected"));
+    await page.getByText("File actions", { exact: true }).click();
     const transfers = page.getByRole("region", { name: "File transfers" });
     await button("Download").click();
     await shot("Completed SFTP download", transfers.getByText(/done · 2,840/));
@@ -186,6 +195,7 @@ export const categories = {
     await shot("Failed SFTP download", transfers.getByText(/Permission denied downloading the example file/));
     await fail();
     await page.locator(".server-tabs").getByRole("button", { name: /^logs$/i }).click();
+    await page.locator(".server-picker:visible").getByRole("button", { name: /^Harbor staging/ }).click();
     await shot("Log source list", page.getByText("Application log", { exact: true }));
     await button("Discover logs").first().click();
     await shot("Log discovery results and selection", page.getByText("Discovered log sources", { exact: true }));

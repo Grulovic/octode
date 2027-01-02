@@ -72,9 +72,9 @@ export default function McpSettings({ onBusyChange }: { onBusyChange: (busy: boo
     {status && status.activeClients > 0 && <p className="settings-note">{status.activeClients} active connection{status.activeClients === 1 ? "" : "s"}</p>}
     <div className="settings-data-actions settings-mcp-actions">
       <button type="button" className="primary-button" disabled={!mcpDesktop || !status?.codexAvailable || status.otherRegistration || !!status.error || !!pending || connected} onClick={() => void run("connect")}>{pending === "connect" ? "Connecting…" : connected ? "Connected to Codex" : "Connect to Codex"}</button>
-      <button type="button" disabled={!connected || !!pending} onClick={() => void run("test")}>{pending === "test" ? "Testing…" : "Test connection"}</button>
-      {(status?.enabled || status?.registered) && <button type="button" disabled={!!pending} onClick={() => void run("disconnect")}>{pending === "disconnect" ? "Disconnecting…" : "Disconnect"}</button>}
-      <button type="button" disabled={!mcpDesktop || !!pending} onClick={() => void run("refresh")}>{pending === "refresh" ? "Refreshing…" : "Refresh"}</button>
+      <button className="secondary-button" type="button" disabled={!connected || !!pending} onClick={() => void run("test")}>{pending === "test" ? "Testing…" : "Test connection"}</button>
+      {(status?.enabled || status?.registered) && <button className="secondary-button" type="button" disabled={!!pending} onClick={() => void run("disconnect")}>{pending === "disconnect" ? "Disconnecting…" : "Disconnect"}</button>}
+      <button className="secondary-button" type="button" disabled={!mcpDesktop || !!pending} onClick={() => void run("refresh")}>{pending === "refresh" ? "Refreshing…" : "Refresh"}</button>
     </div>
     {message && <p className="settings-note" role="status">{message}</p>}
     {(error || status?.error) && <p className="settings-mcp-error" role="alert">{error || status?.error}</p>}

@@ -99,8 +99,8 @@ export function useProjectTerminal(
               {error && (
                 <div className="error-banner" role="alert">
                   <span>{error}</span>
-                  <button
-                    aria-label="Dismiss terminal error"
+                  <button className="icon-button compact"
+                    aria-label="Dismiss terminal error" title="Dismiss terminal error"
                     onClick={() => setError("")}
                   >
                     ×

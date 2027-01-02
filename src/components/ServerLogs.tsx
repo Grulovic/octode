@@ -143,7 +143,7 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
   };
   return <div className="server-logs">
     <div className="server-log-sources">
-      <div className="server-log-actions"><strong>Log sources</strong><button title="Add log source" aria-label="Add log source" onClick={() => { setEditor({ id: crypto.randomUUID(), name: "", path: "" }); setError(""); }}><Plus size={15}/></button></div>
+      <div className="server-log-actions"><strong>Log sources</strong><button className="icon-button compact" title="Add log source" aria-label="Add log source" onClick={() => { setEditor({ id: crypto.randomUUID(), name: "", path: "" }); setError(""); }}><Plus size={15}/></button></div>
       <button className="secondary-button" disabled={!session || scanning} onClick={() => void discover()}><Search size={14}/>{scanning ? "Discovering…" : "Discover logs"}</button>
       <Field label="Remote project folder (optional)"><input aria-label="Log discovery project folder" placeholder="/var/www/backend" value={connection.logRoot ?? ""} onChange={e => patch({ logRoot: e.target.value })}/></Field>
       <Field label="Map stack traces to local folder"><CustomSelect value={connection.logLocalRoot ?? ""} onChange={e => patch({ logLocalRoot: e.target.value })}><option value="">No local mapping</option>{roots.map(root => <option key={root} value={root}>{root}</option>)}</CustomSelect></Field>
@@ -152,7 +152,7 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
       {!sources.length && <p className="service-hint">Discover logs or add a remote file path. Discovery does not start watching.</p>}
       {sources.map(s => <div key={s.id} className={`service-list-item server-log-source-row ${s.id === selected ? "selected" : ""}`}>
         <button className="server-log-source-open" onClick={() => choose(s.id)} aria-pressed={s.id === selected}><span>{s.name}<small>{s.path}</small></span></button>
-        <button className="server-log-source-remove" title={`Remove ${s.name} from Logs`} aria-label={`Remove log source ${s.name}`} onClick={() => void removeSource(s)}><Trash2 size={15}/></button>
+        <button className="icon-button compact danger server-log-source-remove" title={`Remove ${s.name} from Logs`} aria-label={`Remove log source ${s.name}`} onClick={() => void removeSource(s)}><Trash2 size={15}/></button>
       </div>)}
     </div>
     <div className="server-log-main">
@@ -166,29 +166,29 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
       {source ? <>
         <div className="server-log-toolbar"><strong>{source.name}</strong>
           <button className="primary-button" disabled={!session || watching} onClick={() => { if (session) { setText(""); setNewLines(0); setWatch({ session, path: source.path, key: crypto.randomUUID() }); } }}><Play size={14}/>Watch</button>
-          <button disabled={!watching} onClick={() => { setWatch(null); setStatus("Stopped"); }}><Square size={14}/>Stop</button>
-          <button onClick={() => { setPaused(!paused); setNewLines(0); }}><Pause size={14}/>{paused ? `Resume scrolling${newLines ? ` (${newLines} new lines)` : ""}` : "Pause scrolling"}</button>
-          <button title="Edit log source" onClick={() => setEditor({ ...source })}>Edit</button>
-          <button title="Remove log source" aria-label="Remove log source" onClick={() => void removeSource(source)}><Trash2 size={15}/></button>
+          <button className="secondary-button" disabled={!watching} onClick={() => { setWatch(null); setStatus("Stopped"); }}><Square size={14}/>Stop</button>
+          <button className="secondary-button" onClick={() => { setPaused(!paused); setNewLines(0); }}><Pause size={14}/>{paused ? `Resume scrolling${newLines ? ` (${newLines} new lines)` : ""}` : "Pause scrolling"}</button>
+          <button className="secondary-button" title="Edit log source" onClick={() => setEditor({ ...source })}>Edit</button>
+          <button className="icon-button danger" title="Remove log source" aria-label="Remove log source" onClick={() => void removeSource(source)}><Trash2 size={15}/></button>
         </div>
         <p className="service-hint server-log-status" role="status">{!session ? "Disconnected · Connect to watch logs." : status}</p>
         <div className="server-log-toolbar"><input aria-label="Search log entries" placeholder="Search log entries…" value={query} onChange={e => setQuery(e.target.value)} spellCheck={false}/>
           <CustomSelect aria-label="Log level" value={level} onChange={e => setLevel(e.target.value)}><option value="all">All levels</option><option value="error">Errors</option><option value="warning">Warnings</option><option value="info">Other entries</option></CustomSelect>
-          <button title="Copy displayed entries" onClick={() => void navigator.clipboard.writeText(filtered.join("\n")).catch(e => onError(String(e)))}><Copy size={14}/></button>
-          <button title="Export displayed entries" onClick={() => void exportDisplayed()}><Download size={14}/></button>
+          <button className="icon-button" title="Copy displayed entries" aria-label="Copy displayed entries" onClick={() => void navigator.clipboard.writeText(filtered.join("\n")).catch(e => onError(String(e)))}><Copy size={14}/></button>
+          <button className="icon-button" title="Export displayed entries" aria-label="Export displayed entries" onClick={() => void exportDisplayed()}><Download size={14}/></button>
         </div>
         <div ref={viewer} className="server-log-output" tabIndex={0} aria-label="Remote log output">{filtered.map((entry, i) => <pre key={i} className={`log-level-${logLevel(entry)}`}>{renderEntry(entry)}</pre>)}</div>
         <p className="service-hint">Recent output only · up to 3,000 lines / 512 KB · switching server or Server tab stops watching.</p>
-      </> : !editor && <div className="empty-tool"><h3>Server logs, in one place</h3><p>Discover common logs or add a source, then click Watch.</p><button className="secondary-button" disabled={!session || scanning} onClick={() => void discover()}>Discover logs</button></div>}
+      </> : !editor && <div className="empty-tool"><h3>Server logs, in one place</h3><p>Discover common logs or add a source, then click Watch.</p><button className="primary-button" disabled={!session || scanning} onClick={() => void discover()}>Discover logs</button></div>}
     </div>
     {discovery && <dialog ref={dialog} className="server-log-discovery code-review-modal" onCancel={() => setDiscovery(null)}>
-      <header><strong>Discovered log sources</strong><button aria-label="Close log discovery" onClick={() => setDiscovery(null)}><X size={17}/></button></header>
+      <header><strong>Discovered log sources</strong><button className="icon-button" aria-label="Close log discovery" title="Close log discovery" onClick={() => setDiscovery(null)}><X size={17}/></button></header>
       <div className="server-log-discovery-body"><p className="service-hint">Add new paths or replace this server’s entire source list with the checked paths. Save to keep your changes.</p>
         {discovery.warnings.map(w => <p key={w} className="service-hint">{w}</p>)}
         {!discovery.sources.length && <p>No logs found. Try setting the remote project folder, or add a path manually. Missing or inaccessible common folders are skipped.</p>}
         {discovery.sources.length > 0 && <div className="server-log-discovery-selection">
-          <button className="secondary-button" disabled={checked.size === discovery.sources.length} onClick={() => setChecked(new Set(discovery.sources.map(source => source.id)))}>Select all</button>
-          <button className="secondary-button" disabled={!checked.size} onClick={() => setChecked(new Set())}>Deselect all</button>
+          <button className="secondary-button compact" disabled={checked.size === discovery.sources.length} onClick={() => setChecked(new Set(discovery.sources.map(source => source.id)))}>Select all</button>
+          <button className="secondary-button compact" disabled={!checked.size} onClick={() => setChecked(new Set())}>Deselect all</button>
           <span className="service-hint">{checked.size} of {discovery.sources.length} selected</span>
         </div>}
         {discovery.sources.map(s => <label className="server-log-candidate" key={s.id}><input type="checkbox" checked={checked.has(s.id)} onChange={e => setChecked(previous => { const next = new Set(previous); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })}/><span>{s.name}<small>{s.path}</small></span></label>)}

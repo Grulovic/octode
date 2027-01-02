@@ -219,7 +219,7 @@ export default function TerminalPanel({
           {settings.terminalCommands.length ? settings.terminalCommands.map((command) => <option key={command.id} value={command.id}>{command.name || command.command}</option>) : <option disabled value="">Add commands in Settings → Terminal</option>}
         </CustomSelect>)}
         <div className="terminal-toolbar-actions">
-          <button
+          <button className="icon-button compact"
             title="Restart current terminal"
             aria-label="Restart terminal"
             disabled={!current}
@@ -241,7 +241,7 @@ export default function TerminalPanel({
           >
             <RotateCcw size={13} />
           </button>
-          <button aria-label="Hide terminal" title="Hide terminal (Cmd/Ctrl+2)" onClick={onHide}>
+          <button className="icon-button compact" aria-label="Hide terminal" title="Hide terminal (Cmd/Ctrl+2)" onClick={onHide}>
             <ChevronDown size={14} />
           </button>
         </div>
@@ -291,7 +291,7 @@ export default function TerminalPanel({
         }}
       />}
       {!tabs.length && (
-        <EmptyTool icon={<TerminalSquare size={24} />} title="No terminal sessions." actions={<button className="secondary-button" onClick={() => add()}>Open terminal</button>}>Open a local terminal to run commands in your project folder.</EmptyTool>
+        <EmptyTool icon={<TerminalSquare size={24} />} title="No terminal sessions." actions={<button className="primary-button" onClick={() => add()}>Open terminal</button>}>Open a local terminal to run commands in your project folder.</EmptyTool>
       )}
     </div>
   );

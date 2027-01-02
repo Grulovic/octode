@@ -82,7 +82,7 @@ export default function DatabaseSchemaEditor({
       >
         <header>
           <strong>Table designer · {engine}</strong>
-          <button aria-label="Close table designer" onClick={onClose}>
+          <button className="icon-button" aria-label="Close table designer" title="Close table designer" onClick={onClose}>
             <X size={17} />
           </button>
         </header>
@@ -176,7 +176,7 @@ export default function DatabaseSchemaEditor({
               <div className="service-subheading">
                 <strong>Columns</strong>
                 {mode === "create" && (
-                  <button
+                  <button className="secondary-button compact"
                     onClick={() => {
                       setColumns((previous) => [...previous, newColumn()]);
                       setSql("");
@@ -249,8 +249,8 @@ export default function DatabaseSchemaEditor({
                       }
                     />
                     {mode === "create" && (
-                      <button
-                        title="Remove column"
+                      <button className="icon-button compact danger"
+                        title="Remove column" aria-label="Remove column"
                         onClick={() => {
                           setColumns((previous) =>
                             previous.filter((_, i) => i !== index),
@@ -275,7 +275,7 @@ export default function DatabaseSchemaEditor({
           </p>
         </div>
         <footer>
-          <button onClick={generate}>Generate SQL</button>
+          <button className="secondary-button" onClick={generate}>Generate SQL</button>
           <button
             className="primary-button"
             disabled={!sql}

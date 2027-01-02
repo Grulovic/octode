@@ -95,9 +95,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
+  flex: 0 0 var(--oc-control-dense);
+  width: var(--oc-control-dense);
+  height: var(--oc-control-dense);
   padding: 0;
   border-radius: 6px;
   color: var(--oc-muted);
@@ -149,7 +149,7 @@
   gap: 6px;
   flex: 0 1 260px;
   min-width: 100px;
-  height: 26px;
+  height: var(--oc-control-dense);
   padding: 0 4px 0 8px;
   border: 1px solid var(--oc-border);
   border-radius: 6px;
@@ -179,18 +179,6 @@
   outline-offset: 0;
   box-shadow: none;
 }
-.workspace-terminal-host .terminal-search > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  height: 24px;
-  min-width: 24px;
-  padding: 0 4px;
-  border-radius: 4px;
-  color: var(--oc-muted);
-}
-.workspace-terminal-host .terminal-search > button:last-child { padding: 0 8px; color: var(--oc-text); }
 :is(.workspace-terminal-host, .remote-terminal) .terminal-previous-icon { transform: rotate(180deg); }
 .workspace-terminal-host .terminal-search > .terminal-search-result { flex: 1; }
 .workspace-terminal-host .terminal-search > .terminal-status {
@@ -214,8 +202,7 @@
 }
 .workspace-terminal-host [data-connected='true'] .terminal-state-dot { background: #c3e88d; }
 :is(.workspace-terminal-host, .server-terminal-panel) .terminal-toolbar > button:hover:not(:disabled),
-.workspace-terminal-host .terminal-toolbar-actions > button:hover:not(:disabled),
-.workspace-terminal-host .terminal-search > button:hover { background: var(--oc-surface); color: var(--oc-text-strong); }
+.workspace-terminal-host .terminal-toolbar-actions > button:hover:not(:disabled) { background: var(--oc-surface); color: var(--oc-text-strong); }
 .workspace-terminal-host .terminal-resize::after {
   content: '';
   position: absolute;
@@ -238,11 +225,11 @@
 .terminal-output-dot { display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--oc-unsaved, #fb9551); border-color: var(--oc-unsaved, #fb9551); }
 .remote-terminal-status { display: inline-flex; align-items: center; gap: 8px; }
 .workspace-terminal-host .terminal-toolbar > .terminal-folder-menu.custom-select {
-  flex: 0 0 26px;
-  width: 26px;
-  max-width: 26px;
-  height: 26px;
-  min-height: 26px;
+  flex: 0 0 var(--oc-control-dense);
+  width: var(--oc-control-dense);
+  max-width: var(--oc-control-dense);
+  height: var(--oc-control-dense);
+  min-height: var(--oc-control-dense);
   padding: 0;
   border: 0;
   background: transparent;
@@ -261,17 +248,6 @@
   padding: 0;
   border: 0;
 }
-.remote-terminal-search > button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border-radius: 4px;
-}
-.remote-terminal-search > button:hover { background: var(--oc-surface); color: var(--oc-text-strong); }
 .remote-terminal-search > .terminal-search-result { white-space: nowrap; }
 
 .terminal-card-viewport { flex: 1; min-height: 0; min-width: 0; overflow: auto; margin: 5px; }

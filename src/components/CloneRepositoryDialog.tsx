@@ -67,7 +67,7 @@ export default function CloneRepositoryDialog({ onClone, onClose }: {
         <div className="modal-heading">
           <span className="project-icon"><GitBranch size={24} /></span>
           <div><h2 id="clone-repository-heading">Clone Git repository</h2></div>
-          <button type="button" aria-label="Close" disabled={busy} onClick={close}><X size={20} /></button>
+          <button className="icon-button" type="button" aria-label="Close" title="Close" disabled={busy} onClick={close}><X size={20} /></button>
         </div>
         <div className="project-dialog-body">
           <label className="field-label">

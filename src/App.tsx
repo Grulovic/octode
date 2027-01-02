@@ -984,8 +984,8 @@ function WorkspaceApp({
             {activeError && (
               <div role="alert" className="error-banner">
                 <span>{activeError}</span>
-                <button
-                  aria-label="Dismiss error"
+                <button className="icon-button compact"
+                  aria-label="Dismiss error" title="Dismiss error"
                   onClick={() => {
                     if (error) setError("");
                     else
@@ -1062,7 +1062,7 @@ function WorkspaceApp({
                         </div>
                       </button>
                       <button
-                        className="edit-project-button"
+                        className="icon-button edit-project-button"
                         aria-label={`Edit project ${item.name}`}
                         title="Edit project"
                         onClick={() => {
@@ -1328,9 +1328,9 @@ function WorkspaceApp({
                 <span className="project-icon">
                   <FolderOpen size={24} />
                 </span><div><h2>{editingProject ? "Edit project" : "A new place to build."}</h2><p>Group your code folders into one workspace.</p></div>
-                <button
+                <button className="icon-button"
                   type="button"
-                  aria-label="Close"
+                  aria-label="Close" title="Close"
                   onClick={() => setCreating(false)}
                 >
                   <X size={20} />
@@ -1458,7 +1458,7 @@ function WorkspaceApp({
             >
               <div className="modal-heading">
                 <h2>Keep your hands on the keys</h2>
-                <button aria-label="Close" onClick={() => setShortcuts(false)}>
+                <button className="icon-button" aria-label="Close" title="Close" onClick={() => setShortcuts(false)}>
                   <X size={20} />
                 </button>
               </div>

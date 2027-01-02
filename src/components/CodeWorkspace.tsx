@@ -1117,14 +1117,14 @@ export default memo(function CodeWorkspace({
         </div>
         {tab === "files" && (
           <div className="file-actions"><strong className="explorer-folder-name" title={root}>{filename(root)}</strong>
-            <button
+            <button className="icon-button compact"
               title="Collapse all folders"
               aria-label="Collapse all folders"
               onClick={() => setCollapseVersion((value) => value + 1)}
             >
               <FoldVertical size={14} />
             </button>
-            <button
+            <button className="icon-button compact"
               title="Reveal active file in folders"
               aria-label="Reveal active file"
               disabled={!active || fileBusy || gitBusy}
@@ -1145,7 +1145,7 @@ export default memo(function CodeWorkspace({
             >
               <LocateFixed size={14} />
             </button>
-            <button
+            <button className="icon-button compact"
               title="New file"
               aria-label="New file"
               disabled={fileBusy || gitBusy}
@@ -1153,7 +1153,7 @@ export default memo(function CodeWorkspace({
             >
               <FilePlus size={14} />
             </button>
-            <button
+            <button className="icon-button compact"
               title="New folder"
               aria-label="New folder"
               disabled={fileBusy || gitBusy}
@@ -1161,7 +1161,7 @@ export default memo(function CodeWorkspace({
             >
               <FolderPlus size={14} />
             </button>
-            <button
+            <button className="icon-button compact"
               title="Rename or move selected item"
               aria-label="Rename or move selected item"
               disabled={
@@ -1173,7 +1173,7 @@ export default memo(function CodeWorkspace({
             >
               <Pencil size={14} />
             </button>
-            <button
+            <button className="icon-button compact danger"
               title="Delete selected item"
               aria-label="Delete selected item"
               disabled={
@@ -1424,7 +1424,7 @@ export default memo(function CodeWorkspace({
                           ? "File changed on disk. Autosave is paused for this file."
                           : "Autosave failed. Compare the current disk version before retrying."}
                     </span>
-                    <button
+                    <button className="secondary-button compact"
                       disabled={fileBusy || gitBusy}
                       onClick={async () => {
                         try {
@@ -1583,9 +1583,9 @@ export default memo(function CodeWorkspace({
           >
             <header>
               <strong>{filePrompt.action === "create-file" ? "New File" : filePrompt.action === "create-folder" ? "New Folder" : `${filePrompt.action === "rename" ? "Rename" : "Delete"} ${filePrompt.directory ? "Folder" : "File"}`}</strong>
-              <button
+              <button className="icon-button"
                 type="button"
-                aria-label="Cancel file operation"
+                aria-label="Cancel file operation" title="Cancel file operation"
                 disabled={fileBusy}
                 onClick={() => setFilePrompt(null)}
               >
@@ -1611,7 +1611,7 @@ export default memo(function CodeWorkspace({
               </label>
             )}
             <footer>
-              <button
+              <button className="secondary-button"
                 type="button"
                 disabled={fileBusy}
                 onClick={() => setFilePrompt(null)}
@@ -1619,7 +1619,7 @@ export default memo(function CodeWorkspace({
                 Cancel
               </button>
               <button
-                className="primary-button"
+                className={filePrompt.action === "delete" ? "secondary-button danger-outline" : "primary-button"}
                 disabled={
                   fileBusy ||
                   (!filePrompt.name && filePrompt.action !== "delete")
@@ -1627,7 +1627,7 @@ export default memo(function CodeWorkspace({
                 type="submit"
               >
                 {fileBusy
-                  ? "Working…"
+                  ? filePrompt.action === "delete" ? "Moving…" : "Applying…"
                   : filePrompt.action === "delete"
                     ? "Move to Trash"
                     : "Apply"}
@@ -1648,8 +1648,8 @@ export default memo(function CodeWorkspace({
               <strong>
                 Disk (left) / editor (right) · {filename(comparison)}
               </strong>
-              <button
-                aria-label="Close comparison"
+              <button className="icon-button"
+                aria-label="Close comparison" title="Close comparison"
                 onClick={() => setComparison("")}
               >
                 <X size={17} />
@@ -1663,7 +1663,7 @@ export default memo(function CodeWorkspace({
               path={comparison}
             />
             <footer>
-              <button
+              <button className="secondary-button"
                 disabled={fileBusy}
                 onClick={() => void diskAction(false)}
               >
@@ -1689,7 +1689,7 @@ export default memo(function CodeWorkspace({
       {navigationNotice && !navigationBusy && (
         <span className="navigation-status" role="status">
           {navigationNotice}
-          <button aria-label="Dismiss navigation message" onClick={() => setNavigationNotice("")}>
+          <button className="icon-button compact" aria-label="Dismiss navigation message" title="Dismiss navigation message" onClick={() => setNavigationNotice("")}>
             <X size={14} />
           </button>
         </span>

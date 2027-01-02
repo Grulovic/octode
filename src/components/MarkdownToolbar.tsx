@@ -35,7 +35,7 @@ export default function MarkdownToolbar({ disabled, preview, split = false, onSp
         <CustomSelect aria-label="Markdown heading" title="Format selected lines" value="" disabled={disabled} onChange={(event) => { setPanel(null); onCommand({ action: event.target.value as MarkdownAction }); }}>
           <option value="" disabled>Heading</option><option value="paragraph">Paragraph</option><option value="heading1">Heading 1</option><option value="heading2">Heading 2</option><option value="heading3">Heading 3</option>
         </CustomSelect>
-        <div className="notes-format-buttons">{tools.map(([action, label, Icon]) => <button key={action} disabled={disabled} title={label} aria-label={label} aria-expanded={action === "link" || action === "image" || action === "table" ? panel === action : undefined} onMouseDown={(event) => event.preventDefault()} onClick={() => run(action)}><Icon size={15} /></button>)}</div>
+        <div className="notes-format-buttons">{tools.map(([action, label, Icon]) => <button className="icon-button compact" key={action} disabled={disabled} title={label} aria-label={label} aria-expanded={action === "link" || action === "image" || action === "table" ? panel === action : undefined} onMouseDown={(event) => event.preventDefault()} onClick={() => run(action)}><Icon size={15} /></button>)}</div>
       </>}
     </div>
     {!preview && panel && <form className="notes-format-options" onSubmit={(event) => {
@@ -44,7 +44,7 @@ export default function MarkdownToolbar({ disabled, preview, split = false, onSp
       setPanel(null);
     }} onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setPanel(null); } }}>
       {panel === "table" ? <><label>Columns<input aria-label="Table columns" type="number" min={1} max={12} value={columns} onChange={(event) => setColumns(Number(event.target.value))} required /></label><label>Body rows<input aria-label="Table body rows" type="number" min={1} max={30} value={rows} onChange={(event) => setRows(Number(event.target.value))} required /></label><span>Selected lines become rows; tabs separate columns. First row becomes the header.</span></> : <label className="notes-format-url">{panel === "image" ? "Image URL" : "Link URL"}<input aria-label={panel === "image" ? "Image URL" : "Link URL"} type="url" required value={url} onChange={(event) => setUrl(event.target.value)} /></label>}
-      <button className="secondary-button" type="submit" disabled={disabled}>Insert</button><button className="secondary-button" type="button" onClick={() => setPanel(null)}>Cancel</button>
+      <button className="secondary-button compact" type="submit" disabled={disabled}>Insert</button><button className="secondary-button compact" type="button" onClick={() => setPanel(null)}>Cancel</button>
     </form>}
   </div>;
 }

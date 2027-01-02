@@ -349,7 +349,7 @@ export default memo(function ApiWorkspace({
             <option value="request">Add request</option>
             <option value="folder">Add folder</option>
           </CustomSelect>
-          <button
+          <button className="icon-button compact"
             title="Collapse all folders"
             aria-label="Collapse all folders"
             disabled={!doc.folders.length}
@@ -638,7 +638,7 @@ export default memo(function ApiWorkspace({
       >
         <div className="service-subheading">
           <strong>Current session</strong>
-          <button
+          <button className="secondary-button compact"
             aria-label="Clear API history"
             disabled={!history.length}
             onClick={() => setHistory([])}
@@ -732,7 +732,7 @@ export default memo(function ApiWorkspace({
         </label>
         <button
           disabled={loading}
-          className="secondary-button environment-icon-button"
+          className="icon-button"
           title="Create environment"
           aria-label="New environment"
           onClick={createEnvironment}
@@ -743,7 +743,7 @@ export default memo(function ApiWorkspace({
           <>
             <button
               disabled={loading}
-              className="secondary-button environment-icon-button"
+              className="icon-button"
               title="Edit environment"
               aria-label="Edit environment"
               onClick={() => setTab("environment")}
@@ -752,7 +752,7 @@ export default memo(function ApiWorkspace({
             </button>
             <button
               disabled={loading}
-              className="secondary-button environment-icon-button"
+              className="icon-button danger"
               title="Delete environment"
               aria-label="Delete environment"
               onClick={() => void deleteEnvironment()}
@@ -813,7 +813,7 @@ export default memo(function ApiWorkspace({
                 />
               </Field>
               <button
-                className="api-request-action"
+                className="icon-button danger"
                 title="Delete request"
                 aria-label="Delete selected request"
                 disabled={running}
@@ -863,7 +863,7 @@ export default memo(function ApiWorkspace({
                 {running ? "Sending…" : "Send"}
               </button>
               {running && (
-                <button
+                <button className="secondary-button"
                   onClick={() =>
                     void cancel().catch((error) => onError(String(error)))
                   }
@@ -958,7 +958,8 @@ export default memo(function ApiWorkspace({
             </p>
           )
         ) : !current ? (
-          <EmptyTool icon={<ArrowDownUp size={24} />} title="Make your first request">
+          <EmptyTool icon={<ArrowDownUp size={24} />} title="Make your first request"
+            actions={<button type="button" className="primary-button" onClick={add}><Plus size={14} />New request</button>}>
             Create a request, add its URL, and Send. Use Save to keep your
             changes.
           </EmptyTool>
@@ -1144,7 +1145,7 @@ export default memo(function ApiWorkspace({
                   />
                   Format JSON
                 </label>
-                <button
+                <button className="secondary-button compact"
                   onClick={() =>
                     void exportText(
                       response.body,

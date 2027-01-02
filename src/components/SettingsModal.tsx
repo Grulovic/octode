@@ -73,7 +73,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
         <div className="modal-heading settings-heading">
           <div><h2>Settings</h2><span>Make Octode your own</span></div>
           <div className="settings-heading-actions">
-            <button
+            <button className="secondary-button"
               type="button"
               disabled={blocked || !!pendingImport}
               onClick={() => setValue({ ...defaultSettings })}
@@ -179,7 +179,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
         <div className="settings-saved-commands" role="group" aria-label="Saved terminal commands">
           <div className="settings-command-heading"><strong>Saved commands</strong><div className="settings-command-actions">
 
-            <button type="button" disabled={value.terminalCommands.length >= 100} onClick={() => setValue({ ...value, terminalCommands: [...value.terminalCommands, { id: crypto.randomUUID(), name: "", command: "" }] })}><Plus size={14} />Add command</button>
+            <button className="secondary-button compact" type="button" disabled={value.terminalCommands.length >= 100} onClick={() => setValue({ ...value, terminalCommands: [...value.terminalCommands, { id: crypto.randomUUID(), name: "", command: "" }] })}><Plus size={14} />Add command</button>
           </div></div>
           <p className="settings-note">Run in the current terminal tab. Drag the left handle to reorder. Save settings to keep edits and order.</p>
           {!value.terminalCommands.length && <p className="settings-note">No saved commands yet.</p>}
@@ -220,7 +220,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
             <input aria-label={`Command ${index + 1} name`} title="Name (optional)" type="text" maxLength={100} placeholder="Optional name" value={command.name ?? ""} onChange={(event) => setValue({ ...value, terminalCommands: value.terminalCommands.map((item) => item.id === command.id ? { ...item, name: event.target.value } : item) })} />
             <input aria-label={`Command ${index + 1} text`} title={command.command || "Command"} type="text" maxLength={4096} placeholder="npm run dev" spellCheck={false} autoCorrect="off" autoCapitalize="off" value={command.command} onChange={(event) => setValue({ ...value, terminalCommands: value.terminalCommands.map((item) => item.id === command.id ? { ...item, command: event.target.value } : item) })} />
             <div className="settings-command-row-actions">
-              <button type="button" className="settings-command-delete" aria-label={`Delete command ${index + 1}`} title="Delete command" onClick={() => setValue({ ...value, terminalCommands: value.terminalCommands.filter((item) => item.id !== command.id) })}><Trash2 size={13} /></button>
+              <button type="button" className="icon-button compact danger" aria-label={`Delete command ${index + 1}`} title="Delete command" onClick={() => setValue({ ...value, terminalCommands: value.terminalCommands.filter((item) => item.id !== command.id) })}><Trash2 size={13} /></button>
             </div>
           </div>)}
           </div>
@@ -234,7 +234,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
         <label className="settings-check"><input type="checkbox" checked={includeCredentials} disabled={blocked || !!pendingImport} onChange={(event) => setIncludeCredentials(event.target.checked)} /> Include saved passwords and secrets</label>
         {includeCredentials && <p className="settings-note">Passwords are included in this readable backup, so keep it private. Older passwords may require a one-time Keychain approval per item. After migration, Octode uses one unlock per app session. Canceling access stops the export.</p>}
         <div className="settings-data-actions">
-          <button type="button" disabled={blocked || !!pendingImport} onClick={async () => {
+          <button className="secondary-button" type="button" disabled={blocked || !!pendingImport} onClick={async () => {
             setBusy(true); setError(""); setMessage("Choose where to save the backup. Passwords are gathered after you choose a file.");
             try {
               const path = await exportAppData(includeCredentials);
@@ -242,7 +242,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
             } catch (reason) { setMessage(""); setError(String(reason)); }
             finally { setBusy(false); }
           }}>{busy && !pendingImport ? "Exporting…" : "Export app data"}</button>
-          <button type="button" disabled={blocked || !!pendingImport} onClick={() => importInput.current?.click()}>Import app data</button>
+          <button className="secondary-button" type="button" disabled={blocked || !!pendingImport} onClick={() => importInput.current?.click()}>Import app data</button>
         </div>
         <p className="settings-note">Choose Merge or Replace after selecting a backup. Project folders must be available at their saved paths or relinked through Edit project.</p>
         <input ref={importInput} type="file" accept=".json,application/json" aria-label="App data file" hidden onChange={async (event) => {
@@ -268,7 +268,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
           </CustomSelect>
           <p>{importMode === "merge" ? "Adds projects and Notes as new copies. Keeps existing projects, Notes, live drafts, and preferences; adds missing preferences." : "Replaces all saved projects, Notes, workspace settings, recovery drafts, and preferences with this backup. Closes open project workspaces and their connections. Source files stay on disk. Save or discard unsaved tool changes first. This cannot be undone without another backup."}</p>
           <div className="settings-data-actions">
-            <button type="button" disabled={busy} onClick={() => { setPendingImport(null); setError(""); }}>Cancel import</button>
+            <button className="secondary-button" type="button" disabled={busy} onClick={() => { setPendingImport(null); setError(""); }}>Cancel import</button>
             <button type="button" className="primary-button" disabled={busy} onClick={async () => {
               setBusy(true); setError(""); setMessage("");
               try {

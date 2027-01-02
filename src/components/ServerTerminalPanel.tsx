@@ -106,7 +106,7 @@ export default function ServerTerminalPanel({
     <div className="server-terminal-panel" ref={panel} hidden={!selected} tabIndex={-1}>
       <div className="terminal-toolbar">
         <span className="terminal-heading"><TerminalSquare size={14} />Terminal</span>
-        <button type="button" className="terminal-add" aria-label="New server terminal" title="New server terminal (Cmd/Ctrl+T)" onClick={() => add()}>
+        <button type="button" className="icon-button compact terminal-add" aria-label="New server terminal" title="New server terminal (Cmd/Ctrl+T)" onClick={() => add()}>
           <Plus size={14} />
         </button>
       </div>
@@ -140,7 +140,7 @@ export default function ServerTerminalPanel({
         }} />}
       {!tabs.length && (
         <EmptyTool icon={<TerminalSquare size={24} />} title="No terminal sessions." actions={
-          <button className="secondary-button" onClick={() => add()}>Open terminal</button>
+          <button className="primary-button" onClick={() => add()}>Open terminal</button>
         }>
           Open a terminal to run commands on this server.
         </EmptyTool>

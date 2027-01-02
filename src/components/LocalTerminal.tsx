@@ -267,11 +267,11 @@ export default function LocalTerminal({
             }}
           />
         </label>
-        <button aria-label="Previous match" title="Previous match (Shift+Enter)" onClick={() => find(true)}><ChevronDown className="terminal-previous-icon" size={13} /></button>
-        <button aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
+        <button className="icon-button compact" aria-label="Previous match" title="Previous match (Shift+Enter)" onClick={() => find(true)}><ChevronDown className="terminal-previous-icon" size={13} /></button>
+        <button className="icon-button compact" aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
         <span className="terminal-search-result" role="status">{searchStatus}</span>
         <span className="terminal-status" data-connected={status === "Connected"} role="status"><span className={`terminal-state-dot ${activity.active ? "terminal-output-dot" : ""}`} title={activity.active ? "New terminal output" : undefined} />{status}</span>
-        <button
+        <button className="secondary-button compact"
           onClick={() => {
             termRef.current?.clear();
             setSearchStatus("");

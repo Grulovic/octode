@@ -1,9 +1,6 @@
 .merge-workbench { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; min-width: 0; overflow: hidden; background: var(--oc-bg); }
 .merge-workbench-toolbar { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px; border-bottom: 1px solid var(--oc-border); color: var(--oc-muted); font-size: 11px; }
-.merge-workbench-toolbar > button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 4px; }
-.merge-workbench-toolbar button:hover:not(:disabled) { background: var(--oc-surface); color: var(--oc-accent); }
 .merge-workbench-actions { display: flex; gap: 8px; margin-left: auto; }
-.merge-workbench-actions button { padding: 5px 8px; border: 1px solid var(--oc-border-strong); border-radius: 4px; font-size: 11px; }
 .merge-workbench-headings, .merge-workbench-panes { display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr); min-width: 0; }
 .merge-workbench-headings { border-bottom: 1px solid var(--oc-border); background: var(--oc-panel); }
 .merge-workbench-headings > strong { padding: 8px 12px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--oc-text-strong); }

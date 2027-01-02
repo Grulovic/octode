@@ -104,9 +104,9 @@ export default function PreviewEditor({
               }
             }}
           />
-          <button onClick={findNext}>Find next</button>
-          <button
-            aria-label="Close find"
+          <button className="secondary-button compact" onClick={findNext}>Find next</button>
+          <button className="icon-button compact"
+            aria-label="Close find" title="Close find"
             onClick={() => {
               setFinding(false);
               input.current?.focus();

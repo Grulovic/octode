@@ -21,15 +21,15 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
           {recoveredDrafts.map((draft) => (
             <div key={draft.path}>
               <span title={draft.path}>{filename(draft.path)}</span>
-              <button
+              <button className="secondary-button compact"
                 onClick={() => {
                   setRecoveryReview(draft);
                 }}
               >
                 Review
               </button>
-              <button onClick={() => void restoreDraft(draft)}>Restore</button>
-              <button
+              <button className="secondary-button compact" onClick={() => void restoreDraft(draft)}>Restore</button>
+              <button className="secondary-button compact danger-outline"
                 onClick={async () => {
                   if (
                     await confirmAction(
@@ -60,8 +60,8 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
                 Last saved baseline (left) / recovered draft (right) ·{" "}
                 {filename(recoveryReview.path)}
               </strong>
-              <button
-                aria-label="Close recovery review"
+              <button className="icon-button"
+                aria-label="Close recovery review" title="Close recovery review"
                 onClick={() => setRecoveryReview(null)}
               >
                 <X size={17} />
@@ -73,7 +73,7 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
               path={recoveryReview.path}
             />
             <footer>
-              <button
+              <button className="primary-button"
                 onClick={() => {
                   void restoreDraft(recoveryReview);
                   setRecoveryReview(null);

@@ -656,7 +656,8 @@ export default memo(function DatabaseWorkspace({
     >
       {!current ? (
         <>
-          <EmptyTool icon={<Database size={24} />} title="A clear view of your data">
+          <EmptyTool icon={<Database size={24} />} title="A clear view of your data"
+            actions={<button type="button" className="primary-button" disabled={busy || !!session} onClick={addConnection}><Plus size={14} />New connection</button>}>
             Add a local SQLite file or a MySQL / PostgreSQL connection.
             Connections start in read-only mode.
           </EmptyTool>
@@ -675,7 +676,7 @@ export default memo(function DatabaseWorkspace({
               </span>
             </div>
             <div className="connection-header-buttons">
-              <button
+              <button className="icon-button"
                 title="Duplicate database"
                 aria-label={`Duplicate database ${current.name}`}
                 disabled={!!session || busy}
@@ -683,7 +684,7 @@ export default memo(function DatabaseWorkspace({
               >
                 <Copy size={18} />
               </button>
-              <button
+              <button className="icon-button danger"
                 title="Delete database"
                 aria-label={`Delete database ${current.name}`}
                 disabled={!!session || busy}
@@ -732,7 +733,7 @@ export default memo(function DatabaseWorkspace({
                   } else void connect();
                 }}
               >
-                {busy ? "Working…" : session ? "Open connection" : "Connect"}
+                {session ? "Open connection" : busy ? "Connecting…" : "Connect"}
               </button>
             </div>
           </div>
@@ -842,7 +843,7 @@ export default memo(function DatabaseWorkspace({
                         value={current.file}
                         onChange={(e) => patch({ file: e.target.value })}
                       />
-                      <button
+                      <button className="secondary-button"
                         onClick={() =>
                           void chooseLocalFile("Select SQLite database")
                             .then((file) => {
@@ -954,16 +955,16 @@ export default memo(function DatabaseWorkspace({
                     >
                       Load rows
                     </button>
-                    <button
-                      aria-label="Previous page"
+                    <button className="icon-button"
+                      aria-label="Previous page" title="Previous page"
                       disabled={busy || !result || page === 0}
                       onClick={() => void task(() => browse(table, page - 1, sort, descending, appliedFilter, true))}
                     >
                       <ChevronLeft size={16} />
                     </button>
                     <span>Page {page + 1}</span>
-                    <button
-                      aria-label="Next page"
+                    <button className="icon-button"
+                      aria-label="Next page" title="Next page"
                       disabled={busy || !result?.truncated}
                       onClick={() => void task(() => browse(table, page + 1, sort, descending, appliedFilter, true))}
                     >
@@ -986,7 +987,7 @@ export default memo(function DatabaseWorkspace({
                   value={queryName}
                   onChange={(e) => editQuery({ name: e.target.value })}
                 />
-                <button
+                <button className="secondary-button"
                   onClick={() => {
                     setSql("");
                     setQueryId("");
@@ -997,7 +998,7 @@ export default memo(function DatabaseWorkspace({
                   New
                 </button>
                 {queryId && (
-                  <button
+                  <button className="secondary-button danger-outline"
                     onClick={() => {
                       set((previous) => ({
                         ...previous,
@@ -1029,7 +1030,7 @@ export default memo(function DatabaseWorkspace({
                   {saving ? "Saving…" : saveError ? "Retry save" : "Save query"}
                 </button>
                 {busy && operation.current && (
-                  <button
+                  <button className="secondary-button"
                     onClick={() => { const operationId = operation.current; if (operationId) void callTool("cancel_operation", { operationId }).catch(error => onError(String(error))); }}
                   >
                     Stop
@@ -1139,7 +1140,7 @@ export default memo(function DatabaseWorkspace({
                   </div>}
                   <span>
                     {tab === "console" && (
-                      <button
+                      <button className="secondary-button"
                         disabled={busy || !session || !refreshStatement}
                         title="Run the SQL that produced these results again"
                         onClick={() => { if (refreshStatement) void run(refreshStatement); }}
@@ -1147,7 +1148,7 @@ export default memo(function DatabaseWorkspace({
                         <RefreshCw size={14} /> Refresh query
                       </button>
                     )}{" "}
-                    <button
+                    <button className="secondary-button"
                       disabled={busy}
                       onClick={() =>
                         void exportText(
@@ -1158,7 +1159,7 @@ export default memo(function DatabaseWorkspace({
                     >
                       Export CSV
                     </button>{" "}
-                    <button
+                    <button className="secondary-button"
                       disabled={busy}
                       title="Copy all loaded result rows as CSV with column headers"
                       onClick={() => {

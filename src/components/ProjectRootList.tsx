@@ -57,7 +57,7 @@ export default function ProjectRootList({ roots, setRoots, disabled }: {
           </button>}
           <Folder size={15} />
           <span><strong>{filename(root)}</strong><small>{root.replace(/^\/Users\/[^/]+(?=\/|$)/, "~")}</small></span>
-          <button type="button" disabled={disabled} aria-label={`Remove ${root}`}
+          <button className="icon-button compact" type="button" disabled={disabled} aria-label={`Remove ${root}`} title={`Remove ${root}`}
             onClick={() => setRoots((previous) => previous.filter((item) => item !== root))}>
             <X size={14} />
           </button>

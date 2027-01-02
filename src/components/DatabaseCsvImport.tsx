@@ -132,8 +132,8 @@ export default function DatabaseCsvImport({
           <strong>
             Import CSV · {schema}.{table}
           </strong>
-          <button
-            aria-label="Close CSV import"
+          <button className="icon-button"
+            aria-label="Close CSV import" title="Close CSV import"
             disabled={busy}
             onClick={async () => {
               if (
@@ -244,7 +244,7 @@ export default function DatabaseCsvImport({
               {error}
             </span>
           )}
-          <button
+          <button className="secondary-button"
             disabled={busy || rows.length < 2}
             onClick={() => void preview()}
           >
@@ -255,7 +255,7 @@ export default function DatabaseCsvImport({
             disabled={busy || !plan}
             onClick={() => void apply()}
           >
-            {busy ? "Working…" : "Apply reviewed import"}
+            {busy && plan ? "Applying…" : "Apply reviewed import"}
           </button>
         </footer>
       </section>

@@ -261,7 +261,7 @@ export default function ProjectSearch({
             value={replacement}
             onChange={(event) => setReplacement(event.target.value)}
           />
-          <button
+          <button className="secondary-button"
             disabled={!query || replacing}
             onClick={() => void previewReplace()}
           >
@@ -311,8 +311,8 @@ export default function ProjectSearch({
           >
             <header>
               <strong>Review replacements · {preview.length} file(s)</strong>
-              <button
-                aria-label="Close replacement preview"
+              <button className="icon-button"
+                aria-label="Close replacement preview" title="Close replacement preview"
                 disabled={replacing}
                 onClick={() => {
                   setPreview(null);
