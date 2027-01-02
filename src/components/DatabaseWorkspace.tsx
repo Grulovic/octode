@@ -11,10 +11,13 @@ import { useSaveShortcut } from "../lib/saveShortcut";
 import SqlFilterInput from "./SqlFilterInput";
 import { changedIds } from "../lib/toolChanges";
 import CustomSelect from "./CustomSelect";
+import MoreMenu from "./MoreMenu";
 import DatabaseDataGrid from "./DatabaseDataGrid";
 import { registerSearchList } from "../lib/searchDocuments";
 import type { SearchEntry } from "../lib/searchEverywhere";
 import DatabaseTableInfo from "./DatabaseTableInfo";
+import SidebarHeader, { SidebarNoMatches, SidebarSearch } from "./SidebarHeader";
+import ContentHeader from "./ContentHeader";
 import { useToolView } from "../hooks/useToolView";
 import {
   lazy,
@@ -26,7 +29,7 @@ import {
 } from "react";
 
 import { Database, Play, RefreshCw } from "./DesignIcons";
-import { ChevronLeft, ArrowLeft, ChevronRight, Plus, Copy, Save, Trash2 } from "./DesignIcons";
+import { ChevronLeft, ArrowLeft, ChevronRight, Plus, Save } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import {
   databaseDocument,
@@ -129,6 +132,7 @@ export default memo(function DatabaseWorkspace({
   const [servers, setServers] = useState<ServerConnection[]>([]);
   const [tables, setTables] = useState<DbTable[]>([]);
   const [tableSearch, setTableSearch] = useState("");
+  const [connectionSearch, setConnectionSearch] = useState("");
   const [table, setTable] = useState<DbTable | null>(null);
   const [tab, setTab] = useToolView(
     project.id,
@@ -489,7 +493,11 @@ export default memo(function DatabaseWorkspace({
     if (value.name !== undefined) setQueryName(value.name);
   };
 
+  const connectionQuery = connectionSearch.trim().toLocaleLowerCase();
+  const shownConnections = doc.connections.filter((item) => [item.name, item.engine, item.host, item.database].some((text) => text?.toLocaleLowerCase().includes(connectionQuery)));
+  const savedQueries = doc.queries.filter((query) => query.connectionId === selected);
   const addConnection = () => {
+    setConnectionSearch("");
     const connection = databaseConnection();
     set((previous) => ({
       ...previous,
@@ -512,6 +520,7 @@ export default memo(function DatabaseWorkspace({
       ...previous,
       connections: [...previous.connections, copy],
     }));
+    setConnectionSearch("");
     select(copy.id);
     setQueryId("");
     setQueryName("Untitled query");
@@ -531,18 +540,6 @@ export default memo(function DatabaseWorkspace({
           : ""
       }
       showToolbar={screen === "connections"}
-      toolbarActions={
-        <button
-          type="button"
-          className="secondary-button"
-          title="New database"
-          disabled={busy || !!session}
-          onClick={addConnection}
-        >
-          <Plus size={15} />
-          New connection
-        </button>
-      }
       {...{ loading, saving, dirty, save, saveError, changes }}
       sidebar={
         <>
@@ -575,10 +572,14 @@ export default memo(function DatabaseWorkspace({
           )}
           <div
             hidden={screen !== "connections" && !!session}
-            className="database-connections-list"
-            aria-label="Connections"
+            className="database-connections"
           >
-            {doc.connections.map((item) => (
+            <SidebarHeader title="Connections" count={doc.connections.length}>
+              <button className="icon-button" aria-label="New connection" title="New connection" disabled={busy || !!session} onClick={addConnection}><Plus size={16} /></button>
+            </SidebarHeader>
+            <SidebarSearch noun="connections" value={connectionSearch} onValueChange={setConnectionSearch} />
+            <div className="database-connections-list sidebar-list" aria-label="Connections">
+            {shownConnections.map((item) => (
               <button
                 key={item.id}
                 disabled={busy || (!!session && selected !== item.id)}
@@ -601,23 +602,24 @@ export default memo(function DatabaseWorkspace({
                 {dirtyConnections.has(item.id) && <span className="tool-unsaved-dot" role="img" aria-label={`Unsaved changes in ${item.name}`}/>}
               </button>
             ))}
+            {!shownConnections.length && !!doc.connections.length && <SidebarNoMatches noun="connections" onClear={() => setConnectionSearch("")} />}
+            </div>
           </div>
           {session && screen === "workspace" && tab === "tables" && (
             <DatabaseTableList tables={tables} selected={table} busy={busy} search={tableSearch} onSearch={setTableSearch}
               onBrowse={browseFromSidebar} />
           )}
-          {session && screen === "workspace" && tab === "database" && <p className="service-hint">Import and export data for this connection. Choose formats and tables on the right.</p>}
+          {session && screen === "workspace" && tab === "database" && <p className="service-hint sidebar-hint">Import and export data for this connection. Choose formats and tables on the right.</p>}
           <div
             hidden={screen !== "workspace" || tab !== "console"}
             className="database-query-list"
             aria-label="Saved queries"
           >
-            <div className="service-subheading">
-              <strong>Saved queries</strong>
-            </div>
+            <SidebarHeader title="Saved queries" count={savedQueries.length}>
             <button
               title="New query"
-              className="sidebar-add"
+              aria-label="New query"
+              className="icon-button"
               disabled={busy}
               onClick={(event) => {
                 event.preventDefault();
@@ -628,11 +630,11 @@ export default memo(function DatabaseWorkspace({
                 setResult(null);
               }}
             >
-              <Plus size={18} /> New query
+              <Plus size={16} />
             </button>
-            {doc.queries
-              .filter((query) => query.connectionId === selected)
-              .map((query) => (
+            </SidebarHeader>
+            <div className="sidebar-list">
+            {savedQueries.map((query) => (
                 <button
                   key={query.id}
                   className="service-list-item"
@@ -650,6 +652,7 @@ export default memo(function DatabaseWorkspace({
                   {query.name}
                 </button>
               ))}
+            </div>
           </div>
         </>
       }
@@ -664,53 +667,43 @@ export default memo(function DatabaseWorkspace({
         </>
       ) : (
         <>
-          <div
-            className="service-content connection-header"
+          <ContentHeader
+            title={current.name}
             hidden={screen !== "connections" && !!session}
+            connected={!!session && !connectionLost && !recovery.length}
+            status={`${recovery.length ? "Reconnecting…" : connectionLost && session ? "Connection lost" : session ? "Connected" : "Not connected"} · ${current.readOnly ? "Read-only connection" : "Writes enabled"}`}
           >
-            <div>
-              <h2>{current.name}</h2>
-              <span className="service-hint">
-                {recovery.length ? "Reconnecting…" : connectionLost && session ? "Connection lost" : session ? "Connected" : "Not connected"} ·{" "}
-                {current.readOnly ? "Read-only connection" : "Writes enabled"}
-              </span>
-            </div>
-            <div className="connection-header-buttons">
-              <button className="icon-button"
-                title="Duplicate database"
-                aria-label={`Duplicate database ${current.name}`}
-                disabled={!!session || busy}
-                onClick={duplicateConnection}
-              >
-                <Copy size={18} />
-              </button>
-              <button className="icon-button danger"
-                title="Delete database"
-                aria-label={`Delete database ${current.name}`}
-                disabled={!!session || busy}
-                onClick={() =>
-                  void task(async () => {
-                    if (
-                      await confirmAction(
-                        `Delete “${current.name}” and its saved queries? Its credential stays in Vault.`,
-                      )
-                    ) {
-                      set((previous) => ({
-                        ...previous,
-                        connections: previous.connections.filter(
-                          (item) => item.id !== current.id,
-                        ),
-                        queries: previous.queries.filter(
-                          (item) => item.connectionId !== current.id,
-                        ),
-                      }));
-                      select("");
-                    }
-                  })
-                }
-              >
-                <Trash2 size={18} />
-              </button>
+              <MoreMenu
+                label={`More actions for ${current.name}`}
+                items={[
+                  { label: "Duplicate", disabled: !!session || busy, onSelect: duplicateConnection },
+                  {
+                    label: "Delete",
+                    danger: true,
+                    disabled: !!session || busy,
+                    onSelect: () =>
+                      void task(async () => {
+                        if (
+                          await confirmAction(
+                            `Delete “${current.name}” and its saved queries? Its credential stays in Vault.`,
+                          )
+                        ) {
+                          set((previous) => ({
+                            ...previous,
+                            connections: previous.connections.filter(
+                              (item) => item.id !== current.id,
+                            ),
+                            queries: previous.queries.filter(
+                              (item) => item.connectionId !== current.id,
+                            ),
+                          }));
+                          select("");
+                        }
+                      }),
+                  },
+                ]}
+              />
+              {session && screen === "connections" && <button className="secondary-button" disabled={busy} onClick={() => void task(disconnect)}>Disconnect</button>}
               <button
                 className="primary-button"
                 disabled={
@@ -735,22 +728,13 @@ export default memo(function DatabaseWorkspace({
               >
                 {session ? "Open connection" : busy ? "Connecting…" : "Connect"}
               </button>
-            </div>
-          </div>
+          </ContentHeader>
           {connectionLost && session && <div className="service-content" role="status">
             Connection lost. Pending edits are kept.
             <button className="secondary-button" disabled={operationBusy || cellEditing || recovery.length > 0} onClick={() => retryRecovery("database")}>Retry connection</button>
           </div>}
-          {session && (
+          {session && screen === "workspace" && (
             <div className="database-workspace-actions">
-              {screen === "connections" && (
-                <button
-                  className="secondary-button"
-                  onClick={() => void task(disconnect)}
-                >
-                  Disconnect {current.name}
-                </button>
-              )}
               {screen === "workspace" && (
                 <>
                   <nav
@@ -814,6 +798,7 @@ export default memo(function DatabaseWorkspace({
                 disabled={!!session || busy}
                 className="service-form-grid"
               >
+                <h3>Connection</h3>
                 <Field label="Connection name">
                   <input
                     value={current.name}
@@ -881,7 +866,9 @@ export default memo(function DatabaseWorkspace({
                         onChange={(e) => patch({ database: e.target.value })}
                       />
                     </Field>
+                    <h3>Authentication</h3>
                     <div className="service-field"><span>Vault credential</span><CredentialPicker key={current.id} projectId={project.id} name={current.name} kind="login" value={current} onChange={patch} disabled={saving || busy || !!session}/></div>
+                    <h3>Network</h3>
                     <Field label="TLS">
                       <CustomSelect
                         value={current.tls}
@@ -923,6 +910,7 @@ export default memo(function DatabaseWorkspace({
                     )}
                   </>
                 )}
+                <h3>Access</h3>
                 <label className="inline-check">
                   <input
                     type="checkbox"
@@ -987,31 +975,6 @@ export default memo(function DatabaseWorkspace({
                   value={queryName}
                   onChange={(e) => editQuery({ name: e.target.value })}
                 />
-                <button className="secondary-button"
-                  onClick={() => {
-                    setSql("");
-                    setQueryId("");
-                    setQueryName("Untitled query");
-                    setResult(null);
-                  }}
-                >
-                  New
-                </button>
-                {queryId && (
-                  <button className="secondary-button danger-outline"
-                    onClick={() => {
-                      set((previous) => ({
-                        ...previous,
-                        queries: previous.queries.filter(
-                          (item) => item.id !== queryId,
-                        ),
-                      }));
-                      setQueryId("");
-                    }}
-                  >
-                    Remove query
-                  </button>
-                )}
                 <button
                   className="primary-button"
                   disabled={busy || !session || !sql.trim()}
@@ -1029,6 +992,22 @@ export default memo(function DatabaseWorkspace({
                   <Save size={14} />
                   {saving ? "Saving…" : saveError ? "Retry save" : "Save query"}
                 </button>
+                <MoreMenu
+                  label="More query actions"
+                  items={[!!queryId && {
+                    label: "Remove query",
+                    danger: true,
+                    onSelect: () => {
+                      set((previous) => ({
+                        ...previous,
+                        queries: previous.queries.filter(
+                          (item) => item.id !== queryId,
+                        ),
+                      }));
+                      setQueryId("");
+                    },
+                  }]}
+                />
                 {busy && operation.current && (
                   <button className="secondary-button"
                     onClick={() => { const operationId = operation.current; if (operationId) void callTool("cancel_operation", { operationId }).catch(error => onError(String(error))); }}
@@ -1132,12 +1111,6 @@ export default memo(function DatabaseWorkspace({
                   <strong>
                     {result.rows.length} rows · {result.rowsAffected} affected
                   </strong>
-                  {tab === "tables" && table && metadata && <div className="database-table-edit-actions">
-                    <button className="secondary-button" disabled={busy || current.readOnly} onClick={() => {
-                      setTransferTarget({ table, columns: metadata.columns, nonce: Date.now() });
-                      showDataTab("database");
-                    }}>Import CSV…</button>
-                  </div>}
                   <span>
                     {tab === "console" && (
                       <button className="secondary-button"
@@ -1148,36 +1121,44 @@ export default memo(function DatabaseWorkspace({
                         <RefreshCw size={14} /> Refresh query
                       </button>
                     )}{" "}
-                    <button className="secondary-button"
-                      disabled={busy}
-                      onClick={() =>
-                        void exportText(
-                          resultCsv(result),
-                          `${table?.name ?? "query-result"}.csv`,
-                        ).catch((reason) => onError(String(reason)))
-                      }
-                    >
-                      Export CSV
-                    </button>{" "}
-                    <button className="secondary-button"
-                      disabled={busy}
-                      title="Copy all loaded result rows as CSV with column headers"
-                      onClick={() => {
-                        void copyTextToClipboard(resultCsv(result))
-                          .then(() => setCopiedResult(result))
-                          .catch((reason) => onError(String(reason)));
-                      }}
-                    >
-                      <Copy size={13} />
-                      Copy all as CSV
-                    </button>{" "}
                     {copiedResult === result && (
-                      <span role="status">Copied </span>
+                      <span role="status">Copied</span>
                     )}
-                    · {result.elapsedMs} ms
+                    {result.elapsedMs} ms
                     {result.truncated
                       ? " · More rows available / display limit reached"
                       : ""}
+                    <MoreMenu
+                      compact
+                      label="More result actions"
+                      items={[
+                        tab === "tables" && !!table && !!metadata && {
+                          label: "Import CSV…",
+                          disabled: busy || current.readOnly,
+                          onSelect: () => {
+                            setTransferTarget({ table, columns: metadata.columns, nonce: Date.now() });
+                            showDataTab("database");
+                          },
+                        },
+                        {
+                          label: "Export CSV",
+                          disabled: busy,
+                          onSelect: () =>
+                            void exportText(
+                              resultCsv(result),
+                              `${table?.name ?? "query-result"}.csv`,
+                            ).catch((reason) => onError(String(reason))),
+                        },
+                        {
+                          label: "Copy all as CSV",
+                          disabled: busy,
+                          onSelect: () =>
+                            void copyTextToClipboard(resultCsv(result))
+                              .then(() => setCopiedResult(result))
+                              .catch((reason) => onError(String(reason))),
+                        },
+                      ]}
+                    />
                   </span>
                 </div>
                 <DatabaseDataGrid

@@ -67,3 +67,12 @@
 
 /* Dialog footers. */
 :root :is(.modal-footer, [role="dialog"] > footer, [role="dialog"] > form > footer) :is(.primary-button, .secondary-button) { height: var(--oc-control-dialog); min-height: var(--oc-control-dialog); }
+
+
+/* "…" menus: an icon button on the shared dropdown. Doubled class beats the dropdown's own sizing. */
+:root .more-menu.more-menu.custom-select.custom-select { display: inline-flex; flex: none; width: var(--oc-control); min-width: 0; max-width: none; height: var(--oc-control); min-height: 0; padding: 0; border: 0; background: transparent; }
+:root .more-menu.more-menu.custom-select.compact { width: var(--oc-control-dense); height: var(--oc-control-dense); }
+:root .more-menu.more-menu.custom-select.custom-select:is(:hover, [aria-expanded="true"]):not(:disabled) { background: var(--oc-selection); color: var(--oc-text-strong); }
+:root .more-menu.custom-select:disabled { opacity: 1; }
+:root .more-menu > .custom-select-label { display: flex; align-items: center; justify-content: center; }
+:root .custom-select-option:not(:disabled) .more-menu-danger { color: var(--oc-error); }

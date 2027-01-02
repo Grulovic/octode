@@ -1,8 +1,9 @@
 import { callTool } from "../lib/nativeCommands";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Copy, Download, Pause, Play, Search, Square, X } from "lucide-react";
+import { Pause, Play, Search, Square, X } from "lucide-react";
 import { Plus, Trash2 } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
+import MoreMenu from "./MoreMenu";
 import { Field, confirmAction } from "./ToolLayout";
 import { registerMcpState } from "../lib/mcpState";
 import type { LogSource, ServerConnection } from "../toolTypes";
@@ -168,14 +169,16 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
           <button className="primary-button" disabled={!session || watching} onClick={() => { if (session) { setText(""); setNewLines(0); setWatch({ session, path: source.path, key: crypto.randomUUID() }); } }}><Play size={14}/>Watch</button>
           <button className="secondary-button" disabled={!watching} onClick={() => { setWatch(null); setStatus("Stopped"); }}><Square size={14}/>Stop</button>
           <button className="secondary-button" onClick={() => { setPaused(!paused); setNewLines(0); }}><Pause size={14}/>{paused ? `Resume scrolling${newLines ? ` (${newLines} new lines)` : ""}` : "Pause scrolling"}</button>
-          <button className="secondary-button" title="Edit log source" onClick={() => setEditor({ ...source })}>Edit</button>
-          <button className="icon-button danger" title="Remove log source" aria-label="Remove log source" onClick={() => void removeSource(source)}><Trash2 size={15}/></button>
+          <MoreMenu label="More log actions" items={[
+            { label: "Copy displayed entries", onSelect: () => void navigator.clipboard.writeText(filtered.join("\n")).catch(e => onError(String(e))) },
+            { label: "Export displayed entries", onSelect: () => void exportDisplayed() },
+            { label: "Edit source", onSelect: () => setEditor({ ...source }) },
+            { label: "Remove source", danger: true, onSelect: () => void removeSource(source) },
+          ]}/>
         </div>
         <p className="service-hint server-log-status" role="status">{!session ? "Disconnected · Connect to watch logs." : status}</p>
         <div className="server-log-toolbar"><input aria-label="Search log entries" placeholder="Search log entries…" value={query} onChange={e => setQuery(e.target.value)} spellCheck={false}/>
           <CustomSelect aria-label="Log level" value={level} onChange={e => setLevel(e.target.value)}><option value="all">All levels</option><option value="error">Errors</option><option value="warning">Warnings</option><option value="info">Other entries</option></CustomSelect>
-          <button className="icon-button" title="Copy displayed entries" aria-label="Copy displayed entries" onClick={() => void navigator.clipboard.writeText(filtered.join("\n")).catch(e => onError(String(e)))}><Copy size={14}/></button>
-          <button className="icon-button" title="Export displayed entries" aria-label="Export displayed entries" onClick={() => void exportDisplayed()}><Download size={14}/></button>
         </div>
         <div ref={viewer} className="server-log-output" tabIndex={0} aria-label="Remote log output">{filtered.map((entry, i) => <pre key={i} className={`log-level-${logLevel(entry)}`}>{renderEntry(entry)}</pre>)}</div>
         <p className="service-hint">Recent output only · up to 3,000 lines / 512 KB · switching server or Server tab stops watching.</p>

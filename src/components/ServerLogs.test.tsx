@@ -7,6 +7,7 @@ vi.mock("../lib/toolsBridge", () => ({ nativeTool: native.call }));
 import ServerLogs, { appendLog, logGroups, logLevel, mappedLogPath } from "./ServerLogs";
 import { serverConnection } from "../lib/toolDefaults";
 import type { ServerConnection } from "../toolTypes";
+import { chooseMore } from "../test/moreMenu";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root;
 const patch = vi.fn();
@@ -101,9 +102,21 @@ it("removes a source from its row without interrupting another source's watcher 
     await act(async () => vi.advanceTimersByTimeAsync(1200));
     expect(native.call.mock.calls.every(([command]) => command === "ssh_log_read")).toBe(true);
     expect(native.call).toHaveBeenCalledTimes(2);
-    await click("Remove log source Laravel");
+    await chooseMore("More log actions", "Remove source");
     expect(patch).toHaveBeenLastCalledWith({ logSources: [] });
     await act(async () => vi.advanceTimersByTimeAsync(2400));
     expect(native.call).toHaveBeenCalledTimes(2);
   } finally { confirm.mockRestore(); }
+});
+
+it("edits the source and copies the displayed entries from the log menu", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  native.call.mockResolvedValue({ cursor: { path: "/app/storage/logs/laravel.log", offset: 4, anchor: [] }, bytes: [...new TextEncoder().encode("live")], reset: false, skipped: false });
+  await act(async () => root.render(<Harness/>));
+  await click("Watch");
+  await chooseMore("More log actions", "Copy displayed entries");
+  expect(writeText).toHaveBeenCalledWith("live");
+  await chooseMore("More log actions", "Edit source");
+  expect(document.querySelector<HTMLInputElement>(".server-log-editor input")!.value).toBe("Laravel");
 });

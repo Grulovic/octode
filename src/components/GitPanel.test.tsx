@@ -26,6 +26,7 @@ vi.mock("../editor/runtime", () => ({
 vi.mock("@tauri-apps/plugin-dialog", () => ({ confirm: async () => true }));
 import GitPanel from "./GitPanel";
 import { closeActiveTab } from "../lib/closeTab";
+import { chooseMore, moreLabels } from "../test/moreMenu";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root;
 const props = {
@@ -558,13 +559,12 @@ it("shows actions for the selected local branch and keeps a failed rename editab
   await act(async () => document.querySelector<HTMLButtonElement>('.git-branch-row[title="main"]')!.click());
   const detail = document.querySelector('[aria-label="Branch details"]')!;
   expect(detail.textContent).toContain("Current branch");
-  expect(detail.textContent).not.toContain("Delete…");
+  expect(await moreLabels("More branch actions")).toEqual(["Rename…"]);
   expect(document.querySelector(".git-branch-form")).toBeNull();
 
   await act(async () => document.querySelector<HTMLButtonElement>('.git-branch-row[title="feature"]')!.click());
-  expect(detail.textContent).toContain("Merge into main…");
-  expect(detail.textContent).toContain("Delete…");
-  await click(".git-branch-actions button", "Rename…");
+  expect(await moreLabels("More branch actions")).toEqual(["Merge into main…", "Rename…", "Delete…"]);
+  await chooseMore("More branch actions", "Rename…");
   const form = detail.querySelector("form")!;
   const name = form.querySelector("input")!;
   expect(name.value).toBe("feature");
@@ -592,9 +592,7 @@ it("keeps merge direction and the guarded merge action available for the selecte
   await act(async () => document.querySelector<HTMLButtonElement>('.git-branch-row[title="feature"]')!.click());
   const details = document.querySelector('[aria-label="Branch details"]')!;
   expect(details.textContent).toContain("feature → main");
-  const merge = [...details.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.textContent === "Merge into main…")!;
-  expect(merge.disabled).toBe(false);
-  await act(async () => merge.click());
+  await chooseMore("More branch actions", "Merge into main…");
   expect(harness.invoke).toHaveBeenCalledWith("git_action", expect.objectContaining({ request: expect.objectContaining({ action: "merge", value: "feature", expectedBranch: "main", expectedHead: "abc" }) }));
   expect(document.querySelector('[aria-label="Repository browser"]')).not.toBeNull();
   expect(document.querySelector('[aria-label="Commit message"]')).not.toBeNull();

@@ -80,6 +80,9 @@ npm run buildDev -- --check --offline
 ## Design conventions and known pitfalls
 
 - Buttons: `src/theme/controls.css` is the only owner of type, size, and state. Use `primary-button` for an area's one main action, `secondary-button` for supporting ones (add `danger-outline` when destructive), and `icon-button` with a title and label for quiet utilities (add `danger` for delete). Add `compact` in dense areas. Tool CSS sets layout only. Tool headers are 44 px with Save last; unsaved state uses the orange dot; empty screens use `EmptyTool` with a filled first action.
+- Toolbars show frequent actions; occasional ones go in the shared `MoreMenu.tsx` "…" menu, with destructive items last and marked `danger`. Keep SFTP Upload/Download, SQL Run/Save, Git sync/commit, and everyday Code actions visible.
+- Tool sidebars share `SidebarHeader.tsx`: header (title and count, actions, + last), search, then a `sidebar-list` with 32 px one-line or 44 px two-line rows. They start at `SIDEBAR_WIDTH`; widths the user set are kept per tool. Creating an item clears the sidebar search. In API and Notes the header is also the drop target for moving items to the top level.
+- Servers and Database use `ContentHeader.tsx`: one 44 px row with name, status, then actions, main action last. Connection forms are split by short `h3` headings.
 - Deep Ocean tokens: `src/theme/tokens.css`, `palette.ts`, `redesign.css`; shared icons in `DesignIcons.tsx`, file-extension icons in `FileIcon.tsx`, dropdowns in `CustomSelect.tsx`.
 - UI font is bundled Inter; code/terminal font is bundled JetBrains Mono. Fonts and SIL OFL notices ship in `public/fonts`; no runtime download/install is required.
 - Composite search/filter controls own focus styling on the **whole wrapper**. Inner inputs must not show a second outline/ring. The broad `redesign.css` `:focus-visible` rule can beat component CSS; check selector specificity and native appearance. Notes search uses whole-bar background change.

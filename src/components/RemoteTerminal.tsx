@@ -1,3 +1,4 @@
+import MoreMenu from "./MoreMenu";
 import { callTool } from "../lib/nativeCommands";
 import { installTerminalPresentation } from "../lib/terminalPresentation";
 import { findTerminalMatch, type TerminalMatch } from "../lib/terminalSearch";
@@ -19,7 +20,7 @@ import {
 
 import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
-import { Search, ChevronDown, RefreshCw } from "./DesignIcons";
+import { Search, ChevronDown } from "./DesignIcons";
 export default function RemoteTerminal({
   session,
   visible,
@@ -249,16 +250,11 @@ export default function RemoteTerminal({
           <button className="icon-button compact" type="button" aria-label="Next match" title="Next match (Enter)" onClick={() => find()}><ChevronDown size={13} /></button>
           <span className="terminal-search-result" role="status">{searchStatus}</span>
         </div>
-        <button className="secondary-button compact" type="button" onClick={onRestart} title="Restart this SSH shell"><RefreshCw size={13}/>Restart shell</button>
         <span className="remote-terminal-status">{activity.active && <span className="terminal-output-dot" role="img" aria-label="New terminal output" />}{status}</span>
-        <button className="secondary-button compact"
-          type="button"
-          aria-pressed={highlighting}
-          title="Highlight plain output in all server terminals. Existing program colors are preserved."
-          onClick={() => setTerminalHighlightEnabled(!highlighting)}
-        >
-          Highlighting {highlighting ? "on" : "off"}
-        </button>
+        <MoreMenu compact label="More terminal actions" items={[
+          { label: "Restart shell", onSelect: onRestart },
+          { label: highlighting ? "Turn highlighting off" : "Turn highlighting on", onSelect: () => setTerminalHighlightEnabled(!highlighting) },
+        ]} />
       </div>
       <div className="terminal-mount" ref={host} />
     </div>

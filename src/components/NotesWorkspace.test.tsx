@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { chooseMore, moreLabels } from "../test/moreMenu";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
@@ -81,13 +82,13 @@ it("Save as exports the current draft without marking the app note saved", async
     await act(async () => root.render(<NotesProvider runtime={runtime}><Harness /></NotesProvider>));
     await act(async () => model.create());
     await act(async () => model.update({ title: "scratch.sql", text: "select 1;" }));
-    const saveAs = host.querySelector<HTMLButtonElement>(".notes-save-as")!;
-    await act(async () => saveAs.click());
+    expect(await moreLabels("More note actions")).toEqual(["Save as…", "Copy MD for Gmail"]);
+    await chooseMore("More note actions", "Save as…");
     expect(storage.export).toHaveBeenCalledWith("select 1;", "scratch.sql", "Save note as");
     expect(storage.save).not.toHaveBeenCalled();
     expect(model.dirty).toBe(true);
     storage.export.mockRejectedValue(new Error("Disk full"));
-    await act(async () => saveAs.click());
+    await chooseMore("More note actions", "Save as…");
     expect(host.querySelector('[role="alert"]')?.textContent).toContain("Disk full");
     expect(model.note?.text).toBe("select 1;");
   } finally { await act(async () => root.unmount()); host.remove(); }
@@ -106,7 +107,7 @@ it("opens selected files and drops file copies without overwriting the current d
     const old = model.active;
     storage.readFiles.mockResolvedValueOnce({ notes: [{ id: "imported-1", title: "query.sql", text: "select 1;" }], errors: [] });
     const picker = host.querySelector<HTMLInputElement>('[aria-label="Open note files"]')!;
-    const open = [...host.querySelectorAll<HTMLButtonElement>(".notes-file-actions button")].find((button) => button.textContent === "Open")!;
+    const open = [...host.querySelectorAll<HTMLButtonElement>(".sidebar-header button")].find((button) => button.textContent === "Open")!;
     const showPicker = vi.spyOn(picker, "click");
     await act(async () => open.click());
     expect(showPicker).toHaveBeenCalledOnce();
@@ -481,5 +482,28 @@ it("creates a note directly inside the folder whose hover action was clicked", a
     expect(model.note?.folderId).toBe("work");
     expect(model.creationFolder).toBe("work");
     expect(storage.save).not.toHaveBeenCalled();
+  } finally { await act(async () => root.unmount()); host.remove(); }
+});
+it("has one New note button and keeps folder tools and the top-level target in the sidebar header", async () => {
+  storage.load.mockResolvedValue([]);
+  let model!: ReturnType<typeof useNotes>;
+  function Harness() { model = useNotes(); return <NotesWorkspace />; }
+  const host = document.createElement("div"); document.body.append(host); const root = createRoot(host);
+  try {
+    await act(async () => root.render(<NotesProvider runtime={createWorkspaceRuntime()}><Harness /></NotesProvider>));
+    const header = host.querySelector(".notes-sidebar .sidebar-header")!;
+    expect(host.querySelector<HTMLElement>(".notes-sidebar")!.style.width).toBe("300px");
+    expect(host.querySelector('[aria-label="Add note"]')).toBeNull();
+    expect(host.querySelector(".notes-folder-toolbar")).toBeNull();
+    for (const label of ["New note", "Add folder", "Collapse all folders"]) expect(header.querySelector(`[aria-label="${label}"]`)).not.toBeNull();
+    expect(header.getAttribute("data-note-folder")).toBe("");
+    await act(async () => header.querySelector<HTMLButtonElement>('[aria-label="Add folder"]')!.click());
+    const folder = model.creationFolder;
+    expect(folder).toBeTruthy();
+    await act(async () => header.querySelector<HTMLButtonElement>('[aria-label="New note"]')!.click());
+    expect(model.notes[0].folderId).toBe(folder);
+    await act(async () => header.querySelector<HTMLButtonElement>(".sidebar-header-title")!.click());
+    expect(model.creationFolder).toBe("");
+    expect(header.querySelector("strong")?.textContent).toBe("Notes 1");
   } finally { await act(async () => root.unmount()); host.remove(); }
 });

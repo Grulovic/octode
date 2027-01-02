@@ -10,11 +10,14 @@ import { registerMcpState } from "../lib/mcpState";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import { changedIds } from "../lib/toolChanges";
 import CustomSelect from "./CustomSelect";
+import MoreMenu from "./MoreMenu";
 import type { SearchEntry } from "../lib/searchEverywhere";
+import SidebarHeader, { SidebarNoMatches, SidebarSearch } from "./SidebarHeader";
+import ContentHeader from "./ContentHeader";
 import { useToolView } from "../hooks/useToolView";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ArrowUp, Download, Upload } from "lucide-react";
-import { Server, Copy, Plus, RefreshCw, Trash2 } from "./DesignIcons";
+import { Server, Plus, RefreshCw } from "./DesignIcons";
 import { useToolDocument } from "../hooks/useToolDocument";
 import { serverDocument, serverConnection } from "../lib/toolDefaults";
 import type { RemoteEntry, ServerConnection } from "../toolTypes";
@@ -66,6 +69,7 @@ export default memo(function ServersWorkspace({
   const [tab, setTab] = useState("settings");
   const [choosing, setChoosing] = useState(true);
   const [localFile, setLocalFile] = useState("");
+  const [search, setSearch] = useState("");
   const opened = useRef(false);
   useEffect(() => {
     if (!visible) opened.current = false;
@@ -93,7 +97,8 @@ export default memo(function ServersWorkspace({
   const [pathInput, setPathInput] = useState(".");
   const [entries, setEntries] = useState<RemoteEntry[]>([]);
   const [file, selectFile] = useState<RemoteEntry | null>(null);
-  const [newName, setNewName] = useState("");
+  // Names a new folder, or renames `file`, in the folder that was open when it started.
+  const [naming, setNaming] = useState<{ folder: string; file?: RemoteEntry; value: string } | null>(null);
   const [message, setMessage] = useState("");
   const listingRef = useRef<() => Promise<void>>(async () => {});
   const transfers = useTransfers(() => {
@@ -142,7 +147,10 @@ export default memo(function ServersWorkspace({
         item.id === selected ? { ...item, ...value } : item,
       ),
     }));
+  const query = search.trim().toLocaleLowerCase();
+  const shownConnections = doc.connections.filter((item) => [item.name, `${item.username}@${item.host}`].some((text) => text.toLocaleLowerCase().includes(query)));
   const add = () => {
+    setSearch("");
     const connection = serverConnection();
     set((previous) => ({
       ...previous,
@@ -164,6 +172,7 @@ export default memo(function ServersWorkspace({
       setPathInput(value.path);
       setEntries([...value.entries].sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name)));
       selectFile(null);
+      setNaming((previous) => previous?.folder === value.path ? previous : null);
     } catch (error) { if (isCurrent()) throw error; }
   };
   const [connecting, setConnecting] = useState<{ name: string; address: string; stage: string } | null>(null);
@@ -200,6 +209,7 @@ export default memo(function ServersWorkspace({
     setSessions(sessionsRef.current);
     transfers.cancelSession(session);
     selectFile(null);
+    setNaming(null);
     setEntries([]);
     if (tab === "files") setChoosing(true);
     await callTool("ssh_close", { id: session });
@@ -232,6 +242,29 @@ export default memo(function ServersWorkspace({
       transfers.enqueue({ session, remote, local, upload });
       setMessage("Added to transfer queue");
     });
+  const nameReady = !!naming?.value && !naming.value.includes("/") && naming.value !== naming.file?.name;
+  const applyName = () =>
+    task(async () => {
+      if (!naming) return;
+      const target = `${naming.folder}/${naming.value}`;
+      await callTool("sftp_mutate", naming.file
+        ? { id: session, action: "rename", path: naming.file.path, destination: target }
+        : { id: session, action: "mkdir", path: target, destination: "" });
+      setNaming(null);
+      await list(path);
+    });
+  const addToLogs = () => {
+    if (!current || !file || file.directory) return;
+    const existing = current.logSources?.find(source => source.path === file.path);
+    if (!existing) patch({ logSources: [...(current.logSources ?? []), { id: crypto.randomUUID(), name: file.name, path: file.path }] });
+    setTab("logs");
+  };
+  const deleteRemote = () =>
+    task(async () => {
+      if (!file || !(await confirmAction(`Delete ${file.path}? This cannot be undone. Folders must be empty.`))) return;
+      await callTool("sftp_mutate", { id: session, action: file.directory ? "rmdir" : "delete", path: file.path, destination: "" });
+      await list(path);
+    });
   const duplicate = () => {
     if (!current || busy) return;
     const copy = structuredClone(current);
@@ -240,6 +273,7 @@ export default memo(function ServersWorkspace({
     delete copy.logLocalRoot;
     copy.id = crypto.randomUUID();
     copy.name = `${current.name} copy`;
+    setSearch("");
     if (copy.credentialDraft) copy.credentialDraft.id = crypto.randomUUID();
     set((previous) => ({
       ...previous,
@@ -249,6 +283,7 @@ export default memo(function ServersWorkspace({
     setTab("settings");
     setEntries([]);
     selectFile(null);
+    setNaming(null);
     setPath(".");
   };
   const remove = () =>
@@ -274,7 +309,7 @@ export default memo(function ServersWorkspace({
     selectedRef.current = item.id;
     setEntries([]);
     selectFile(null);
-    setNewName("");
+    setNaming(null);
     setPath(".");
     setPathInput(".");
     if (tab === "logs") setChoosing(false);
@@ -309,26 +344,19 @@ export default memo(function ServersWorkspace({
               setChoosing(true);
               setLocalFile("");
             }}>{label}</button>)}
-        </nav>{tab === "settings" && <button
-          type="button"
-          className="secondary-button"
-          title="New server"
-          disabled={busy}
-          onClick={add}
-        >
-          <Plus size={15} />
-          New connection
-        </button>}</>
+        </nav></>
       }
       {...{ loading, dirty, saving, save, saveError, changes }}
       sidebar={tab === "files" ? <SftpLocalFiles selected={localFile} select={setLocalFile}/> : tab !== "settings" ? null :
         <>
-          {doc.connections.map((item) => (
-            <div
-              className={`api-request-row ${selected === item.id ? "selected" : ""}`}
-              key={item.id}
-            >
+          <SidebarHeader title="Connections" count={doc.connections.length}>
+            <button className="icon-button" aria-label="New connection" title="New connection" disabled={busy} onClick={add}><Plus size={16} /></button>
+          </SidebarHeader>
+          <SidebarSearch noun="connections" value={search} onValueChange={setSearch} />
+          <div className="sidebar-list" aria-label="Connections">
+          {shownConnections.map((item) => (
               <button
+                key={item.id}
                 className={`service-list-item ${selected === item.id ? "selected" : ""}`}
                 disabled={busy}
                 onClick={() => {
@@ -336,6 +364,7 @@ export default memo(function ServersWorkspace({
                   setTab("settings");
                   setEntries([]);
                   selectFile(null);
+                  setNaming(null);
                   setPath(".");
                 }}
               >
@@ -350,8 +379,9 @@ export default memo(function ServersWorkspace({
                 </span>
                 {dirtyConnections.has(item.id) && <span className="tool-unsaved-dot" role="img" aria-label={`Unsaved changes in ${item.name}`}/>}
               </button>
-            </div>
           ))}
+          {!shownConnections.length && !!doc.connections.length && <SidebarNoMatches noun="connections" onClear={() => setSearch("")} />}
+          </div>
         </>
       }
     >
@@ -362,36 +392,19 @@ export default memo(function ServersWorkspace({
         emptyServers
       ) : (
         <>
-          <div className={tab === "files" ? "sftp-host-header connection-header" : "service-content connection-header"}>
-            <div>
-              <div className="connection-title">
-                <h2>{current.name}</h2>
-              </div>
-              {tab !== "files" && <p className="service-hint">
-                {recovery.includes(selected) ? "Reconnecting…" : session ? "SSH connected" : "Not connected"} · Changes require
-                Save
-              </p>}
-            </div>
-            <div className={tab === "settings" ? "connection-header-buttons" : "connection-header-buttons server-session-actions"}>{tab !== "settings" && <button className="secondary-button" disabled={busy} onClick={() => setChoosing(true)}>Choose server</button>}
-              {tab === "settings" && <>
-                <button className="icon-button"
-                  title="Duplicate server"
-                  aria-label={`Duplicate server ${current.name}`}
-                  disabled={busy}
-                  onClick={duplicate}
-                >
-                  <Copy size={18} />
-                </button>
-                <button className="icon-button danger"
-                  title="Delete server"
-                  aria-label={`Delete server ${current.name}`}
-                  disabled={busy || !!session}
-                  onClick={() => void remove()}
-                >
-                  <Trash2 size={18} />
-                </button>
-
-              </>}
+          <ContentHeader
+            title={current.name}
+            connected={!!session && !recovery.includes(selected)}
+            status={recovery.includes(selected) ? "Reconnecting…" : session ? "SSH connected" : "Not connected"}
+          >
+              {tab !== "settings" && <button className="secondary-button" disabled={busy} onClick={() => setChoosing(true)}>Choose server</button>}
+              {tab === "settings" && <MoreMenu
+                label={`More actions for ${current.name}`}
+                items={[
+                  { label: "Duplicate", disabled: busy, onSelect: duplicate },
+                  { label: "Delete", danger: true, disabled: busy || !!session, onSelect: () => void remove() },
+                ]}
+              />}
               <button
                 className={session ? "secondary-button" : "primary-button"}
                 disabled={busy}
@@ -401,13 +414,13 @@ export default memo(function ServersWorkspace({
               >
                 {connecting ? "Connecting…" : session ? "Disconnect" : "Connect"}
               </button>
-            </div>
-          </div>
+          </ContentHeader>
           <div className="service-content" hidden={tab !== "settings"}>
             <fieldset
               disabled={!!session || busy}
               className="service-form-grid"
             >
+              <h3>Connection</h3>
               <Field label="Connection name">
                 <input
                   value={current.name}
@@ -434,6 +447,7 @@ export default memo(function ServersWorkspace({
                   }
                 />
               </Field>
+              <h3>Authentication</h3>
               <Field label="Authentication">
                 <CustomSelect value={current.auth} onChange={(e) => patch({ auth: e.target.value as ServerConnection["auth"], vaultItemId: "", credentialDraft: undefined })}>
                   <option value="agent">SSH agent</option><option value="key">Private key</option><option value="password">Password</option>
@@ -441,7 +455,7 @@ export default memo(function ServersWorkspace({
               </Field>
               <div className="service-field"><span>Vault credential</span><CredentialPicker key={`${current.id}:${current.auth}`} projectId={project.id} name={current.name} kind={current.auth === "key" ? "privateKey" : current.auth === "agent" ? "agent" : "login"} value={current} onChange={patch} disabled={saving || busy}/></div>
             </fieldset>
-            <p className="service-hint server-fingerprint-hint">Host fingerprints are recorded automatically on first connection and verified on every reconnect.</p>
+            <p className="service-hint server-fingerprint-hint">Changes require Save. Host fingerprints are recorded automatically on first connection and verified on every reconnect.</p>
 
           </div>
           {tab === "logs" && <Suspense fallback={<div className="loading">Preparing logs…</div>}><ServerLogs key={current.id} connection={current} session={session} projectId={project.id} roots={folderOrder} onOpenFile={onOpenFile} patch={patch} onError={onError}/></Suspense>}
@@ -470,7 +484,32 @@ export default memo(function ServersWorkspace({
                 >
                   <RefreshCw size={15} />
                 </button>
+                <button className="icon-button" title="Upload a file here" aria-label="Upload" disabled={busy} onClick={() => void transfer(true)}>
+                  <Upload size={16} />
+                </button>
+                <button className="icon-button" title="Download selected file" aria-label="Download" disabled={busy || !file || file.directory} onClick={() => void transfer(false)}>
+                  <Download size={16} />
+                </button>
+                <MoreMenu label="More file actions" disabled={busy} items={[
+                  { label: "New folder…", onSelect: () => setNaming({ folder: path, value: "" }) },
+                  { label: "Add to Logs", disabled: !file || file.directory, onSelect: addToLogs },
+                  { label: "Rename…", disabled: !file, onSelect: () => file && setNaming({ folder: path, file, value: file.name }) },
+                  { label: "Delete", danger: true, disabled: !file, onSelect: () => void deleteRemote() },
+                ]} />
               </div>
+              {naming && <form className="sftp-toolbar sftp-naming" onSubmit={(event) => { event.preventDefault(); if (nameReady && !busy) void applyName(); }}>
+                <input
+                  autoFocus
+                  aria-label="New remote name"
+                  placeholder={naming.file ? "New name" : "Folder name"}
+                  value={naming.value}
+                  onFocus={(event) => event.currentTarget.select()}
+                  onChange={(event) => setNaming({ ...naming, value: event.target.value })}
+                  onKeyDown={(event) => { if (event.key === "Escape") setNaming(null); }}
+                />
+                <button type="submit" className="primary-button" disabled={busy || !nameReady}>{naming.file ? "Rename" : "Create folder"}</button>
+                <button type="button" className="secondary-button" onClick={() => setNaming(null)}>Cancel</button>
+              </form>}
               {message && <p role="status">{message}</p>}
               {transfers.jobs.length > 0 && (
                 <section className="transfer-queue" aria-label="File transfers">
@@ -504,92 +543,6 @@ export default memo(function ServersWorkspace({
               )}
               <SftpTable label="Remote files" entries={entries} selected={file?.path} select={selectFile}
                 open={entry => void task(() => list(entry.path))}/>
-              <details className="sftp-file-actions"><summary>File actions</summary>
-              <div className="sftp-toolbar">
-                <button className="secondary-button" disabled={busy || !file || file.directory} onClick={() => {
-                  if (!file || file.directory) return;
-                  const existing = current.logSources?.find(source => source.path === file.path);
-                  if (!existing) patch({ logSources: [...(current.logSources ?? []), { id: crypto.randomUUID(), name: file.name, path: file.path }] });
-                  setTab("logs");
-                }}>Add to Logs</button>
-                <button className="secondary-button" disabled={busy} onClick={() => void transfer(true)}>
-                  <Upload size={14} />
-                  Upload
-                </button>
-                <button className="secondary-button"
-                  disabled={busy || !file || file.directory}
-                  onClick={() => void transfer(false)}
-                >
-                  <Download size={14} />
-                  Download
-                </button>
-              </div>
-              <div className="sftp-toolbar">
-                <input
-                  aria-label="New remote name"
-                  placeholder="New folder name or rename target"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                />
-                <button className="secondary-button"
-                  disabled={busy || !newName || newName.includes("/")}
-                  onClick={() =>
-                    void task(async () => {
-                      await callTool("sftp_mutate", {
-                        id: session,
-                        action: "mkdir",
-                        path: `${path}/${newName}`,
-                        destination: "",
-                      });
-                      setNewName("");
-                      await list(path);
-                    })
-                  }
-                >
-                  New folder
-                </button>
-                <button className="secondary-button"
-                  disabled={busy || !file || !newName || newName.includes("/")}
-                  onClick={() =>
-                    void task(async () => {
-                      if (!file) return;
-                      await callTool("sftp_mutate", {
-                        id: session,
-                        action: "rename",
-                        path: file.path,
-                        destination: `${path}/${newName}`,
-                      });
-                      setNewName("");
-                      await list(path);
-                    })
-                  }
-                >
-                  Rename selected
-                </button>
-                <button className="secondary-button danger-outline"
-                  disabled={busy || !file}
-                  onClick={() =>
-                    void task(async () => {
-                      if (
-                        file &&
-                        (await confirmAction(
-                          `Delete ${file.path}? This cannot be undone. Folders must be empty.`,
-                        ))
-                      ) {
-                        await callTool("sftp_mutate", {
-                          id: session,
-                          action: file.directory ? "rmdir" : "delete",
-                          path: file.path,
-                          destination: "",
-                        });
-                        await list(path);
-                      }
-                    })
-                  }
-                >
-                  Delete selected
-                </button>
-              </div></details>
             </div>
           )}
         </>

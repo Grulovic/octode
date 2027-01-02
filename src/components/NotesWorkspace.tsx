@@ -1,3 +1,4 @@
+import MoreMenu from "./MoreMenu";
 import { useNotes } from "./NotesProvider";
 export { NotesProvider, useNotes } from "./NotesProvider";
 import type { editor } from "monaco-editor";
@@ -16,7 +17,7 @@ import type { MarkdownCommand } from "../lib/markdownEditing";
 import MarkdownPreview from "./MarkdownPreview";
 import { copyMarkdownForEmail } from "../lib/markdownClipboard";
 import NotesSidebar from "./NotesSidebar";
-import PanelResize, { usePanelSize } from "./PanelResize";
+import PanelResize, { SIDEBAR_WIDTH, usePanelSize } from "./PanelResize";
 import "./notes.css";
 const EditorPane = lazy(() => desktop ? import("./EditorPane") : import("./PreviewEditor"));
 export default function NotesWorkspace() {
@@ -52,8 +53,8 @@ export default function NotesWorkspace() {
   const sidebar = useRef<HTMLElement>(null);
   const splitEditor = useRef<HTMLDivElement>(null);
   const [splitWidth, setSplitWidth] = usePanelSize("octode-layout:notes:markdown-split", 400);
-  const [savedWidth, setSidebarWidth] = usePanelSize("octode-layout:sidebar:notes", 340);
-  const sidebarWidth = Math.max(320, savedWidth);
+  const [savedWidth, setSidebarWidth] = usePanelSize("octode-layout:sidebar:notes", SIDEBAR_WIDTH);
+  const sidebarWidth = Math.max(260, savedWidth);
   const fileInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
   const importBusy = useRef(false);
@@ -115,16 +116,18 @@ export default function NotesWorkspace() {
     <aside ref={sidebar} className="notes-sidebar" style={{ width: sidebarWidth }}>
       <NotesSidebar model={model} importing={importing} onOpen={open} />
     </aside>
-    <PanelResize target={sidebar} size={sidebarWidth} onResize={setSidebarWidth} minSize={320} label="Resize Notes sidebar" />
+    <PanelResize target={sidebar} size={sidebarWidth} onResize={setSidebarWidth} minSize={260} label="Resize Notes sidebar" />
     <div className="notes-main">
-      <header>{note ? <input aria-label="Note title" placeholder="Untitled note" value={note.title} readOnly={model.deleting} maxLength={200} onChange={(event) => model.update({ title: event.target.value })} /> : <strong>Notes</strong>}<span className={`notes-save-state${!model.saving && note && model.isDirty(note) ? " is-unsaved" : ""}`}>{model.saving ? "Saving…" : note && model.isDirty(note) ? <><span className="tool-unsaved-dot" aria-hidden="true" />Unsaved changes</> : model.layoutSaveFailed ? "Layout not saved" : model.layoutDirty ? "Saving layout…" : "Saved"}</span><button className="secondary-button notes-save-as" disabled={!note || model.loading || exporting} onClick={() => void saveAs()}>{exporting ? "Saving file…" : "Save as…"}</button><button className="primary-button" disabled={model.loading || model.saving || model.deleting || (!note || !model.isDirty(note))} onClick={() => void model.save()}><Save size={14} />Save</button></header>
+      <header>{note ? <input aria-label="Note title" placeholder="Untitled note" value={note.title} readOnly={model.deleting} maxLength={200} onChange={(event) => model.update({ title: event.target.value })} /> : <strong>Notes</strong>}<span className="notes-action-state" role="status">{exporting ? "Saving file…" : copyState === "copying" ? "Copying…" : copyState === "copied" ? "Copied for Gmail" : ""}</span><span className={`notes-save-state${!model.saving && note && model.isDirty(note) ? " is-unsaved" : ""}`}>{model.saving ? "Saving…" : note && model.isDirty(note) ? <><span className="tool-unsaved-dot" aria-hidden="true" />Unsaved changes</> : model.layoutSaveFailed ? "Layout not saved" : model.layoutDirty ? "Saving layout…" : "Saved"}</span><MoreMenu label="More note actions" disabled={!note || model.loading} items={[
+        { label: "Save as…", disabled: exporting, onSelect: () => void saveAs() },
+        { label: "Copy MD for Gmail", disabled: copyState === "copying", onSelect: () => void copyForGmail() },
+      ]} /><button className="primary-button" disabled={model.loading || model.saving || model.deleting || (!note || !model.isDirty(note))} onClick={() => void model.save()}><Save size={14} />Save</button></header>
       <div className="notes-toolbar" role="toolbar" aria-label="Note tools">
         <span>{note ? syntax : "Notes"}</span>
         <div className="notes-toolbar-actions">
           <button className="icon-button compact" aria-label="Find in note" title="Find in note" disabled={!note || model.loading || showingPreview} onClick={() => setFindToken((value) => value + 1)}><Search size={15} /></button>
           <button className="icon-button compact" aria-label="Word wrap" title="Word wrap" aria-pressed={model.wrap} disabled={!note || model.loading || showingPreview} onClick={() => model.setWrap((value) => !value)}><WrapText size={16} /></button>
           <button className="icon-button compact" aria-label="Markdown preview" title="Toggle Markdown mode" aria-pressed={model.markdown} disabled={!note || model.loading} onClick={() => model.setMarkdown((value) => !value)}>MD</button>
-          <button className="secondary-button compact" aria-label="Copy MD for Gmail" title="Copy formatted Markdown for pasting into Gmail" disabled={!note || model.loading || copyState === "copying"} onClick={() => void copyForGmail()}>{copyState === "copying" ? "Copying…" : copyState === "copied" ? "Copied!" : "Copy MD for Gmail"}</button>
         </div>
       </div>
       {note && model.markdown && <MarkdownToolbar key={note.id} disabled={model.loading || model.deleting} preview={markdownView === "preview"} split={markdownView === "split"} onSplit={() => setMarkdownView("split")} onPreview={(preview) => setMarkdownView(preview ? "preview" : "write")} onCommand={setMarkdownCommand} syncScroll={syncScroll} onSyncScroll={() => setSyncScroll((value) => !value)} />}

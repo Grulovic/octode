@@ -1,7 +1,7 @@
 import { usePointerDrag } from "../hooks/usePointerDrag";
 import NotesListRow from "./NotesListRow";
 import { useEventCallback } from "../hooks/useEventCallback";
-import SearchField from "./SearchField";
+import SidebarHeader, { SidebarNoMatches, SidebarSearch } from "./SidebarHeader";
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ChevronDown, ChevronRight, FolderOpen, FolderPlus, FoldVertical, Pencil, Plus, Trash2 } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
@@ -149,16 +149,16 @@ export default function NotesSidebar({ model, importing, onOpen }: { model: Retu
     dirty={model.isDirty(note)} busy={busy} deleteDisabled={model.saving || model.deleting}
     drop={drop?.kind === "note" && drop.id === note.id ? drop.edge : undefined} folders={folderOptions}
     onStart={startNote} onSelect={selectNote} onMove={moveNote} onDuplicate={duplicateNote} onDelete={deleteNote} />;
+  const target = creationFolder ? `inside ${model.folders.find((folder) => folder.id === creationFolder)?.name}` : "at top level";
   return <>
-    <header><strong>Notes <span>{model.notes.length}</span></strong><div className="notes-file-actions"><button className="secondary-button" disabled={busy} title="New note (Cmd/Ctrl+N)" onClick={() => addNote()}><Plus size={14} />New note</button><button className="secondary-button" disabled={busy} onClick={onOpen}><FolderOpen size={14} />{importing ? "Opening…" : "Open"}</button></div></header>
-    <SearchField className="notes-search" label="Search notes" placeholder="Search notes…" value={model.search}
-      onValueChange={model.setSearch} clearLabel="Clear notes search" clearIconSize={13} />
-    <div className={`service-subheading api-request-heading notes-folder-toolbar ${drop?.id === "" && drop.edge === "inside" ? "notes-folder-drop" : ""}`} role="toolbar" aria-label="Notes folders" data-note-folder="" onClick={(event) => { if (event.target === event.currentTarget) model.setCreationFolder(""); }}>
-      <button className="notes-root" aria-pressed={!creationFolder} title="Select top level; drop here to move out of a folder" onClick={() => model.setCreationFolder("")}>All notes</button><span className="api-request-actions-spacer" />
-      <button className="icon-button compact" aria-label="Add note" title={creationFolder ? `Add note inside ${model.folders.find((folder) => folder.id === creationFolder)?.name}` : "Add note at top level"} disabled={busy} onClick={() => addNote()}><Plus size={14} /></button>
-      <button className="icon-button compact" aria-label="Add folder" title={creationFolder ? `Add folder inside ${model.folders.find((folder) => folder.id === creationFolder)?.name}` : "Add folder at top level"} disabled={busy} onClick={() => createFolder()}><FolderPlus size={14} /></button>
-      <button className="icon-button compact" title="Collapse all folders" aria-label="Collapse all folders" disabled={!model.folders.length} onClick={() => { model.setSearch(""); setCollapsed(model.folders.map((folder) => folder.id)); }}><FoldVertical size={14} /></button>
-    </div>
+    <SidebarHeader title="Notes" count={model.notes.length} data-note-folder="" className={drop?.id === "" && drop.edge === "inside" ? "notes-folder-drop" : ""}
+      titleButton={{ title: "Select top level; drop here to move out of a folder", pressed: !creationFolder, onClick: () => model.setCreationFolder("") }}>
+      <button className="secondary-button compact" disabled={busy} title="Open files as notes" onClick={onOpen}>{importing ? "Opening…" : "Open"}</button>
+      <button className="icon-button" title="Collapse all folders" aria-label="Collapse all folders" disabled={!model.folders.length} onClick={() => { model.setSearch(""); setCollapsed(model.folders.map((folder) => folder.id)); }}><FoldVertical size={16} /></button>
+      <button className="icon-button" aria-label="Add folder" title={`Add folder ${target}`} disabled={busy} onClick={() => createFolder()}><FolderPlus size={16} /></button>
+      <button className="icon-button" aria-label="New note" title={`New note ${target} (Cmd/Ctrl+N)`} disabled={busy} onClick={() => addNote()}><Plus size={16} /></button>
+    </SidebarHeader>
+    <SidebarSearch noun="notes" value={model.search} onValueChange={model.setSearch} />
     <div ref={list} className="notes-list sidebar-tree-list" aria-label="Notes list" onClick={(event) => { if (event.target === event.currentTarget) model.setCreationFolder(""); }}>
       {[{ folder: { id: "", name: "Unfiled", parentId: "" }, depth: 0 }, ...orderedFolders(model.folders)].filter(({ folder }) => {
         if (!query) return !folderAncestors(model.folders, folder.id).some((id) => collapsed.includes(id));
@@ -176,7 +176,7 @@ export default function NotesSidebar({ model, importing, onOpen }: { model: Retu
         </div>}
         {(!!query || !folder.id || !collapsed.includes(folder.id)) && visibleNotes.filter((note) => (note.folderId ?? "") === folder.id).map(noteRow)}
       </div>)}
-      {query && !visibleNotes.length && !model.folders.some((folder) => matchingFolder(folder.id)) && <div className="notes-search-empty">No matching notes or folders</div>}
+      {query && !visibleNotes.length && !model.folders.some((folder) => matchingFolder(folder.id)) && <SidebarNoMatches noun="notes or folders" onClear={() => model.setSearch("")} />}
     </div>
   </>;
 }

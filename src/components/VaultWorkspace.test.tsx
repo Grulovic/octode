@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { chooseMore } from "../test/moreMenu";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
@@ -137,4 +138,54 @@ it("merges new credentials into Vault drafts and retains stale revisions on conf
   expect(merged.items.map((i) => i.id)).toEqual(["a", "b"]);
   expect(merged.items[0].value).toBe("local-edit");
   expect(storage.reconcileVaultDraft(draft, before, { ...incoming, items: [{ ...before.items[0], value: "remote-edit" }] })).toBe(draft);
+});
+
+it("deletes a custom vault from its menu only after confirmation", async () => {
+  vi.spyOn(storage, "listVaults").mockResolvedValue([]);
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+  const app = await setup();
+  try {
+    await act(async () => app.model.create());
+    await chooseMore("More vault actions", "Delete vault");
+    expect(app.model.doc).toBeDefined();
+    confirm.mockReturnValue(true);
+    await chooseMore("More vault actions", "Delete vault");
+    expect(app.model.doc).toBeUndefined();
+  } finally { await app.close(); }
+});
+it("counts and searches vaults, and reveals a new vault hidden by the search", async () => {
+  vi.spyOn(storage, "listVaults").mockResolvedValue([]);
+  const app = await setup();
+  const names = () => [...app.host.querySelectorAll(".vault-select")].map((item) => item.textContent);
+  const search = (value: string) => act(async () => {
+    const input = app.host.querySelector<HTMLInputElement>('[aria-label="Search vaults"]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  try {
+    await act(async () => app.model.create());
+    await act(async () => app.model.update({ ...app.model.doc!, name: "Production" }));
+    await act(async () => app.model.create());
+    await act(async () => app.model.update({ ...app.model.doc!, name: "Staging" }));
+    expect(names()).toEqual(["Welcome to Octode", "Production", "Staging"]);
+    expect(app.host.querySelector(".sidebar-header strong")?.textContent).toBe("Vaults 3");
+    expect(app.host.querySelector<HTMLElement>(".vault-sidebar")!.style.width).toBe("300px");
+    await search("PROD");
+    expect(names()).toEqual(["Production"]);
+    await search("missing");
+    expect(names()).toEqual([]);
+    expect(app.host.querySelector(".vault-sidebar")?.textContent).toContain("No matching vaults");
+    await act(async () => app.host.querySelector<HTMLButtonElement>('[aria-label="Create custom vault"]')!.click());
+    expect(names()).toHaveLength(4);
+  } finally { await app.close(); }
+});
+it("clears the vault search from the empty screen's New vault button too", async () => {
+  vi.spyOn(storage, "listVaults").mockResolvedValue([]);
+  const app = await setup();
+  try {
+    const input = app.host.querySelector<HTMLInputElement>('[aria-label="Search vaults"]')!;
+    await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, "missing"); input.dispatchEvent(new Event("input", { bubbles: true })); });
+    await act(async () => app.host.querySelector<HTMLButtonElement>(".empty-state-actions button")!.click());
+    expect(input.value).toBe("");
+  } finally { await app.close(); }
 });

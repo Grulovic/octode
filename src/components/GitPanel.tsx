@@ -9,6 +9,7 @@ import GitBranchMenu, { type GitMenuAction } from "./GitBranchMenu";
 import { createPortal } from "react-dom";
 import { filename } from "../lib/workspace";
 import CustomSelect from "./CustomSelect";
+import MoreMenu from "./MoreMenu";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import FileIcon from "./FileIcon";
 import GitCommitFiles from "./GitCommitFiles";
@@ -835,14 +836,16 @@ export default function GitPanel({
                 <>
                   <h2>{selectedLocal}</h2>
                   <p className="git-help">{currentBranch ? "Current branch" : `${selectedLocal} → ${state.branch}`}</p>
-                  <div className="git-branch-actions">
+                  <div className="git-branch-actions git-local-actions">
                     {!currentBranch && <>
                       <button className="primary-button compact" disabled={!canChangeBranch} onClick={() => void act("switch", "", selectedLocal)}>Switch branch</button>
                       <button className="secondary-button compact" disabled={busy || !state.head} onClick={() => void openComparison({ kind: "local", name: selectedLocal })}>Compare with current</button>
-                      <button className="secondary-button compact" disabled={!canChangeBranch || hasChanges} onClick={() => void act("merge", "", selectedLocal)}>Merge into {state.branch}…</button>
                     </>}
-                    <button className="secondary-button compact" disabled={!canChangeBranch} onClick={() => setBranchForm({ kind: "rename", name: selectedLocal, value: selectedLocal })}>Rename…</button>
-                    {!currentBranch && <button className="secondary-button compact danger-outline" disabled={!canChangeBranch} onClick={() => void act("delete-branch", selectedLocal)}>Delete…</button>}
+                    <MoreMenu compact label="More branch actions" items={[
+                      !currentBranch && { label: `Merge into ${state.branch}…`, disabled: !canChangeBranch || hasChanges, onSelect: () => void act("merge", "", selectedLocal) },
+                      { label: "Rename…", disabled: !canChangeBranch, onSelect: () => setBranchForm({ kind: "rename", name: selectedLocal, value: selectedLocal }) },
+                      !currentBranch && { label: "Delete…", danger: true, disabled: !canChangeBranch, onSelect: () => void act("delete-branch", selectedLocal) },
+                    ]} />
                   </div>
                 </>
               ) : <p className="git-help">Select a branch to view its actions.</p>}

@@ -18,6 +18,7 @@ import * as recovery from "./lib/recovery";
 import * as vaultStorage from "./lib/vaults";
 import * as toolsBridge from "./lib/toolsBridge";
 
+import { chooseMore, moreLabels } from "./test/moreMenu";
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 let root: Root;
 const waitFor = async <T,>(
@@ -636,7 +637,7 @@ describe("browser sandbox workflows", () => {
     await enterCode();
     await click('[aria-label="Database"]');
     await click(".database-connections-list button");
-    const connect = document.querySelector<HTMLButtonElement>(".connection-header .primary-button")!;
+    const connect = document.querySelector<HTMLButtonElement>(".content-header .primary-button")!;
     const database = [...document.querySelectorAll<HTMLLabelElement>(".service-field")].find((label) => label.firstElementChild?.textContent === "Database")!.querySelector("input")!;
     database.setAttribute("data-testid", "database-name");
     expect(connect.disabled).toBe(true);
@@ -649,7 +650,7 @@ describe("browser sandbox workflows", () => {
     await click('[aria-label="Database workspace"] [aria-label="Save changes"]');
     expect((save.mock.calls[0][2] as ReturnType<typeof databaseDocument>).connections[0].credentialDraft?.value).toBe("test-password");
     expect(document.querySelector('[aria-label="Credential password"]')).toBeNull();
-    await click(".connection-header .primary-button");
+    await click(".content-header .primary-button");
     expect(native).toHaveBeenCalledWith("database_connect", expect.objectContaining({ connection: expect.objectContaining({ vaultItemId:"stored-login" }) }));
   });
   it("duplicates database settings with a new identity while reusing the Vault credential", async () => {
@@ -696,19 +697,10 @@ describe("browser sandbox workflows", () => {
     await enterCode();
     await click('[aria-label="Database"]');
     await click(".database-connections-list button");
-    const actions = [
-      ...window.document.querySelectorAll<HTMLButtonElement>(
-        ".connection-header-buttons button:not(.primary-button)",
-      ),
-    ];
-    expect(actions.map((button) => button.title)).toEqual([
-      "Duplicate database",
-      "Delete database",
-    ]);
-    expect(actions.every((button) => button.querySelector("svg"))).toBe(true);
-    await act(async () => actions[0].click());
+    expect(await moreLabels("More actions for Original database")).toEqual(["Duplicate", "Delete"]);
+    await chooseMore("More actions for Original database", "Duplicate");
     expect(
-      window.document.querySelector(".connection-header h2")?.textContent,
+      window.document.querySelector(".content-header h2")?.textContent,
     ).toBe("Original database copy");
     expect(
       window.document.querySelectorAll(".database-connections-list button"),
@@ -809,7 +801,7 @@ describe("browser sandbox workflows", () => {
     await enterCode();
     await click('[aria-label="Database"]');
     await click(".database-connections-list button");
-    await click(".connection-header .primary-button");
+    await click(".content-header .primary-button");
     expect(
       document.querySelector(
         '[aria-label="Database workspace"] .service-toolbar',
@@ -820,7 +812,7 @@ describe("browser sandbox workflows", () => {
       document.querySelectorAll(".database-table-list .service-list-item"),
     ).toHaveLength(0);
     expect(
-      document.querySelector(".database-table-search-empty")?.textContent,
+      document.querySelector(".database-table-list .sidebar-search-empty")?.textContent,
     ).toContain("No matching tables.");
     await type('[aria-label="Search tables"]', "THIN");
     expect(
@@ -921,7 +913,7 @@ describe("browser sandbox workflows", () => {
         '[aria-label="Database workspace"] [aria-label="Save changes"]',
       ),
     ).not.toBeNull();
-    await click(".connection-header .primary-button");
+    await click(".content-header .primary-button");
     expect(
       document.querySelector(
         '[aria-label="Database workspace"] .service-toolbar',
@@ -932,10 +924,10 @@ describe("browser sandbox workflows", () => {
     await enterCode();
     await click('[aria-label="Database"]');
     await click(
-      '[aria-label="Database workspace"] button[title="New database"]',
+      '[aria-label="Database workspace"] button[title="New connection"]',
     );
     await click(
-      '[aria-label="Database workspace"] .connection-header .primary-button',
+      '[aria-label="Database workspace"] .content-header .primary-button',
     );
     await waitFor(() => document.querySelector(".error-banner"));
     const error = document.querySelector(".error-banner")!.textContent;
@@ -1108,8 +1100,8 @@ describe("browser sandbox workflows", () => {
     const header = document.querySelector(
       '[aria-label="API workspace"] .service-toolbar',
     )!;
-    expect(header.textContent).toContain("Import collection");
-    expect(header.textContent).toContain("Export collection");
+    expect([...header.querySelectorAll("button")].some((button) => button.textContent === "Import collection")).toBe(false);
+    expect(await moreLabels("More API actions")).toEqual(["Import collection", "Export collection"]);
     expect(
       header.querySelector('[aria-label="Active environment"]'),
     ).not.toBeNull();
@@ -1145,7 +1137,7 @@ describe("browser sandbox workflows", () => {
       "Variables",
     );
     vi.mocked(window.confirm).mockReturnValue(true);
-    await click('[aria-label="Delete environment"]');
+    await chooseMore("More API actions", "Delete environment");
     expect(
       (
         document.querySelector(
@@ -1817,9 +1809,9 @@ describe("browser sandbox workflows", () => {
     await type('[aria-label="Search requests"]', "no-match");
     expect(document.querySelectorAll(".api-route-row")).toHaveLength(0);
     expect(
-      document.querySelector(".api-request-search-empty")?.textContent,
+      document.querySelector(".service-api .sidebar-search-empty")?.textContent,
     ).toContain("No matching requests.");
-    await click('[aria-label="Clear request search"]');
+    await click('[aria-label="Clear requests search"]');
     expect(document.activeElement).toBe(
       document.querySelector('[aria-label="Search requests"]'),
     );
@@ -1830,7 +1822,7 @@ describe("browser sandbox workflows", () => {
     ).toBeNull();
     expect(document.querySelectorAll(".api-route-row")).toHaveLength(1);
     expect(
-      document.querySelector('[aria-label="Clear request search"]'),
+      document.querySelector('[aria-label="Clear requests search"]'),
     ).toBeNull();
     expect(save).not.toHaveBeenCalled();
   });
@@ -1978,7 +1970,7 @@ describe("browser sandbox workflows", () => {
     await click('[aria-label="Expand folder Backend"]');
     expect(folder().textContent).toContain("List rooms");
     await drag(folder().querySelector(".api-route-row")!, "dragstart");
-    await drag(document.querySelector(".api-request-heading")!, "drop");
+    await drag(document.querySelector(".sidebar-header[data-request-folder]")!, "drop");
     expect(unfiled.textContent).toContain("List rooms");
     expect(folder().querySelector(".api-route-row")).toBeNull();
   });
@@ -2110,22 +2102,16 @@ describe("browser sandbox workflows", () => {
     expect(
       document.querySelector(".service-content > .danger-action"),
     ).toBeNull();
-    expect(
-      document.querySelector(
-        '.request-name-row [aria-label="Delete selected request"]',
-      ),
-    ).not.toBeNull();
+    expect(await moreLabels("More request actions")).toEqual(["Delete request"]);
     Reflect.deleteProperty(document, "elementFromPoint");
   });
   it("duplicates server profiles from their connection header", async () => {
     await click('[aria-label="New project"]');
     await click('.rail-button[aria-label="Servers"]');
-    await click('[aria-label="Servers workspace"] button[title="New server"]');
+    await click('[aria-label="Servers workspace"] button[title="New connection"]');
     await type('input[aria-label="Host"]', "example.test");
-    await click('[aria-label="Duplicate server New server"]');
-    expect(
-      document.querySelector('[aria-label="Delete server New server copy"]'),
-    ).not.toBeNull();
+    await chooseMore("More actions for New server", "Duplicate");
+    expect(await moreLabels("More actions for New server copy")).toEqual(["Duplicate", "Delete"]);
     expect(
       document.querySelector<HTMLInputElement>('[aria-label="Host"]')?.value,
     ).toBe("example.test");
@@ -2134,7 +2120,7 @@ describe("browser sandbox workflows", () => {
   it("opens real connection forms for Servers and Database with explicit Save", async () => {
     await click('[aria-label="New project"]');
     await click('.rail-button[aria-label="Servers"]');
-    await click('[aria-label="Servers workspace"] button[title="New server"]');
+    await click('[aria-label="Servers workspace"] button[title="New connection"]');
     await waitFor(() => document.querySelector(".server-fingerprint-hint"));
     expect(
       document.querySelector(
@@ -2157,7 +2143,7 @@ describe("browser sandbox workflows", () => {
     ).toBe(false);
     await click('.rail-button[aria-label="Database"]');
     await click(
-      '[aria-label="Database workspace"] button[title="New database"]',
+      '[aria-label="Database workspace"] button[title="New connection"]',
     );
     await waitFor(() =>
       document.querySelector(
@@ -2827,7 +2813,7 @@ it("Cmd+2 opens the shared terminal over the Settings page", async () => {
 it("opens global notes with Cmd+6 from Projects and preserves saved notes and drafts across sections", async () => {
   await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "7", metaKey: true, bubbles: true, cancelable: true })));
   await waitFor(() => document.querySelector('[aria-label="Global notes"]'));
-  const newNote = [...document.querySelectorAll<HTMLButtonElement>(".notes-sidebar button")].find((button) => button.textContent?.includes("New note"))!;
+  const newNote = document.querySelector<HTMLButtonElement>('.notes-sidebar [aria-label="New note"]')!;
   await act(async () => newNote.click());
   await type('[aria-label="Note title"]', "Global scratch");
   await type(".notes-editor textarea", "first line\nsecond line");
@@ -2885,7 +2871,7 @@ it("nests API folders, preserves descendants on deletion, filters ancestor paths
   await click('[aria-label="Collapse folder Parent"]'); expect(group("Child")).toBeNull();
   await type('[aria-label="Search requests"]', "Nested request");
   expect(group("Parent")).not.toBeNull(); expect(group("Child").textContent).toContain("Nested request");
-  await click('[aria-label="Clear request search"]');
+  await click('[aria-label="Clear requests search"]');
   await click('[aria-label="Expand folder Parent"]');
   const drag = async (element: Element, type: string) => {
     const event = new Event(type, { bubbles: true, cancelable: true });
@@ -2933,7 +2919,7 @@ it("moves API folders using mouse dragging, including into collapsed parents, an
     await drag("Second", group("Child"));
     expect(group("Second").style.marginLeft).toBe("0px");
     expect(group("First").style.marginLeft).toBe("14px");
-    await drag("First", document.querySelector('.api-request-heading')!);
+    await drag("First", document.querySelector('.sidebar-header[data-request-folder]')!);
     expect(group("First").style.marginLeft).toBe("0px");
     expect(group("Child").style.marginLeft).toBe("14px");
   } finally { if (previous) Object.defineProperty(document, "elementFromPoint", previous); else Reflect.deleteProperty(document, "elementFromPoint"); }
@@ -2947,19 +2933,19 @@ it("Cmd+S saves only the active explicit-save section, including Notes over a di
   await enterCode();
   await click('[aria-label="Servers"]');
   await click('[aria-label="Server Settings"]');
-  await click('[aria-label="Servers workspace"] button[title="New server"]');
+  await click('[aria-label="Servers workspace"] button[title="New connection"]');
   await type('input[aria-label="Host"]', "save-shortcut.invalid");
   await click('[aria-label="API"]');
   await addApiItem("request");
   await pressSave();
   expect(save.mock.calls.map((call) => call[1])).toEqual(["api"]);
   await click('[aria-label="Database"]');
-  await click('[aria-label="Database workspace"] button[title="New database"]');
+  await click('[aria-label="Database workspace"] button[title="New connection"]');
   await pressSave(true);
   expect(save.mock.calls.map((call) => call[1])).toEqual(["api", "database"]);
   await click('[aria-label="Servers"]');
   await click('[aria-label="Notes"]');
-  const newNote = [...document.querySelectorAll<HTMLButtonElement>(".notes-sidebar button")].find((button) => button.textContent?.includes("New note"))!;
+  const newNote = document.querySelector<HTMLButtonElement>('.notes-sidebar [aria-label="New note"]')!;
   await act(async () => newNote.click());
   await type('[aria-label="Note title"]', "Shortcut QA");
   await type(".notes-editor textarea", "saved only by shortcut");
@@ -2979,7 +2965,7 @@ it("Replace import refuses unsaved Notes and parked API drafts before applying t
   await click('[aria-label="API"]');
   await addApiItem("request");
   await click('[aria-label="Notes"]');
-  const newNote = [...document.querySelectorAll<HTMLButtonElement>(".notes-sidebar button")].find((button) => button.textContent?.includes("New note"))!;
+  const newNote = document.querySelector<HTMLButtonElement>('.notes-sidebar [aria-label="New note"]')!;
   await act(async () => newNote.click());
   await type('[aria-label="Note title"]', "Unsaved replacement guard");
   await click('[aria-label="Settings"]');
@@ -3143,7 +3129,7 @@ it("keeps Stickies global, autosaves lists, supports nesting and hides closed it
   expect(document.querySelectorAll('.sticky-row')).toHaveLength(0);
   await click('.sticky-footer input');
   expect(document.querySelectorAll('.sticky-row')).toHaveLength(2);
-  await click('[aria-label="Edit sticky tags"]');
+  await chooseMore("More Stickies actions", "Edit tags");
   await click('.stickies-tags-dialog > button');
   await type('.stickies-tag-editor:last-of-type input:not([type=color])', 'Blocked');
   await click('[aria-label="Close tag editor"]');

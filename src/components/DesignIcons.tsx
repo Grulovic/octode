@@ -40,6 +40,7 @@ export const Settings2 = icon("<path d=\"M4 7h10M18 7h2M4 17h4M12 17h8M14 7a2 2 
 export const Keyboard = icon("<path d=\"M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10\"/>");
 export const Search = icon("<path d=\"M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4\"/>");
 export const Plus = icon("<path d=\"M12 5v14M5 12h14\"/>");
+export const MoreHorizontal = icon("<path d=\"M5 12h.01M12 12h.01M19 12h.01\" stroke-width=\"3.4\"/>");
 export const X = icon("<path d=\"M6 6l12 12M18 6L6 18\"/>");
 export const Save = icon("<path d=\"M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8 4v5h7V4M8 20v-6h8v6\"/>");
 export const Trash2 = icon("<path d=\"M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3\"/>");

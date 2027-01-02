@@ -87,7 +87,8 @@
   --oc-control: 28px;
   --oc-control-dialog: 32px;
   --oc-row-tree: 26px;
-  --oc-row-list: 30px;
+  --oc-row-list: 32px;
+  --oc-row-list-double: 44px;
   --oc-row-table: 28px;
 
   /* elevation */

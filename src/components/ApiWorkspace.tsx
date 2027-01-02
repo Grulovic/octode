@@ -1,6 +1,6 @@
 import { usePointerDrag } from "../hooks/usePointerDrag";
 import { useApiExecution } from "../hooks/useApiExecution";
-import SearchField from "./SearchField";
+import SidebarHeader, { SidebarNoMatches, SidebarSearch } from "./SidebarHeader";
 import { memo } from "react";
 import "./sidebar-tree.css";
 import { placeApiItem, type ApiDrop } from "../lib/apiOrdering";
@@ -11,6 +11,7 @@ import { inheritHeaders } from "../lib/apiHeaders";
 import { resolvedPublicUrl } from "../lib/resolvedPublicUrl";
 import { useApiSidebar } from "../hooks/useApiSidebar";
 import CustomSelect from "./CustomSelect";
+import MoreMenu from "./MoreMenu";
 import PanelResize, { usePanelSize } from "./PanelResize";
 import type { SearchEntry } from "../lib/searchEverywhere";
 import { useToolView } from "../hooks/useToolView";
@@ -264,7 +265,29 @@ export default memo(function ApiWorkspace({
   };
   const sidebar = (
     <>
-      <div
+      <SidebarHeader
+          className={dropFolder === "" ? "request-folder-drop" : ""}
+          data-request-folder=""
+          title="Drop requests here to move them out of a folder"
+          onDragOver={(event) => {
+            if (!draggedRequest.current && !draggedFolder.current) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            setDropFolder("");
+          }}
+          onDragLeave={() => setDropFolder(null)}
+          onDrop={(event) => {
+            const folder = draggedFolder.current;
+            if (folder) { event.preventDefault(); event.stopPropagation(); draggedFolder.current = null; setDropFolder(null); moveFolder(folder, ""); return; }
+            const request = draggedRequest.current;
+            if (!request) return;
+            event.preventDefault();
+            event.stopPropagation();
+            draggedRequest.current = null;
+            setDropFolder(null);
+            moveRequest(request, "");
+          }}
+        tabs={<div
         className="service-tabs api-sidebar-tabs"
         role="tablist"
         aria-label="API sidebar"
@@ -300,46 +323,26 @@ export default memo(function ApiWorkspace({
             {value === "requests" ? `Requests ${doc.requests.length}` : "History"}
           </button>
         ))}
-      </div>
-      <div
-        id="api-requests-panel"
-        className="api-sidebar-panel"
-        role="tabpanel"
-        aria-labelledby="api-requests-tab"
-        hidden={sidebarTab !== "requests"}
+      </div>}
       >
-        <div className="api-sidebar-tools"><SearchField className="api-request-search" label="Search requests"
-          placeholder="Search requests…" value={requestSearch} onValueChange={setRequestSearch} clearLabel="Clear request search" />
-        <div
-          className={`service-subheading api-request-heading ${dropFolder === "" ? "request-folder-drop" : ""}`}
-          data-request-folder=""
-          title="Drop requests here to move them out of a folder"
-          onDragOver={(event) => {
-            if (!draggedRequest.current && !draggedFolder.current) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "move";
-            setDropFolder("");
-          }}
-          onDragLeave={() => setDropFolder(null)}
-          onDrop={(event) => {
-            const folder = draggedFolder.current;
-            if (folder) { event.preventDefault(); event.stopPropagation(); draggedFolder.current = null; setDropFolder(null); moveFolder(folder, ""); return; }
-            const request = draggedRequest.current;
-            if (!request) return;
-            event.preventDefault();
-            event.stopPropagation();
-            draggedRequest.current = null;
-            setDropFolder(null);
-            moveRequest(request, "");
-          }}
-        >
-          <span className="api-request-actions-spacer" />
+        {sidebarTab === "requests" && <>
+          <button className="icon-button"
+            title="Collapse all folders"
+            aria-label="Collapse all folders"
+            disabled={!doc.folders.length}
+            onClick={() => {
+              setRequestSearch("");
+              setCollapsedFolders(doc.folders.map((folder) => folder.id));
+            }}
+          >
+            <FoldVertical size={16} />
+          </button>
           <CustomSelect
             aria-label="Add request or folder"
             title={creationFolder ? `Add inside ${doc.folders.find((folder) => folder.id === creationFolder)?.name}` : "Add at top level"}
             className="api-add-menu"
             value=""
-            triggerContent={<Plus size={15} />}
+            triggerContent={<Plus size={16} />}
             onChange={(event) => {
               if (event.target.value === "request") add();
               if (event.target.value === "folder") createFolder(creationFolder);
@@ -349,19 +352,16 @@ export default memo(function ApiWorkspace({
             <option value="request">Add request</option>
             <option value="folder">Add folder</option>
           </CustomSelect>
-          <button className="icon-button compact"
-            title="Collapse all folders"
-            aria-label="Collapse all folders"
-            disabled={!doc.folders.length}
-            onClick={() => {
-              setRequestSearch("");
-              setCollapsedFolders(doc.folders.map((folder) => folder.id));
-            }}
-          >
-            <FoldVertical size={14} />
-          </button>
-        </div>
-        </div>
+        </>}
+      </SidebarHeader>
+      <div
+        id="api-requests-panel"
+        className="api-sidebar-panel"
+        role="tabpanel"
+        aria-labelledby="api-requests-tab"
+        hidden={sidebarTab !== "requests"}
+      >
+        <SidebarSearch noun="requests" value={requestSearch} onValueChange={setRequestSearch} />
         <div className="api-request-list sidebar-tree-list" ref={requestList}
           onClick={(event) => {
             if (event.target === event.currentTarget) setHighlightedFolder("");
@@ -625,7 +625,7 @@ export default memo(function ApiWorkspace({
             </div>
           ))}
         {requestQuery && !visibleRequests.length && (
-          <div className="api-request-search-empty">No matching requests.<button className="search-empty-clear" onClick={() => setRequestSearch("")}>Clear search</button></div>
+          <SidebarNoMatches noun="requests" onClear={() => setRequestSearch("")} />
         )}
         </div>
       </div>
@@ -651,7 +651,7 @@ export default memo(function ApiWorkspace({
             No requests sent this session.
           </p>
         )}
-        <div className="api-history-list">
+        <div className="api-history-list sidebar-list">
         {history.map((item) => (
           <button
             key={item.id}
@@ -740,55 +740,40 @@ export default memo(function ApiWorkspace({
           <Plus size={16} />
         </button>
         {environment && (
-          <>
-            <button
-              disabled={loading}
-              className="icon-button"
-              title="Edit environment"
-              aria-label="Edit environment"
-              onClick={() => setTab("environment")}
-            >
-              <Pencil size={16} />
-            </button>
-            <button
-              disabled={loading}
-              className="icon-button danger"
-              title="Delete environment"
-              aria-label="Delete environment"
-              onClick={() => void deleteEnvironment()}
-            >
-              <Trash2 size={16} />
-            </button>
-          </>
+          <button
+            disabled={loading}
+            className="icon-button"
+            title="Edit environment"
+            aria-label="Edit environment"
+            onClick={() => setTab("environment")}
+          >
+            <Pencil size={16} />
+          </button>
         )}
       </div>
-      <div className="api-collection-actions">
-        <button
-          disabled={loading}
-          className="secondary-button"
-          onClick={() => void importFile()}
-        >
-          Import collection
-        </button>
-        <button
-          disabled={loading}
-          className="secondary-button"
-          onClick={() =>
-            void exportText(
-              exportCollection(doc),
-              "octode-api.json",
-              "Export collection without secrets",
-            ).catch((reason) => onError(String(reason)))
-          }
-        >
-          Export collection
-        </button>
-      </div>
+      <MoreMenu
+        label="More API actions"
+        disabled={loading}
+        items={[
+          { label: "Import collection", onSelect: () => void importFile() },
+          {
+            label: "Export collection",
+            onSelect: () =>
+              void exportText(
+                exportCollection(doc),
+                "octode-api.json",
+                "Export collection without secrets",
+              ).catch((reason) => onError(String(reason))),
+          },
+          environment && { label: "Delete environment", danger: true, onSelect: () => void deleteEnvironment() },
+        ]}
+      />
     </>
   );
   return (
     <ToolLayout
       title="API"
+      sidebarMin={220}
       mainClassName="api-main"
       {...{
         dirty,
@@ -812,15 +797,10 @@ export default memo(function ApiWorkspace({
                   onChange={(e) => patch({ name: e.target.value })}
                 />
               </Field>
-              <button
-                className="icon-button danger"
-                title="Delete request"
-                aria-label="Delete selected request"
-                disabled={running}
-                onClick={() => void remove(current)}
-              >
-                <Trash2 size={15} />
-              </button>
+              <MoreMenu
+                label="More request actions"
+                items={[{ label: "Delete request", danger: true, disabled: running, onSelect: () => void remove(current) }]}
+              />
             </div>
             <div className={`request-bar ${requestError ? "invalid" : ""}`}>
               <CustomSelect
@@ -1145,17 +1125,19 @@ export default memo(function ApiWorkspace({
                   />
                   Format JSON
                 </label>
-                <button className="secondary-button compact"
-                  onClick={() =>
-                    void exportText(
-                      response.body,
-                      response.binary ? "response.base64.txt" : "response.txt",
-                      "Export displayed response",
-                    ).catch((reason) => onError(String(reason)))
-                  }
-                >
-                  Export response
-                </button>
+                <MoreMenu
+                  compact
+                  label="More response actions"
+                  items={[{
+                    label: "Export response",
+                    onSelect: () =>
+                      void exportText(
+                        response.body,
+                        response.binary ? "response.base64.txt" : "response.txt",
+                        "Export displayed response",
+                      ).catch((reason) => onError(String(reason))),
+                  }]}
+                />
               </div>
               {responseTab === "headers" || response.binary ? (
                 <pre className="response-body">

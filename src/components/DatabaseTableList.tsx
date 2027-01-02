@@ -1,4 +1,5 @@
 import SearchField from "./SearchField";
+import { SidebarNoMatches } from "./SidebarHeader";
 import { memo, useMemo, useRef } from "react";
 import type { DbTable } from "../toolTypes";
 import { Table2 } from "./DesignIcons";
@@ -17,11 +18,11 @@ export default memo(function DatabaseTableList({ tables, selected, busy, search,
   }, [tables, search]);
   const clear = () => { onSearch(""); input.current?.focus(); };
   return <div className="database-table-list" aria-label="Tables">
-    <SearchField ref={input} className="database-table-search" label="Search tables" placeholder="Search tables…"
+    <SearchField ref={input} className="sidebar-search" label="Search tables" placeholder="Search tables…"
       value={search} onValueChange={onSearch} clearLabel="Clear table search" clearClassName="database-search-clear">
       <span className="search-count">{filtered.length}</span>
     </SearchField>
-    <WindowedList items={filtered} itemKey={tableKey} rowHeight={30}
+    <WindowedList items={filtered} itemKey={tableKey} rowHeight={32}
       className="database-table-scroll" resetKey={search}>
       {item => <button key={tableKey(item)} disabled={busy}
         className={`service-list-item ${selected?.name === item.name && selected.schema === item.schema ? "selected" : ""}`}
@@ -29,6 +30,6 @@ export default memo(function DatabaseTableList({ tables, selected, busy, search,
         <Table2 size={13} /><span>{item.name}<small>{item.schema}</small></span>
       </button>}
     </WindowedList>
-    {search.trim() && !filtered.length && <div className="database-table-search-empty">No matching tables.<button className="search-empty-clear" onClick={clear}>Clear search</button></div>}
+    {search.trim() && !filtered.length && <SidebarNoMatches noun="tables" onClear={clear} />}
   </div>;
 });

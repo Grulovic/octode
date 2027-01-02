@@ -11,6 +11,7 @@
 .server-log-toolbar { flex-wrap:wrap; }
 .server-log-toolbar strong { margin-right:auto; }
 .server-log-toolbar input { flex:1; min-width:120px; }
+.app-shell .server-log-toolbar .custom-select:not(.more-menu) { width:140px; }
 .server-log-status { overflow-wrap:anywhere; margin:0; }
 .server-log-output { flex:1; overflow:auto; min-height:180px; background:var(--oc-bg); border:1px solid var(--oc-border); border-radius:6px; padding:10px; user-select:text; }
 .server-log-output pre { margin:0; padding:3px 5px; font:12px/1.6 'JetBrains Mono',monospace; white-space:pre-wrap; overflow-wrap:anywhere; }

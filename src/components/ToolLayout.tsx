@@ -1,6 +1,6 @@
 import Modal from "./Modal";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
-import PanelResize, { usePanelSize } from "./PanelResize";
+import PanelResize, { SIDEBAR_WIDTH, usePanelSize } from "./PanelResize";
 import { Save, Plus, Trash2, X, Lock, Check, FolderOpen } from "./DesignIcons";
 import type { SecretValue, ValueRow } from "../toolTypes";
 import { row } from "../lib/toolDefaults";
@@ -22,6 +22,7 @@ export function ToolLayout({
   sidebar,
   toolbarActions,
   showToolbar = true,
+  sidebarMin = 160,
   mainClassName = "",
   children,
   loading = false,
@@ -35,6 +36,7 @@ export function ToolLayout({
   sidebar: ReactNode;
   toolbarActions?: ReactNode;
   showToolbar?: boolean;
+  sidebarMin?: number;
   mainClassName?: string;
   children: ReactNode;
   loading?: boolean;
@@ -42,10 +44,11 @@ export function ToolLayout({
   changes?: string[];
 }) {
   const sidebarRef = useRef<HTMLElement>(null);
-  const [sidebarWidth, setSidebarWidth] = usePanelSize(
+  const [savedWidth, setSidebarWidth] = usePanelSize(
     `octode-layout:sidebar:${title}`,
-    268,
+    SIDEBAR_WIDTH,
   );
+  const sidebarWidth = Math.max(sidebarMin, savedWidth);
   return (
     <ChangedFields.Provider value={changes}><section className={`service-tool service-${title.toLowerCase()}`} aria-label={`${title} workspace`}>
       {showToolbar && (
@@ -72,6 +75,7 @@ export function ToolLayout({
         <PanelResize
           target={sidebarRef}
           size={sidebarWidth}
+          minSize={sidebarMin}
           onResize={setSidebarWidth}
           label={`Resize ${title} sidebar`}
         />

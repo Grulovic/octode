@@ -110,6 +110,8 @@
 .git-repository-branches .git-branch-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
 .git-repository-branches .git-branch-actions button { min-width: 0; }
 .git-repository-branches .git-branch-actions > .primary-button { grid-column: 1 / -1; }
+.git-repository-branches .git-local-actions { grid-template-columns: minmax(0, 1fr) auto; }
+.git-repository-branches .git-local-actions > .more-menu:last-child { grid-column: -2; }
 
 .git-branches-heading { justify-content: space-between; gap: 4px; padding-left: 8px; padding-right: 8px; }
 .git-history-heading { flex-wrap: wrap; gap: 6px 12px; padding: 3px 8px; }

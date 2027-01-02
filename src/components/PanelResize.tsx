@@ -2,6 +2,8 @@ import { useStoredPreference } from "../hooks/useStoredPreference";
 import { useEffect, useRef, type RefObject } from "react";
 
 const validPanelSize = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 150 && value <= 1600;
+/** Starting width of every tool sidebar; a width the user set is kept per tool. */
+export const SIDEBAR_WIDTH = 300;
 export function usePanelSize(key: string, fallback: number) {
   return useStoredPreference(key, fallback, validPanelSize, 120);
 }

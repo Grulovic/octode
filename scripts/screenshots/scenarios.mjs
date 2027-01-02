@@ -185,7 +185,9 @@ export const categories = {
     await shot("SFTP browser", page.getByText("README.md", { exact: true }));
     await page.getByText("README.md", { exact: true }).click();
     await shot("SFTP file selected for an action", page.locator(".sftp-table tr.selected"));
-    await page.getByText("File actions", { exact: true }).click();
+    await select("More file actions").click();
+    await shot("SFTP file actions menu", page.getByRole("option", { name: "Rename…" }));
+    await page.keyboard.press("Escape");
     const transfers = page.getByRole("region", { name: "File transfers" });
     await button("Download").click();
     await shot("Completed SFTP download", transfers.getByText(/done · 2,840/));
@@ -203,6 +205,9 @@ export const categories = {
     await button("Watch").click();
     const log = page.getByLabel("Remote log output");
     await shot("Live log entries", log.getByText(/Harbor worker started/));
+    await select("More log actions").click();
+    await shot("Log actions menu", page.getByRole("option", { name: "Remove source" }));
+    await page.keyboard.press("Escape");
     await page.getByRole("textbox", { name: "Search log entries" }).fill("timed out");
     await shot("Filtered error log", log.getByText(/Room availability refresh timed out/));
     await button("Stop").click();
@@ -218,6 +223,9 @@ export const categories = {
     await shot("Saved connection list", button(/^Harbor database/));
     await button(/^Harbor database/).click();
     await shot("Connection settings", select("Engine"));
+    await select("More actions for Harbor database").click();
+    await shot("Connection actions menu", page.getByRole("option", { name: "Duplicate" }));
+    await page.keyboard.press("Escape");
     await select("Engine").click();
     await shot("Database engine dropdown", page.getByRole("option", { name: /PostgreSQL/i }));
     await page.keyboard.press("Escape");
@@ -229,6 +237,9 @@ export const categories = {
     await button(/^rooms/).click();
     const garden = page.getByText("Garden Suite", { exact: true });
     await shot("Table grid", garden);
+    await select("More result actions").click();
+    await shot("Table results menu", page.getByRole("option", { name: "Copy all as CSV" }));
+    await page.keyboard.press("Escape");
     await button("Table info").click();
     await shot("Read-only table metadata", button("Table data"));
     await button("Table data").click();
@@ -311,6 +322,9 @@ export const categories = {
     await page.keyboard.press("Escape");
     await button("Send").click();
     await shot("Successful JSON response", page.getByText(/200 OK/).first());
+    await select("More API actions").click();
+    await shot("API actions menu", page.getByRole("option", { name: "Delete environment" }));
+    await page.keyboard.press("Escape");
     const responseTabs = page.locator(".api-response-tabs");
     await responseTabs.getByRole("button", { name: "headers", exact: true }).click();
     await shot("Successful response headers", page.getByText("content-type: application/json", { exact: true }));
@@ -341,7 +355,7 @@ export const categories = {
     await shot("Unsaved request changes modal", page.getByRole("dialog", { name: "Unsaved changes" }));
   },
 
-  Stickies: async ({ page, button, shot, fail }) => {
+  Stickies: async ({ page, button, select, shot, fail }) => {
     await button("Stickies").click();
     await shot("Board view", page.getByRole("heading", { name: "Harbor release" }));
     await page.getByRole("textbox", { name: "List item" }).first().click();
@@ -354,7 +368,8 @@ export const categories = {
     await release.getByRole("button", { name: "Edit note", exact: true }).click();
     await shot("Editing a sticky title and color", release.getByRole("textbox", { name: "Note title" }));
     await release.getByRole("button", { name: "Finish editing note", exact: true }).click();
-    await button("Edit sticky tags").click();
+    await select("More Stickies actions").click();
+    await page.getByRole("option", { name: "Edit tags" }).click();
     await shot("Tag editor modal", page.getByRole("dialog", { name: "Edit Stickies tags" }));
     await button("Add custom tag").click();
     await shot("Editing a new custom tag", page.getByRole("textbox", { name: "Tag name" }).last());
@@ -364,10 +379,13 @@ export const categories = {
     await shot("Autosave failure with sticky draft preserved", page.getByText(/The example board could not be saved/));
   },
 
-  Notes: async ({ page, button, shot, fail }) => {
+  Notes: async ({ page, button, select, shot, fail }) => {
     await button("Notes").click();
     await button(/^Release notes.md/).click();
     await shot("Markdown source", page.locator(".notes-editor .monaco-editor .view-lines"));
+    await select("More note actions").click();
+    await shot("Note actions menu", page.getByRole("option", { name: "Copy MD for Gmail" }));
+    await page.keyboard.press("Escape");
     await button("Markdown preview").click();
     await button("Split").click();
     await shot("Markdown split preview", page.getByRole("article", { name: "Markdown preview" }));
@@ -401,6 +419,9 @@ export const categories = {
     const title = page.getByRole("textbox", { name: "Vault name" });
     await title.fill("Release resources");
     await shot("New custom vault draft", title);
+    await select("More vault actions").click();
+    await shot("Vault actions menu", page.getByRole("option", { name: "Delete vault" }));
+    await page.keyboard.press("Escape");
     await button("Add item").click();
     await fail("save_vault", "The example vault changed since it was opened.");
     await page.locator(".vault-main").getByRole("button", { name: "Save", exact: true }).click();

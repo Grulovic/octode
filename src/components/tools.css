@@ -114,15 +114,6 @@
   opacity: 0.45;
   cursor: default;
 }
-.sidebar-add {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--oc-muted);
-  font-size: 12px;
-  padding: 13px 9px;
-  margin-bottom: 20px;
-}
 .service-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -363,18 +354,6 @@ fieldset.service-form-grid {
   margin-top: 26px;
   color: var(--oc-error-text);
   font-size: 11px;
-}
-.connection-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding-bottom: 12px;
-}
-.connection-header h2 {
-  font-size: 22px;
-  font-weight: 500;
-  margin: 0 0 6px;
 }
 .connection-dot {
   height: 7px;
@@ -1054,11 +1033,6 @@ fieldset.service-form-grid {
   min-width: 16px;
   display: inline-block;
 }
-.connection-title {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-}
 .service-tabs[hidden],
 .database-sidebar-section[hidden] {
   display: none;
@@ -1067,7 +1041,6 @@ fieldset.service-form-grid {
   display: flex;
   flex-direction: column;
   gap: 0;
-  margin: -12px -10px 8px;
 }
 .database-connection-nav strong {
   padding: 0 8px;
@@ -1165,13 +1138,6 @@ fieldset.service-form-grid {
   font-weight: 600;
   margin: 0 0 12px;
 }
-.api-request-heading {
-  height: 36px;
-  min-height: 36px;
-  margin: 0 -10px 4px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--oc-border);
-}
 .request-folder.root-requests {
   min-height: 6px;
   padding: 0;
@@ -1184,26 +1150,15 @@ fieldset.service-form-grid {
 .folder-toggle {
   flex-shrink: 0;
 }
-.api-request-heading.request-folder-drop {
-  outline: 1px dashed var(--oc-accent);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--oc-accent) 7%, transparent);
-}
 .database-connection-nav .service-tabs button {
   white-space: nowrap;
 }
 
-.api-sidebar-tabs {
-  margin: -12px -10px 0;
-}
 .api-sidebar-panel[hidden] {
   display: none;
 }
-.api-request-actions-spacer {
-  flex: 1;
-}
 .api-history-empty {
-  padding: 8px 4px;
+  padding: 8px 12px;
 }
 
 .service-toolbar-with-actions {
@@ -1221,7 +1176,6 @@ fieldset.service-form-grid {
   flex-wrap: wrap;
   gap: 10px 18px;
 }
-.api-collection-actions,
 .api-environment-actions,
 .api-header-environment {
   display: flex;
@@ -1247,7 +1201,6 @@ fieldset.service-form-grid {
 .service-tabs.api-request-tabs {
   margin: 0;
 }
-.api-sidebar-tabs,
 .api-request-tabs,
 .api-response-tabs {
   height: 47px;
@@ -1256,7 +1209,6 @@ fieldset.service-form-grid {
   gap: 0;
   border-bottom: 1px solid var(--oc-surface);
 }
-.api-sidebar-tabs button,
 .api-request-tabs button,
 .api-response-tabs button,
 .server-tabs button {
@@ -1271,24 +1223,6 @@ fieldset.service-form-grid {
   border-bottom-width: 1px;
 }
 
-.connection-header-buttons {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex-shrink: 0;
-}
-.connection-header > :first-child {
-  min-width: 0;
-}
-@media (max-width: 1000px) {
-  .connection-header {
-    flex-wrap: wrap;
-  }
-  .connection-header-buttons {
-    margin-left: auto;
-  }
-}
 
 .server-tabs {
   height: var(--code-tabs-height);
@@ -1707,11 +1641,6 @@ fieldset.service-form-grid {
   gap: 10px;
 }
 
-.database-table-search-empty {
-  padding: 10px 4px;
-  color: var(--oc-muted);
-  font-size: 11px;
-}
 .data-grid th.database-data-column {
   padding-right: 16px;
 }
@@ -1745,11 +1674,6 @@ fieldset.service-form-grid {
 }
 
 
-.api-request-search-empty {
-  padding: 10px 4px;
-  color: var(--oc-muted);
-  font-size: 11px;
-}
 .api-inherited-authorization { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; border: 1px solid var(--oc-border); border-radius: var(--oc-radius-control); background: var(--oc-bg); }
 .api-inherited-authorization > :is(h3,p) { grid-column: 1 / -1; margin: 0; }
 .api-inherited-authorization > h3 { display: flex; align-items: center; gap: 6px; }
@@ -1893,18 +1817,12 @@ fieldset.service-form-grid {
 .sftp-table small { display: block; font: 9px var(--font-mono, monospace); color: var(--oc-muted); }
 .sftp-table tr:hover td { background: var(--oc-surface); }
 .sftp-table tr.selected td { background: var(--oc-selection, var(--oc-surface)); }
-.sftp-file-actions { padding: 8px 12px; border-top: 1px solid var(--oc-border); }
-.sftp-file-actions summary { cursor: pointer; font-size: 12px; }
 .server-connecting progress { display: block; margin: 14px auto; width: 180px; height: 5px; accent-color: var(--oc-accent); }
-.service-servers .sftp-host-header, .service-servers .sftp-local h3 {
+.service-servers .sftp-local h3 {
   height: 44px; flex: none; box-sizing: border-box; margin: 0; padding: 0 12px; align-items: center;
 }
-.service-servers .sftp-host-header .connection-title h2 { font-size: 13px; }
 .sftp-path, .sftp-remote > .sftp-toolbar { min-height: 38px; box-sizing: border-box; align-items: center; margin: 0; }
 .sftp-remote { height: auto; flex: 1; }
 
-.app-shell .service-servers .server-session-actions {
-  gap: 14px;
-}
 
-#api-history-panel > .service-subheading { padding: 0 6px; }
+#api-history-panel > .service-subheading { margin: 0; padding: 6px 12px; }

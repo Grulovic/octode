@@ -10,7 +10,9 @@ import CredentialEditor from "./CredentialEditor";
 import { liveCredentialUses } from "../lib/credentialUsage";
 import { confirmAction, EmptyTool } from "./ToolLayout";
 import CustomSelect from "./CustomSelect";
-import PanelResize, { usePanelSize } from "./PanelResize";
+import MoreMenu from "./MoreMenu";
+import PanelResize, { SIDEBAR_WIDTH, usePanelSize } from "./PanelResize";
+import SidebarHeader, { SidebarNoMatches, SidebarSearch } from "./SidebarHeader";
 import "./vault.css";
 import "./credentials.css";
 const kinds: [VaultKind, string][] = [["section", "Section title"], ["url", "URL"], ["value", "Value"], ["password", "Password"], ["login", "Login credentials"], ["privateKey", "SSH private key"], ["agent", "SSH agent identity"], ["note", "Note"]];
@@ -20,8 +22,9 @@ export default function VaultWorkspace() {
   const usages = [...new Map([...vault.usage, ...liveCredentialUses(doc?.id ?? "")].map((u) => [`${u.itemId}:${u.tool}:${u.connectionId}`, u])).values()];
   const sidebar = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = usePanelSize("octode-layout:vault-sidebar", 280);
+  const [width, setWidth] = usePanelSize("octode-layout:vault-sidebar", SIDEBAR_WIDTH);
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
+  const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const [kind, setKind] = useState<VaultKind>("value");
   const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
@@ -65,18 +68,24 @@ export default function VaultWorkspace() {
   const select = (meta: Parameters<typeof vault.select>[0]) => { setRevealed({}); setMessage(""); void vault.select(meta); };
   const colorFor = (id: string) => projectColor(vault.projectVaults.find((item) => item.id === id)?.color);
   const vaultButton = (meta: Parameters<typeof vault.select>[0]) => <button key={meta.id} className={`vault-select ${vault.active === meta.id ? "selected" : ""}`} disabled={vault.saving} onClick={() => select(meta)}>{meta.projectId ? <i className="vault-color-dot" style={{ background: colorFor(meta.id) }}/> : <LockKeyhole size={14}/>}<span>{meta.name}</span>{vault.isDirty(meta.id) && <span className="tool-unsaved-dot" aria-label="Unsaved vault"/>}</button>;
+  const query = search.trim().toLocaleLowerCase();
+  const matches = (meta: { name: string }) => meta.name.toLocaleLowerCase().includes(query);
+  const projects = vault.projectVaults.filter(matches), custom = vault.customVaults.filter(matches);
+  // A search must not hide the vault that was just created.
+  const create = () => { setSearch(""); vault.create(); };
   return <div className="vault-workspace">
     <aside className="vault-sidebar" ref={sidebar} style={{ width }}>
-      <header><strong>Vaults</strong><button className="icon-button" aria-label="Create custom vault" title="Create custom vault" disabled={vault.saving} onClick={vault.create}><Plus size={15}/></button></header>
-      <div className="vault-catalog"><h3>Projects</h3>{vault.projectVaults.map(vaultButton)}<h3>Custom vaults</h3>{vault.customVaults.map(vaultButton)}{!vault.customVaults.length && <p className="vault-hint">Create a vault for shared information.</p>}</div>
+      <SidebarHeader title="Vaults" count={vault.projectVaults.length + vault.customVaults.length}><button className="icon-button" aria-label="Create custom vault" title="Create custom vault" disabled={vault.saving} onClick={create}><Plus size={16}/></button></SidebarHeader>
+      <SidebarSearch noun="vaults" value={search} onValueChange={setSearch}/>
+      <div className="vault-catalog sidebar-list">{(!query || !!projects.length) && <h3>Projects</h3>}{projects.map(vaultButton)}{(!query || !!custom.length) && <h3>Custom vaults</h3>}{custom.map(vaultButton)}{query && !projects.length && !custom.length && <SidebarNoMatches noun="vaults" onClear={() => setSearch("")}/>}{!query && !vault.customVaults.length && <p className="vault-hint">Create a vault for shared information.</p>}</div>
     </aside>
     <PanelResize target={sidebar} size={width} onResize={setWidth} minSize={190} minRemainingSize={360} label="Resize vault sidebar"/>
     <section className="vault-main">
       {vault.error && <div className="error-banner" role="alert">{vault.error}</div>}
-      {vault.loading ? <div className="loading">Opening vault…</div> : !doc ? <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together." actions={<button className="primary-button" onClick={vault.create}><Plus size={14}/>New vault</button>}>Select a project vault or create a custom vault.</EmptyTool> : <>
+      {vault.loading ? <div className="loading">Opening vault…</div> : !doc ? <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together." actions={<button className="primary-button" onClick={create}><Plus size={14}/>New vault</button>}>Select a project vault or create a custom vault.</EmptyTool> : <>
         <header>{doc.projectId && <i className="vault-color-dot" style={{ background: colorFor(doc.id) }}/>} {vault.editing && !doc.projectId ? <input aria-label="Vault name" maxLength={100} value={doc.name} disabled={vault.saving} onChange={(e) => vault.update({ ...doc, name: e.target.value })}/> : <strong>{vault.projectVaults.find((item) => item.id === doc.id)?.name ?? doc.name}</strong>}
           <span className={`vault-save-state${!vault.saving && vault.isDirty(doc.id) ? " is-unsaved" : ""}`}>{vault.saving ? "Saving…" : vault.isDirty(doc.id) ? <><span className="tool-unsaved-dot" aria-hidden="true" />Unsaved changes</> : "Saved"}</span>
-          {!vault.projectVaults.some((item) => item.id === doc.id) && <button className="icon-button danger" aria-label="Delete vault" title="Delete vault" disabled={vault.saving} onClick={() => void vault.remove()}><Trash2 size={14}/></button>}
+          <MoreMenu label="More vault actions" items={[!vault.projectVaults.some((item) => item.id === doc.id) && { label: "Delete vault", danger: true, disabled: vault.saving, onSelect: () => void vault.remove() }]} />
           {vault.editing ? <><button className="secondary-button" disabled={vault.saving} onClick={() => void vault.discard()}>Discard</button><button className="primary-button" disabled={vault.saving || !doc.name.trim()} onClick={() => { setRevealed({}); void vault.save(); }}><Save size={14}/>Save</button></> : <button className="secondary-button" onClick={vault.edit}><Pencil size={14}/>Edit</button>}
         </header>
         {vault.editing && <div className="vault-toolbar"><CustomSelect aria-label="New item type" value={kind} disabled={vault.saving} onChange={(e) => setKind(e.target.value as VaultKind)}>{kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</CustomSelect><button className="secondary-button" disabled={vault.saving} onClick={() => updateItems([...doc.items, { id: crypto.randomUUID(), kind, label: "", value: "" }])}><Plus size={14}/>Add item</button><span>Drag the handle to reorder</span></div>}
