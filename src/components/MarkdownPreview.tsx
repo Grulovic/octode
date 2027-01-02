@@ -1,6 +1,7 @@
 import { cloneElement, isValidElement, useMemo, useState, type ReactElement, type ReactNode, type RefObject } from "react";
 import { desktop, invoke } from "../lib/bridge";
 import { marked, type Token, type Tokens } from "marked";
+import "./markdown-preview.css";
 
 function decode(value: string) {
   return value.replace(/&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]+);/gi, (entity) => {

@@ -10,7 +10,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
   padding-left: 5px;
 }
@@ -167,7 +167,7 @@
 .git-group-heading > strong {
   text-transform: capitalize;
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
   display: block;
 }
 .git-group-heading > strong span {
@@ -176,7 +176,7 @@
 }
 .git-group-heading > button {
   padding: 2px 0 2px 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-accent);
 }
 .git-change {
@@ -213,7 +213,7 @@
 .git-change code {
   white-space: pre;
   color: var(--oc-muted);
-  font-size: 9px;
+  font-size: 11px;
   min-width: 18px;
 }
 .git-change > button:last-child {
@@ -235,7 +235,7 @@
   border: 1px solid var(--oc-border);
   background: var(--oc-bg);
   color: var(--oc-text);
-  border-radius: 5px;
+  border-radius: var(--oc-radius-control);
   font-size: 11px;
 }
 .git-tools textarea:not(.inputarea) {
@@ -371,7 +371,7 @@
 .git-history code,
 .git-history small {
   color: var(--oc-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 .git-history strong {
   font-size: 11px;
@@ -390,13 +390,11 @@
   min-height: 300px;
   background: var(--oc-panel);
   border: 1px solid var(--oc-border-strong);
-  border-radius: 9px;
+  border-radius: var(--oc-radius-dialog);
   overflow: hidden;
   box-shadow: 0 20px 60px #0009;
 }
-.code-review-modal header,
-.file-operation-modal header,
-.navigation-modal header {
+.code-review-modal header{
   display: flex;
   align-items: center;
   gap: 15px;
@@ -404,13 +402,10 @@
   border-bottom: 1px solid var(--oc-border);
   font-size: 12px;
 }
-.code-review-modal header strong,
-.file-operation-modal header strong,
-.navigation-modal header strong {
+.code-review-modal header strong{
   flex: 1;
 }
-.code-review-modal footer,
-.file-operation-modal footer {
+.code-review-modal footer{
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -436,35 +431,6 @@
   background: var(--oc-bg);
   margin: 0;
 }
-.file-operation-modal,
-.navigation-modal {
-  width: min(650px, 92vw);
-  background: var(--oc-panel);
-  border: 1px solid var(--oc-border-strong);
-  border-radius: 9px;
-  color: var(--oc-text);
-  overflow: hidden;
-}
-.file-operation-modal p {
-  font-size: 12px;
-  padding: 0 22px;
-  overflow-wrap: anywhere;
-  line-height: 1.8;
-}
-.file-operation-modal label {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 22px;
-  font-size: 12px;
-}
-.file-operation-modal input {
-  padding: 10px;
-  background: var(--oc-bg);
-  border: 1px solid var(--oc-faint);
-  color: var(--oc-text);
-  border-radius: 5px;
-}
 .code-diff-surface {
   flex: 1;
   min-height: 0;
@@ -485,13 +451,6 @@
   user-select: text;
   font-size: 12px;
 }
-.navigation-modal {
-  max-height: 80vh;
-  overflow: auto;
-}
-.navigation-modal > p {
-  padding: 0 18px;
-}
 .navigation-result {
   display: flex;
   flex-direction: column;
@@ -508,7 +467,7 @@
 .navigation-result code,
 .navigation-result small {
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 .navigation-status {
@@ -522,7 +481,7 @@
   background: var(--oc-border);
   padding: 8px;
   color: var(--oc-accent);
-  border-radius: 5px;
+  border-radius: var(--oc-radius-control);
 }
 .navigation-status button {
   display: inline-flex;
@@ -567,7 +526,7 @@
 .git-hunk {
   margin-bottom: 16px;
   border: 1px solid var(--oc-border-strong);
-  border-radius: 5px;
+  border-radius: var(--oc-radius-control);
   overflow: hidden;
 }
 .git-hunk > label {
@@ -621,8 +580,8 @@
   background: var(--oc-panel);
   color: var(--oc-muted);
   border: 1px solid var(--oc-border-strong);
-  border-radius: 4px;
-  font-size: 10px;
+  border-radius: var(--oc-radius-tag);
+  font-size: 11px;
   max-width: 130px;
 }
 .local-terminal-session {
@@ -638,7 +597,7 @@
   align-items: center;
   gap: 7px;
   padding: 0 0 8px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
 }
 .terminal-search input {
@@ -646,8 +605,8 @@
   color: var(--oc-text);
   border: 1px solid var(--oc-border);
   padding: 5px 8px;
-  border-radius: 4px;
-  font-size: 10px;
+  border-radius: var(--oc-radius-tag);
+  font-size: 11px;
   min-width: 100px;
   max-width: 240px;
 }
@@ -668,7 +627,7 @@
   border: 1px solid var(--oc-faint);
   background: var(--oc-surface);
   box-shadow: 0 8px 25px #0009;
-  border-radius: 7px;
+  border-radius: var(--oc-radius-control);
   font-size: 11px;
   display: flex;
   flex-direction: column;
@@ -694,7 +653,7 @@
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
   margin: 6px 0;
 }
@@ -729,20 +688,20 @@
   border: 1px solid var(--oc-border-strong);
   padding: 7px;
   width: 100%;
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   font-size: 11px;
 }
 .replace-controls {
   display: flex;
   flex-direction: column;
   gap: 9px;
-  font-size: 10px;
+  font-size: 11px;
   margin: 10px 0;
 }
 .replace-controls button {
   color: var(--oc-accent);
   background: var(--oc-border);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   padding: 7px;
 }
 .replace-controls span {
@@ -808,8 +767,8 @@
   background: var(--oc-panel);
   color: var(--oc-muted);
   border: 1px solid var(--oc-border-strong);
-  border-radius: 4px;
-  font-size: 10px;
+  border-radius: var(--oc-radius-tag);
+  font-size: 11px;
   padding: 3px;
 }
 .secondary-editor .editor-surface {
@@ -826,7 +785,7 @@
 }
 .local-terminal-session .terminal-status {
   position: static;
-  font-size: 9px;
+  font-size: 11px;
   text-align: right;
   flex-shrink: 0;
   margin-bottom: 3px;
@@ -884,7 +843,7 @@
 .git-hunk-range {
   margin-left: auto;
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 400;
 }
 .git-compare-scroll {
@@ -1022,23 +981,6 @@
 }
 .git-commit-actions button:last-child {
   flex: 1.7 0 auto;
-}
-.git-push-options {
-  padding: 18px 20px;
-  font-size: 12px;
-  color: var(--oc-muted);
-}
-.git-push-options > label {
-  padding: 16px 0;
-}
-.git-push-options pre {
-  max-height: 180px;
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--oc-border);
-  border-radius: 4px;
-  white-space: pre-wrap;
-  color: var(--oc-text);
 }
 .git-commit-file > h3 { margin: 18px 0 10px; color: var(--oc-text-strong); font: 500 12px/1.6 var(--oc-font-mono); overflow-wrap: anywhere; }
 .git-stash-row { display: flex; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--oc-border); }

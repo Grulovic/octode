@@ -10,6 +10,7 @@ import CredentialEditor from "./CredentialEditor";
 import { liveCredentialUses } from "../lib/credentialUsage";
 import { confirmAction, EmptyTool } from "./ToolLayout";
 import CustomSelect from "./CustomSelect";
+import SaveStatus from "./SaveStatus";
 import MoreMenu from "./MoreMenu";
 import PanelResize, { SIDEBAR_WIDTH, usePanelSize } from "./PanelResize";
 import SidebarHeader, { SidebarNoMatches, SidebarSearch } from "./SidebarHeader";
@@ -84,9 +85,9 @@ export default function VaultWorkspace() {
       {vault.error && <div className="error-banner" role="alert">{vault.error}</div>}
       {vault.loading ? <div className="loading">Opening vault…</div> : !doc ? <EmptyTool icon={<LockKeyhole size={24} />} title="Your important details, together." actions={<button className="primary-button" onClick={create}><Plus size={14}/>New vault</button>}>Select a project vault or create a custom vault.</EmptyTool> : <>
         <header>{doc.projectId && <i className="vault-color-dot" style={{ background: colorFor(doc.id) }}/>} {vault.editing && !doc.projectId ? <input aria-label="Vault name" maxLength={100} value={doc.name} disabled={vault.saving} onChange={(e) => vault.update({ ...doc, name: e.target.value })}/> : <strong>{vault.projectVaults.find((item) => item.id === doc.id)?.name ?? doc.name}</strong>}
-          <span className={`vault-save-state${!vault.saving && vault.isDirty(doc.id) ? " is-unsaved" : ""}`}>{vault.saving ? "Saving…" : vault.isDirty(doc.id) ? <><span className="tool-unsaved-dot" aria-hidden="true" />Unsaved changes</> : "Saved"}</span>
+          <SaveStatus state={vault.saving ? "saving" : vault.isDirty(doc.id) ? "unsaved" : "saved"} />
           <MoreMenu label="More vault actions" items={[!vault.projectVaults.some((item) => item.id === doc.id) && { label: "Delete vault", danger: true, disabled: vault.saving, onSelect: () => void vault.remove() }]} />
-          {vault.editing ? <><button className="secondary-button" disabled={vault.saving} onClick={() => void vault.discard()}>Discard</button><button className="primary-button" disabled={vault.saving || !doc.name.trim()} onClick={() => { setRevealed({}); void vault.save(); }}><Save size={14}/>Save</button></> : <button className="secondary-button" onClick={vault.edit}><Pencil size={14}/>Edit</button>}
+          {vault.editing ? <><button className="secondary-button" disabled={vault.saving} onClick={() => void vault.discard()}>Discard</button><button className={vault.isDirty(doc.id) ? "primary-button" : "secondary-button"} disabled={vault.saving || !doc.name.trim()} onClick={() => { setRevealed({}); void vault.save(); }}><Save size={14}/>Save</button></> : <button className="secondary-button" onClick={vault.edit}><Pencil size={14}/>Edit</button>}
         </header>
         {vault.editing && <div className="vault-toolbar"><CustomSelect aria-label="New item type" value={kind} disabled={vault.saving} onChange={(e) => setKind(e.target.value as VaultKind)}>{kinds.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</CustomSelect><button className="secondary-button" disabled={vault.saving} onClick={() => updateItems([...doc.items, { id: crypto.randomUUID(), kind, label: "", value: "" }])}><Plus size={14}/>Add item</button><span>Drag the handle to reorder</span></div>}
         <div className={`vault-items${!doc.items.length ? " vault-items-empty" : ""}`} ref={list} key={doc.id}>

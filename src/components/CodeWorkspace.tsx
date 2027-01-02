@@ -1,4 +1,4 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import { useEventCallback } from "../hooks/useEventCallback";
 import { memo } from "react";
 import CodeRecovery from "./CodeRecovery";
@@ -1573,32 +1573,26 @@ export default memo(function CodeWorkspace({
       <CodeRecovery recoveredDrafts={recoveredDrafts} recoveryReview={recoveryReview}
         setRecoveryReview={setRecoveryReview} setRecoveredDrafts={setRecoveredDrafts} restoreDraft={restoreDraft} />
       {filePrompt && (
-        <Modal className="code-modal-backdrop">
-          <form
-            className="file-operation-modal"
-            onSubmit={(event) => void mutateFiles(event)}
-            role="dialog"
-            aria-modal="true"
-            aria-label="File operation"
-          >
-            <header>
-              <strong>{filePrompt.action === "create-file" ? "New File" : filePrompt.action === "create-folder" ? "New Folder" : `${filePrompt.action === "rename" ? "Rename" : "Delete"} ${filePrompt.directory ? "Folder" : "File"}`}</strong>
-              <button className="icon-button"
-                type="button"
-                aria-label="Cancel file operation" title="Cancel file operation"
-                disabled={fileBusy}
-                onClick={() => setFilePrompt(null)}
+        <Dialog className="file-operation-modal" label="File operation" closeLabel="Cancel file operation" busy={fileBusy} detail={filePrompt.path}
+          title={filePrompt.action === "create-file" ? "New File" : filePrompt.action === "create-folder" ? "New Folder" : `${filePrompt.action === "rename" ? "Rename" : "Delete"} ${filePrompt.directory ? "Folder" : "File"}`}
+          onClose={() => setFilePrompt(null)} onSubmit={(event) => void mutateFiles(event)} footer={<>
+              <button className="secondary-button" type="button" disabled={fileBusy} onClick={() => setFilePrompt(null)}>Cancel</button>
+              <button
+                className={filePrompt.action === "delete" ? "secondary-button danger-outline" : "primary-button"}
+                disabled={fileBusy || (!filePrompt.name && filePrompt.action !== "delete")}
+                type="submit"
               >
-                <X size={17} />
+                {filePrompt.action === "delete" ? fileBusy ? "Moving…" : "Move to Trash"
+                  : filePrompt.action === "rename" ? fileBusy ? "Renaming…" : "Rename"
+                    : fileBusy ? "Creating…" : "Create"}
               </button>
-            </header>
-            <p>{filePrompt.path}</p>
+            </>}>
             {filePrompt.action === "delete" ? (
               <p>
                 Move this {filePrompt.directory ? "folder and its contents" : "file"} to system Trash? You can restore it using your file manager.
               </p>
             ) : (
-              <label>
+              <label className="field-label">
                 Name or relative destination
                 <input
                   aria-label="File name or destination"
@@ -1610,51 +1604,14 @@ export default memo(function CodeWorkspace({
                 />
               </label>
             )}
-            <footer>
-              <button className="secondary-button"
-                type="button"
-                disabled={fileBusy}
-                onClick={() => setFilePrompt(null)}
-              >
-                Cancel
-              </button>
-              <button
-                className={filePrompt.action === "delete" ? "secondary-button danger-outline" : "primary-button"}
-                disabled={
-                  fileBusy ||
-                  (!filePrompt.name && filePrompt.action !== "delete")
-                }
-                type="submit"
-              >
-                {fileBusy
-                  ? filePrompt.action === "delete" ? "Moving…" : "Applying…"
-                  : filePrompt.action === "delete"
-                    ? "Move to Trash"
-                    : "Apply"}
-              </button>
-            </footer>
-          </form>
-        </Modal>
+        </Dialog>
       )}
       {comparison && (
-        <Modal className="code-modal-backdrop">
-          <section
-            className="code-review-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Compare external changes"
-          >
-            <header>
-              <strong>
-                Disk (left) / editor (right) · {filename(comparison)}
-              </strong>
-              <button className="icon-button"
-                aria-label="Close comparison" title="Close comparison"
-                onClick={() => setComparison("")}
-              >
-                <X size={17} />
-              </button>
-            </header>
+        <Dialog size="large" flush title="Compare external changes" detail={`${filename(comparison)} · Disk on the left, editor on the right`} closeLabel="Close comparison" onClose={() => setComparison("")} footer={<>
+              <button className="secondary-button" onClick={() => setComparison("")}>Cancel</button>
+              <button className="secondary-button" disabled={fileBusy} onClick={() => void diskAction(false)}>Reload from disk</button>
+              <button className="secondary-button" disabled={fileBusy} onClick={() => void diskAction(true)}>Keep editor version on disk</button>
+            </>}>
             <ReadOnlyDiff
               before={external[comparison]?.content ?? ""}
               after={
@@ -1662,23 +1619,7 @@ export default memo(function CodeWorkspace({
               }
               path={comparison}
             />
-            <footer>
-              <button className="secondary-button"
-                disabled={fileBusy}
-                onClick={() => void diskAction(false)}
-              >
-                Reload from disk
-              </button>
-              <button
-                className="secondary-button"
-                disabled={fileBusy}
-                onClick={() => void diskAction(true)}
-              >
-                Keep editor version on disk
-              </button>
-            </footer>
-          </section>
-        </Modal>
+        </Dialog>
       )}
       <CodeNavigationTargets targets={targets} setTargets={setTargets} open={open} />
       {navigationBusy && (

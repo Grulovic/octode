@@ -1,10 +1,12 @@
+import Dialog from "./Dialog";
 import { callTool } from "../lib/nativeCommands";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Pause, Play, Search, Square, X } from "lucide-react";
+import { FileText, Pause, Play, Search, Square } from "lucide-react";
 import { Plus, Trash2 } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
+import SidebarHeader from "./SidebarHeader";
 import MoreMenu from "./MoreMenu";
-import { Field, confirmAction } from "./ToolLayout";
+import { EmptyTool, Field, confirmAction } from "./ToolLayout";
 import { registerMcpState } from "../lib/mcpState";
 import type { LogSource, ServerConnection } from "../toolTypes";
 import { exportText } from "../lib/export";
@@ -50,12 +52,10 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
   const [editor, setEditor] = useState<LogSource | null>(null);
   const [error, setError] = useState("");
   const viewer = useRef<HTMLDivElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const live = useRef({}); live.current = { connectionId: connection.id, session, selectedSource: source ?? null, watching, status, output: text };
   useEffect(() => registerMcpState(`serverLogs:${connection.id}:${projectId}`, () => live.current), [connection.id, projectId]);
-  useEffect(() => { if (discovery) dialog.current?.showModal(); }, [discovery]);
   useEffect(() => {
     if (!watching || !watch) return;
     let stopped = false;
@@ -144,17 +144,19 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
   };
   return <div className="server-logs">
     <div className="server-log-sources">
-      <div className="server-log-actions"><strong>Log sources</strong><button className="icon-button compact" title="Add log source" aria-label="Add log source" onClick={() => { setEditor({ id: crypto.randomUUID(), name: "", path: "" }); setError(""); }}><Plus size={15}/></button></div>
+      <SidebarHeader title="Log sources" count={sources.length}><button className="icon-button" title="Add log source" aria-label="Add log source" onClick={() => { setEditor({ id: crypto.randomUUID(), name: "", path: "" }); setError(""); }}><Plus size={15}/></button></SidebarHeader>
+      <div className="server-log-setup">
       <button className="secondary-button" disabled={!session || scanning} onClick={() => void discover()}><Search size={14}/>{scanning ? "Discovering…" : "Discover logs"}</button>
       <Field label="Remote project folder (optional)"><input aria-label="Log discovery project folder" placeholder="/var/www/backend" value={connection.logRoot ?? ""} onChange={e => patch({ logRoot: e.target.value })}/></Field>
       <Field label="Map stack traces to local folder"><CustomSelect value={connection.logLocalRoot ?? ""} onChange={e => patch({ logLocalRoot: e.target.value })}><option value="">No local mapping</option>{roots.map(root => <option key={root} value={root}>{root}</option>)}</CustomSelect></Field>
       <p className="service-hint">The remote project folder above maps to the selected local folder. Your checkout may differ from the server.</p>
       <p className="service-hint">Scans common web-server logs and project folders. Select sources before adding. Changes require Save.</p>
       {!sources.length && <p className="service-hint">Discover logs or add a remote file path. Discovery does not start watching.</p>}
-      {sources.map(s => <div key={s.id} className={`service-list-item server-log-source-row ${s.id === selected ? "selected" : ""}`}>
+      </div>
+      {!!sources.length && <div className="sidebar-list server-log-list">{sources.map(s => <div key={s.id} className={`service-list-item server-log-source-row ${s.id === selected ? "selected" : ""}`}>
         <button className="server-log-source-open" onClick={() => choose(s.id)} aria-pressed={s.id === selected}><span>{s.name}<small>{s.path}</small></span></button>
         <button className="icon-button compact danger server-log-source-remove" title={`Remove ${s.name} from Logs`} aria-label={`Remove log source ${s.name}`} onClick={() => void removeSource(s)}><Trash2 size={15}/></button>
-      </div>)}
+      </div>)}</div>}
     </div>
     <div className="server-log-main">
       {error && <p className="tool-error" role="alert">{error}</p>}
@@ -182,11 +184,14 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
         </div>
         <div ref={viewer} className="server-log-output" tabIndex={0} aria-label="Remote log output">{filtered.map((entry, i) => <pre key={i} className={`log-level-${logLevel(entry)}`}>{renderEntry(entry)}</pre>)}</div>
         <p className="service-hint">Recent output only · up to 3,000 lines / 512 KB · switching server or Server tab stops watching.</p>
-      </> : !editor && <div className="empty-tool"><h3>Server logs, in one place</h3><p>Discover common logs or add a source, then click Watch.</p><button className="primary-button" disabled={!session || scanning} onClick={() => void discover()}>Discover logs</button></div>}
+      </> : !editor && <EmptyTool icon={<FileText size={24}/>} title="Server logs, in one place" actions={<button className="primary-button" disabled={!session || scanning} onClick={() => void discover()}>Discover logs</button>}>Discover common logs or add a source, then click Watch.</EmptyTool>}
     </div>
-    {discovery && <dialog ref={dialog} className="server-log-discovery code-review-modal" onCancel={() => setDiscovery(null)}>
-      <header><strong>Discovered log sources</strong><button className="icon-button" aria-label="Close log discovery" title="Close log discovery" onClick={() => setDiscovery(null)}><X size={17}/></button></header>
-      <div className="server-log-discovery-body"><p className="service-hint">Add new paths or replace this server’s entire source list with the checked paths. Save to keep your changes.</p>
+    {discovery && <Dialog size="medium" title="Discovered log sources" closeLabel="Close log discovery" onClose={() => setDiscovery(null)} footer={<>
+        <button className="secondary-button" onClick={() => setDiscovery(null)}>Cancel</button>
+        <button className="secondary-button" disabled={!checked.size} onClick={() => applyDiscovery(true)}>Replace all with selected</button>
+        <button className="primary-button" disabled={!additions.length} onClick={() => applyDiscovery(false)}>Add selected ({additions.length})</button>
+      </>}>
+      <p className="service-hint">Add new paths or replace this server’s entire source list with the checked paths. Save to keep your changes.</p>
         {discovery.warnings.map(w => <p key={w} className="service-hint">{w}</p>)}
         {!discovery.sources.length && <p>No logs found. Try setting the remote project folder, or add a path manually. Missing or inaccessible common folders are skipped.</p>}
         {discovery.sources.length > 0 && <div className="server-log-discovery-selection">
@@ -195,11 +200,6 @@ export default function ServerLogs({ connection, session, projectId, roots, onOp
           <span className="service-hint">{checked.size} of {discovery.sources.length} selected</span>
         </div>}
         {discovery.sources.map(s => <label className="server-log-candidate" key={s.id}><input type="checkbox" checked={checked.has(s.id)} onChange={e => setChecked(previous => { const next = new Set(previous); if (e.target.checked) next.add(s.id); else next.delete(s.id); return next; })}/><span>{s.name}<small>{s.path}</small></span></label>)}
-      </div><footer>
-        <button className="secondary-button" onClick={() => setDiscovery(null)}>Cancel</button>
-        <button className="secondary-button" disabled={!checked.size} onClick={() => applyDiscovery(true)}>Replace all with selected</button>
-        <button className="primary-button" disabled={!additions.length} onClick={() => applyDiscovery(false)}>Add selected ({additions.length})</button>
-      </footer>
-    </dialog>}
+    </Dialog>}
   </div>;
 }

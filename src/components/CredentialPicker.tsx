@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { X } from "./DesignIcons";
 import CustomSelect from "./CustomSelect";
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import CredentialEditor from "./CredentialEditor";
 import { projectCredentials, type VaultItem } from "../lib/vaults";
 import "./credentials.css";
@@ -46,18 +45,12 @@ export default function CredentialPicker({ projectId, kind, name, value, onChang
     <p className="service-hint">{selected ? `${selected.username || "No username"} · Managed in this project's Vault` : pending ? "New credential will be added to Vault when you Save these settings." : "Create a credential or reuse an item from this project's Vault."}</p>
     {selected?.issue && <p className="credential-warning">{selected.issue}</p>}
     {error && <p className="credential-warning" role="alert">Could not load credentials: {error}</p>}
-    {draft && <Modal className="code-modal-backdrop"><form className="code-review-modal credential-modal" role="dialog" aria-modal="true" aria-label="Create Vault credential" onSubmit={(e) => { e.preventDefault(); if (!draft.label.trim()) return; onChange({ vaultItemId: "", credentialDraft: draft }); finish(); }} onKeyDown={(e) => {
-      if (e.key === "Escape") { e.stopPropagation(); close(); }
-      if (e.key === "Tab") {
-        const fields = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), textarea:not(:disabled)')];
-        const first = fields[0], last = fields.at(-1);
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last?.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
-      }
-    }}>
-      <header><strong>Create {kind === "privateKey" ? "SSH private key" : kind === "agent" ? "SSH agent identity" : "login"}</strong><button className="icon-button" type="button" aria-label="Close credential dialog" title="Close credential dialog" onClick={close}><X size={17}/></button></header>
+    {draft && <Dialog title={`Create ${kind === "privateKey" ? "SSH private key" : kind === "agent" ? "SSH agent identity" : "login"}`} label="Create Vault credential" closeLabel="Close credential dialog"
+      onClose={close} onSubmit={(e) => { e.preventDefault(); if (!draft.label.trim()) return; onChange({ vaultItemId: "", credentialDraft: draft }); finish(); }} footer={<>
+        <button type="button" className="secondary-button" onClick={close}>Cancel</button>
+        <button type="submit" data-save-shortcut className="primary-button" disabled={!draft.label.trim() || (kind === "privateKey" && !draft.value.trim())}>Use credential</button>
+      </>}>
       <CredentialEditor item={draft} autoFocus onChange={(patch) => { if (!draftRef.current) return; const next = { ...draftRef.current, ...patch }; draftRef.current = next; setDraft(next); onChange({ vaultItemId: "", credentialDraft: next }); }}/>
-      <footer><button type="button" className="secondary-button" onClick={close}>Cancel</button><button type="submit" data-save-shortcut className="primary-button" disabled={!draft.label.trim() || (kind === "privateKey" && !draft.value.trim())}>Use credential</button></footer>
-    </form></Modal>}
+    </Dialog>}
   </div>;
 }

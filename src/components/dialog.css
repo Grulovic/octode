@@ -1,0 +1,33 @@
+/* One dialog frame: 48 px title row, scrolling body, footer with the main action last. */
+.app-shell .dialog-backdrop { padding: var(--oc-space-8); background: var(--oc-scrim); }
+.app-shell .dialog { display: flex; flex-direction: column; width: min(520px, 100%); max-height: 100%; overflow: hidden; border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-dialog); outline: none; background: var(--oc-raised); color: var(--oc-text); box-shadow: var(--oc-shadow-dialog); }
+.app-shell .dialog.dialog.dialog:focus-visible { outline: none; box-shadow: var(--oc-shadow-dialog); }
+.app-shell .dialog-medium { width: min(720px, 100%); }
+.app-shell .dialog-large { width: min(1250px, 100%); height: min(850px, 100%); }
+.app-shell .dialog-backdrop:has(> .dialog-drawer) { align-items: stretch; justify-content: flex-end; padding: 0; }
+.app-shell .dialog-drawer { width: min(720px, 90vw); border-width: 0 0 0 1px; border-radius: 0; }
+.app-shell .dialog-header { display: flex; flex: none; align-items: center; gap: var(--oc-space-4); height: 48px; padding: 0 var(--oc-space-5) 0 var(--oc-space-7); border-bottom: 1px solid var(--oc-border); }
+.app-shell .dialog-header h2 { flex: none; max-width: 70%; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--oc-text-dialog-title); letter-spacing: 0; color: var(--oc-text-strong); }
+.app-shell .dialog-detail { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--oc-muted); font-size: 12px; }
+.app-shell .dialog-header > .icon-button { margin-left: auto; }
+.app-shell .dialog-body { display: flex; flex: 1 1 auto; flex-direction: column; gap: var(--oc-space-6); min-height: 0; padding: var(--oc-space-6) var(--oc-space-7); overflow: auto; }
+.app-shell .dialog-body-flush { gap: 0; padding: 0; overflow: hidden; }
+.app-shell .dialog-body:not(.dialog-body-flush) > * { flex-shrink: 0; }
+.app-shell .dialog-body > p { margin: 0; color: var(--oc-muted); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
+.app-shell .dialog-body .field-label { display: block; margin: 0; font: var(--oc-text-label); color: var(--oc-muted); }
+.app-shell .dialog-body .field-label input, .app-shell .dialog-body .clone-parent-picker input { display: block; width: 100%; height: var(--oc-control-dialog); min-height: var(--oc-control-dialog); margin-top: var(--oc-space-3); padding: 0 var(--oc-space-4); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); background: var(--oc-bg); color: var(--oc-text); font-size: 13px; }
+.app-shell .dialog-body .clone-parent-picker input { margin-top: 0; }
+.app-shell .dialog-footer { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--oc-space-4); padding: var(--oc-space-5) var(--oc-space-7); border-top: 1px solid var(--oc-border); background: var(--oc-panel); }
+/* Secondary tools and errors sit on the left, away from Cancel and the main action. */
+.app-shell .dialog-footer > :is([role='alert'], .dialog-footer-start) { margin-right: auto; }
+.app-shell .dialog-footer > .dialog-footer-start { display: flex; align-items: center; gap: var(--oc-space-5); }
+.app-shell .dialog-footer > [role='alert'] { flex: 1 1 200px; margin-top: 0; margin-bottom: 0; overflow-wrap: anywhere; color: var(--oc-error-text); font-size: 12px; }
+
+/* Bodies that bring their own layout. */
+.app-shell .dialog-body > :is(.schema-designer, .shortcut-columns) { margin: 0; padding: 0; overflow: visible; }
+.app-shell .tool-changes-list { margin: 0; padding: 0; list-style: none; font-size: 12px; }
+.app-shell .tool-changes-list li { padding: var(--oc-space-4) 0; border-bottom: 1px solid var(--oc-border); overflow-wrap: anywhere; }
+.app-shell .tool-changes-list li:last-child { border-bottom: 0; }
+.app-shell .tool-changes-list li::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: var(--oc-space-4); border-radius: 50%; background: var(--oc-unsaved); }
+.app-shell .database-json-reason { flex: none; padding: var(--oc-space-4) var(--oc-space-7); border-bottom: 1px solid var(--oc-border); }
+.app-shell .dialog-body > .server-log-candidate + .server-log-candidate { margin-top: calc(-1 * var(--oc-space-6)); }

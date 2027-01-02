@@ -1,4 +1,5 @@
 import Modal from "./components/Modal";
+import Dialog from "./components/Dialog";
 import ProjectRootList from "./components/ProjectRootList";
 import CloneRepositoryDialog from "./components/CloneRepositoryDialog";
 import { useEventCallback } from "./hooks/useEventCallback";
@@ -1315,28 +1316,14 @@ function WorkspaceApp({
           />
         )}
         {creating && !cloning && (
-          <Modal className="modal-backdrop" onClick={() => setCreating(false)}>
-            <form
-              className="modal project-modal"
-              role="dialog"
-              aria-modal="true"
-              aria-label={editingProject ? "Edit project" : "Create project"}
-              onSubmit={(event) => void saveProject(event)}
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="modal-heading">
-                <span className="project-icon">
-                  <FolderOpen size={24} />
-                </span><div><h2>{editingProject ? "Edit project" : "A new place to build."}</h2><p>Group your code folders into one workspace.</p></div>
-                <button className="icon-button"
-                  type="button"
-                  aria-label="Close" title="Close"
-                  onClick={() => setCreating(false)}
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              <div className="project-dialog-body"><label className="field-label">
+          <Dialog className="project-modal" title={editingProject ? "Edit project" : "Create project"} detail="Group your code folders into one workspace" backdropCloses
+            onClose={() => setCreating(false)} onSubmit={(event) => void saveProject(event)} footer={<>
+              <button type="button" className="secondary-button" onClick={() => setCreating(false)}>Cancel</button>
+              <button data-save-shortcut disabled={busy || !name.trim() || !roots.length} className="primary-button">
+                {busy ? "Saving…" : editingProject ? "Save project" : "Create project"}
+              </button>
+            </>}>
+              <label className="field-label">
                 Project name
                 <input
                   autoFocus
@@ -1422,47 +1409,10 @@ function WorkspaceApp({
                   </button></div>
                 </>
               )}
-              </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => setCreating(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  data-save-shortcut
-                  disabled={busy || !name.trim() || !roots.length}
-                  className="primary-button"
-                >
-                  {busy
-                    ? "Saving…"
-                    : editingProject
-                      ? "Save project"
-                      : "Create project"}{" "}
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-            </form>
-          </Modal>
+          </Dialog>
         )}
         {shortcuts && (
-          <Modal className="modal-backdrop" onClick={() => setShortcuts(false)}>
-            <section
-              role="dialog"
-              aria-modal="true"
-              aria-label="Keyboard shortcuts"
-              className="modal shortcut-modal"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="modal-heading">
-                <h2>Keep your hands on the keys</h2>
-                <button className="icon-button" aria-label="Close" title="Close" onClick={() => setShortcuts(false)}>
-                  <X size={20} />
-                </button>
-              </div>
-
+          <Dialog size="medium" title="Keyboard shortcuts" backdropCloses onClose={() => setShortcuts(false)}>
               <div className="shortcut-columns">
                 {[
                   {title: "Sections", items: [["Section switcher", "Ctrl Tab"], ["Projects", "0"], ["Code / next folder", "1"], ["Local terminal", "2"], ["Servers", "3"], ["Database", "4"], ["API", "5"], ["Stickies", "6"], ["Notes", "7"], ["Vault", "8"]]},
@@ -1472,8 +1422,7 @@ function WorkspaceApp({
                   <div className="shortcut-row" key={title}><span>{title}</span><kbd>{key === "Ctrl Tab" ? "Ctrl ⇥" : key === "Shift Shift" ? "⇧ ⇧" : key === "Option Shift U" ? navigator.platform.toLowerCase().includes("mac") ? "⌥ ⇧ U" : "Alt Shift U" : `${modifier} ${key.replace("Shift", "⇧").replace("Alt", navigator.platform.toLowerCase().includes("mac") ? "⌥" : "Alt")}`}</kbd></div>
                 ))}</section>)}
               </div>
-            </section>
-          </Modal>
+          </Dialog>
         )}
       </div>
       {terminal.portal}

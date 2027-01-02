@@ -1,8 +1,7 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import { callTool } from "../lib/nativeCommands";
 import CustomSelect from "./CustomSelect";
 import { useEffect, useState } from "react";
-import { X } from "./DesignIcons";
 import { parseCsv, csvInserts } from "../lib/csv";
 import { invoke } from "../lib/bridge";
 import { confirmAction } from "./ToolLayout";
@@ -120,33 +119,19 @@ export default function DatabaseCsvImport({
       setBusy(false);
     }
   };
+  const close = async () => {
+    if (rows.length && !(await confirmAction("Discard this CSV import draft?"))) return;
+    onClose();
+  };
   return (
-    <Modal className="code-modal-backdrop">
-      <section
-        className="code-review-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Import CSV rows"
-      >
-        <header>
-          <strong>
-            Import CSV · {schema}.{table}
-          </strong>
-          <button className="icon-button"
-            aria-label="Close CSV import" title="Close CSV import"
-            disabled={busy}
-            onClick={async () => {
-              if (
-                rows.length &&
-                !(await confirmAction("Discard this CSV import draft?"))
-              )
-                return;
-              onClose();
-            }}
-          >
-            <X size={17} />
+    <Dialog size="large" title="Import CSV rows" detail={`${schema}.${table}`} closeLabel="Close CSV import" busy={busy} onClose={() => void close()} footer={<>
+          {error && <span role="alert">{error}</span>}
+          <button className="secondary-button" disabled={busy} onClick={() => void close()}>Cancel</button>
+          <button className="secondary-button" disabled={busy || rows.length < 2} onClick={() => void preview()}>Review import SQL</button>
+          <button className="primary-button" disabled={busy || !plan} onClick={() => void apply()}>
+            {busy && plan ? "Applying…" : "Apply reviewed import"}
           </button>
-        </header>
+        </>}>
         <div className="schema-designer">
           <button
             className="secondary-button"
@@ -238,27 +223,6 @@ export default function DatabaseCsvImport({
             </div>
           )}
         </div>
-        <footer>
-          {error && (
-            <span role="alert" className="row-error">
-              {error}
-            </span>
-          )}
-          <button className="secondary-button"
-            disabled={busy || rows.length < 2}
-            onClick={() => void preview()}
-          >
-            Review import SQL
-          </button>
-          <button
-            className="primary-button"
-            disabled={busy || !plan}
-            onClick={() => void apply()}
-          >
-            {busy && plan ? "Applying…" : "Apply reviewed import"}
-          </button>
-        </footer>
-      </section>
-    </Modal>
+    </Dialog>
   );
 }

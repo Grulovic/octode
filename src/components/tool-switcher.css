@@ -12,7 +12,7 @@
 .tool-switcher-heading { position: absolute; bottom: 100%; left: -1px; display: flex; max-width: 80%; height: 34px; }
 .tool-switcher-project {
   display: inline-flex; align-items: center; gap: 8px; min-width: 0;
-  padding: 7px 14px; border-radius: 8px 8px 0 0;
+  padding: 7px 14px; border-radius: var(--oc-radius-dialog) var(--oc-radius-dialog) 0 0;
   border-top: 2px solid var(--switcher-project-color);
   border-left: 1px solid var(--switcher-project-color);
   border-right: 1px solid var(--switcher-project-color);
@@ -32,7 +32,7 @@
 .tool-switcher .tool-switcher-item.selected { border-color: var(--oc-accent); background: var(--oc-accent-tint); color: var(--oc-accent); }
 .tool-switcher .tool-switcher-item:disabled { opacity: .4; cursor: default; }
 .tool-switcher-name { font-size: 12px; line-height: 16px; font-weight: 500; text-align: center; white-space: nowrap; }
-.tool-switcher-item small { position: absolute; bottom: 4px; font-size: 9px; color: var(--oc-muted); line-height: 10px; }
+.tool-switcher-item small { position: absolute; bottom: 4px; font-size: 11px; color: var(--oc-muted); line-height: 10px; }
 .tool-switcher-hint { display: flex; align-items: center; justify-content: center; gap: 16px; margin: 16px 0 0; font-size: 11px; color: var(--oc-muted); }
 @media (max-width: 700px) {
   .tool-switcher-items { grid-template-columns: repeat(5, minmax(0, 1fr)); }

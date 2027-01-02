@@ -1473,7 +1473,7 @@ describe("browser sandbox workflows", () => {
     const savedSettings = localStorage.getItem("octode-editor-settings");
     await type('[aria-label="Editor font size"]', "18");
     expect(localStorage.getItem("octode-editor-settings")).toBe(savedSettings);
-    await click('.settings-heading-actions button[type="submit"]');
+    await click('.settings-workspace .content-header button[type="submit"]');
     expect(
       JSON.parse(localStorage.getItem("octode-editor-settings")!).fontSize,
     ).toBe(18);
@@ -2464,16 +2464,17 @@ describe("browser sandbox workflows", () => {
       );
       expect(document.activeElement?.textContent).toBe("New File");
       await action("New Folder");
-      expect(document.querySelector(".file-operation-modal header strong")?.textContent).toBe("New Folder");
-      expect(document.querySelector(".file-operation-modal > p")?.textContent).toBe(folder);
+      expect(document.querySelector(".file-operation-modal header h2")?.textContent).toBe("New Folder");
+      expect(document.querySelector(".file-operation-modal .dialog-detail")?.textContent).toBe(folder);
+      expect(document.querySelector('.file-operation-modal button[type="submit"]')?.textContent).toBe("Create");
       await type('[aria-label="File name or destination"]', "new-sibling-folder");
       await click('.file-operation-modal button[type="submit"]');
       await waitFor(() => !document.querySelector(".file-operation-modal"));
       expect((await bridge.listDirectory(project, folder)).some((entry) => entry.name === "new-sibling-folder" && entry.directory)).toBe(true);
       await context(`.file-tree [title="${source}"]`);
       await action("New File");
-      expect(document.querySelector(".file-operation-modal header strong")?.textContent).toBe("New File");
-      expect(document.querySelector(".file-operation-modal > p")?.textContent).toBe(folder);
+      expect(document.querySelector(".file-operation-modal header h2")?.textContent).toBe("New File");
+      expect(document.querySelector(".file-operation-modal .dialog-detail")?.textContent).toBe(folder);
       expect(document.querySelector('[role="menu"]')).toBeNull();
       await type('[aria-label="File name or destination"]', "new-sibling.ts");
       await click('.file-operation-modal button[type="submit"]');
@@ -2524,7 +2525,7 @@ describe("browser sandbox workflows", () => {
       expect(await bridge.readFile(project, renamed)).toBe("new unsaved code");
       await context(`.document-tab [title="${renamed}"]`);
       await action("Delete File");
-      expect(document.querySelector(".file-operation-modal header strong")?.textContent).toBe("Delete File");
+      expect(document.querySelector(".file-operation-modal header h2")?.textContent).toBe("Delete File");
       expect(await bridge.readFile(project, renamed)).toBe("new unsaved code");
       await click('[aria-label="Cancel file operation"]');
       expect(await bridge.readFile(project, renamed)).toBe("new unsaved code");
@@ -3087,7 +3088,7 @@ it("switches Stickies to a persistent compact list while retaining edits, tags, 
   await type('.sticky-heading input', 'First');
   await type('.sticky-row [contenteditable]', 'Keep my task');
   const editor = document.querySelector('.sticky-row [contenteditable]');
-  await click('.stickies-actions button[aria-pressed]');
+  await click('.stickies-workspace .content-header button[aria-pressed]');
   expect(document.querySelector('.stickies-list-view')).not.toBeNull();
   expect(document.querySelector('.sticky-row [contenteditable]')).toBe(editor);
   await click('.sticky-tag');
@@ -3104,7 +3105,7 @@ it("switches Stickies to a persistent compact list while retaining edits, tags, 
   await click('[aria-label="Stickies"]');
   expect(document.querySelector('.stickies-list-view')).not.toBeNull();
   expect(localStorage.getItem('octode-stickies-list-width')).toBe('820');
-  await click('.stickies-actions button[aria-pressed]');
+  await click('.stickies-workspace .content-header button[aria-pressed]');
   expect(document.querySelector('.stickies-list-view')).toBeNull();
   expect(document.querySelector<HTMLElement>('.sticky-card:last-child [contenteditable]')?.textContent).toBe('Keep my task');
   expect(document.querySelector('.sticky-card:last-child .sticky-tag')?.textContent).toContain('Testing');
@@ -3130,7 +3131,7 @@ it("keeps Stickies global, autosaves lists, supports nesting and hides closed it
   await click('.sticky-footer input');
   expect(document.querySelectorAll('.sticky-row')).toHaveLength(2);
   await chooseMore("More Stickies actions", "Edit tags");
-  await click('.stickies-tags-dialog > button');
+  await click('.stickies-tags-dialog .dialog-body > button');
   await type('.stickies-tag-editor:last-of-type input:not([type=color])', 'Blocked');
   await click('[aria-label="Close tag editor"]');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });

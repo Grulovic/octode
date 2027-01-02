@@ -1,11 +1,13 @@
 import { ideThemes, normalizeTheme } from "../theme/ideThemes";
 import { exportAppData, importAppData, parseAppData, type ImportMode } from "../lib/appData";
+import ContentHeader from "./ContentHeader";
 import CustomSelect from "./CustomSelect";
+import SaveStatus from "./SaveStatus";
 import McpSettings from "./McpSettings";
 import "./settings.css";
 import { useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
-import { Plus, Trash2, Settings2, Code2, TerminalSquare, Sparkles, Database } from "./DesignIcons";
+import { Plus, Save, Trash2, Settings2, Code2, TerminalSquare, Sparkles, Database } from "./DesignIcons";
 import { useSaveShortcut } from "../lib/saveShortcut";
 import { defaultSettings, loadSettings, saveSettings } from "../lib/settings";
 const sections = [
@@ -21,6 +23,9 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
   const [section, setSection] = useState<SettingsSection>("appearance");
   const content = useRef<HTMLDivElement>(null);
   const [value, setValue] = useState(loadSettings);
+  const [saved, setSaved] = useState(value);
+  const changes = (Object.keys(value) as (keyof typeof value)[]).filter((key) => JSON.stringify(value[key]) !== JSON.stringify(saved[key])).length;
+  const reload = () => { const next = loadSettings(); setValue(next); setSaved(next); };
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [mcpBusy, setMcpBusy] = useState(false);
@@ -31,9 +36,10 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
   const [message, setMessage] = useState("");
   const importInput = useRef<HTMLInputElement>(null);
   const save = () => {
-    if (blocked || pendingImport) return;
+    if (blocked || pendingImport || !changes) return;
     try {
       saveSettings(value);
+      reload();
       setError("");
       setMessage("Settings saved.");
     } catch (reason) {
@@ -70,9 +76,8 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
           save();
         }}
       >
-        <div className="modal-heading settings-heading">
-          <div><h2>Settings</h2><span>Make Octode your own</span></div>
-          <div className="settings-heading-actions">
+        <ContentHeader title="Settings">
+            <SaveStatus state={changes ? "unsaved" : "saved"} count={changes} />
             <button className="secondary-button"
               type="button"
               disabled={blocked || !!pendingImport}
@@ -80,11 +85,10 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
             >
               Reset defaults
             </button>
-            <button data-save-shortcut className="primary-button" disabled={blocked || !!pendingImport} type="submit">
-              Save settings
+            <button data-save-shortcut className={changes ? "primary-button" : "secondary-button"} disabled={!changes || blocked || !!pendingImport} type="submit">
+              <Save size={14} />Save
             </button>
-          </div>
-        </div>
+        </ContentHeader>
         <div className="settings-layout">
           <nav className="settings-sidebar" aria-label="Settings sections">
             <span className="settings-sidebar-label">Preferences</span>
@@ -181,7 +185,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
 
             <button className="secondary-button compact" type="button" disabled={value.terminalCommands.length >= 100} onClick={() => setValue({ ...value, terminalCommands: [...value.terminalCommands, { id: crypto.randomUUID(), name: "", command: "" }] })}><Plus size={14} />Add command</button>
           </div></div>
-          <p className="settings-note">Run in the current terminal tab. Drag the left handle to reorder. Save settings to keep edits and order.</p>
+          <p className="settings-note">Run in the current terminal tab. Drag the left handle to reorder. Save to keep edits and order.</p>
           {!value.terminalCommands.length && <p className="settings-note">No saved commands yet.</p>}
           {!!value.terminalCommands.length && <div className="settings-command-columns" aria-hidden="true"><span /><span>Name (optional)</span><span>Command</span></div>}
           <div className="settings-command-list">
@@ -274,7 +278,7 @@ export default function SettingsModal({ visible = true, beforeReplace }: { visib
               try {
                 if (importMode === "replace") await beforeReplace();
                 const count = await importAppData(pendingImport.raw, importMode);
-                setValue(loadSettings()); setMessage(`Imported ${count} project${count === 1 ? "" : "s"} and ${pendingImport.notes} note${pendingImport.notes === 1 ? "" : "s"}.`);
+                reload(); setMessage(`Imported ${count} project${count === 1 ? "" : "s"} and ${pendingImport.notes} note${pendingImport.notes === 1 ? "" : "s"}.`);
                 setPendingImport(null);
               } catch (reason) { setError(String(reason)); }
               finally { setBusy(false); }

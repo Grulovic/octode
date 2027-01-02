@@ -1,4 +1,4 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import { callNative } from "../lib/nativeCommands";
 import { useGitHistory } from "../hooks/useGitHistory";
 import { useAsyncAction } from "../hooks/useAsyncAction";
@@ -1147,64 +1147,35 @@ export default function GitPanel({
       )}
 
       {stashPrompt && state && (
-        <Modal className="code-modal-backdrop">
-          <form className="file-operation-modal git-push-modal git-stash-modal" role="dialog" aria-modal="true" aria-label="Name stash"
+        <Dialog label="Name stash" closeLabel="Close stash popup" title={stashPrompt.paths ? "Stash checked changes" : "Stash all changes"} onClose={() => setStashPrompt(null)}
             onSubmit={(event) => {
               event.preventDefault();
               if (!stashName.trim() || busy) return;
               const paths = stashPrompt.paths;
               setStashPrompt(null);
               void act(paths ? "stash-selected" : "stash", "", stashName.trim(), undefined, paths);
-            }}
-            onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); setStashPrompt(null); } }}>
-            <header><strong>{stashPrompt.paths ? "Stash checked changes" : "Stash all changes"}</strong>
-              <button className="icon-button" type="button" aria-label="Close stash popup" title="Close stash popup" onClick={() => setStashPrompt(null)}><X size={17} /></button>
-            </header>
-            <div className="git-push-options">
-              <p className="git-help">{stashPrompt.paths
+            }} footer={<>
+              <button type="button" className="secondary-button" onClick={() => setStashPrompt(null)}>Cancel</button>
+              <button type="submit" className="primary-button" disabled={busy || !stashName.trim()}>Create stash</button>
+            </>}>
+              <p>{stashPrompt.paths
                 ? `All changes in ${stashPrompt.paths.length} checked ${stashPrompt.paths.length === 1 ? "file" : "files"} will be stashed, including unstaged edits in partially staged files.`
                 : "All staged, unstaged, and new untracked files will be stashed. Ignored files are excluded."}</p>
-              <label className="git-control">Stash name
+              <label className="field-label">Stash name
                 <input autoFocus aria-label="Stash name" value={stashName} maxLength={200}
                   placeholder="Describe this work" onChange={(event) => setStashName(event.target.value)} />
               </label>
-            </div>
-            <footer>
-              <button type="button" className="secondary-button" onClick={() => setStashPrompt(null)}>Cancel</button>
-              <button type="submit" className="primary-button" disabled={busy || !stashName.trim()}>Create stash</button>
-            </footer>
-          </form>
-        </Modal>
+        </Dialog>
       )}
       {pushPrompt && state && (
-        <Modal className="code-modal-backdrop">
-          <form
-            className="file-operation-modal git-push-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Commit and push"
+        <Dialog title="Commit and push" closeLabel="Close commit and push" className="git-push-modal" onClose={() => setPushPrompt(false)}
             onSubmit={(event) => {
               event.preventDefault();
               void commitAndPush();
-            }}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                setPushPrompt(false);
-              }
-            }}
-          >
-            <header>
-              <strong>Commit and push</strong>
-              <button className="icon-button"
-                type="button"
-                aria-label="Close commit and push" title="Close commit and push"
-                onClick={() => setPushPrompt(false)}
-              >
-                <X size={17} />
-              </button>
-            </header>
-            <div className="git-push-options">
+            }} footer={<>
+              <button className="secondary-button" type="button" onClick={() => setPushPrompt(false)}>Cancel</button>
+              <button className="primary-button" type="submit" disabled={busy || !syncRemote || !!sequencer}>Commit and push</button>
+            </>}>
               <div className="git-push-summary">
                 <code>{filename(root)}</code>
                 <ArrowRight size={14} aria-hidden="true" />
@@ -1234,21 +1205,7 @@ export default function GitPanel({
                 <span className="git-push-field-label" id={`${pushDialogId}-message`}>Message</span>
                 <pre aria-labelledby={`${pushDialogId}-message`}>{commit}</pre>
               </div>
-            </div>
-            <footer>
-              <button className="secondary-button" type="button" onClick={() => setPushPrompt(false)}>
-                Cancel
-              </button>
-              <button
-                className="primary-button"
-                type="submit"
-                disabled={busy || !syncRemote || !!sequencer}
-              >
-                Commit and push
-              </button>
-            </footer>
-          </form>
-        </Modal>
+        </Dialog>
       )}
       {createPortal(
         <div className="git-main">

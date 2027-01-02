@@ -63,7 +63,7 @@
   --oc-text-label: 500 11px/14px var(--oc-font-ui);
   --oc-text-code: 400 13px/21px var(--oc-font-mono);
   --oc-text-data: 400 12px/16px var(--oc-font-mono);
-  --oc-text-meta: 400 10.5px/14px var(--oc-font-mono);
+  --oc-text-meta: 400 11px/14px var(--oc-font-mono);
 
   /* spacing */
   --oc-space-1: 2px; --oc-space-2: 4px; --oc-space-3: 6px; --oc-space-4: 8px;
@@ -72,8 +72,9 @@
   /* radius */
   --oc-radius-tag: 4px;
   --oc-radius-control: 6px;
-  --oc-radius-menu: 8px;
+  --oc-radius-menu: 6px;
   --oc-radius-dialog: 10px;
+  --oc-radius-pill: 999px;
 
   /* layout & density */
   --oc-titlebar-h: 40px;

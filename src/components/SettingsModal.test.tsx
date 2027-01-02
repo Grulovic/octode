@@ -71,15 +71,15 @@ it("keeps command edits local until Save and supports adding, editing, and delet
   await type("Command 1 name", "Dev");
   await type("Command 1 text", "npm run dev");
   expect(loadSettings().terminalCommands).toEqual([]);
-  await click("Save settings");
+  await click("Save");
   expect(loadSettings().terminalCommands).toMatchObject([{ name: "Dev", command: "npm run dev" }]);
   await type("Command 1 text", "npm run test");
   expect(loadSettings().terminalCommands[0].command).toBe("npm run dev");
-  await click("Save settings");
+  await click("Save");
   expect(loadSettings().terminalCommands[0].command).toBe("npm run test");
   await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Delete command 1"]')!.click());
   expect(loadSettings().terminalCommands).toHaveLength(1);
-  await click("Save settings");
+  await click("Save");
   expect(loadSettings().terminalCommands).toEqual([]);
 });
 
@@ -111,7 +111,7 @@ it("reorders commands with the left handle and keeps the order local until Save"
     await act(async () => handle().dispatchEvent(pointer("pointerup")));
     expect(order()).toEqual(["echo a", "echo b", "echo z"]);
     expect(loadSettings().terminalCommands.map(item => item.id)).toEqual(["z", "a", "b"]);
-    await click("Save settings");
+    await click("Save");
     expect(loadSettings().terminalCommands.map(item => item.id)).toEqual(["a", "b", "z"]);
     await act(async () => handle().dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
     expect(order()).toEqual(["echo b", "echo a", "echo z"]);
@@ -127,12 +127,12 @@ it("keeps the theme local until Save and restores Dark with Reset defaults", asy
   await act(async () => document.querySelector<HTMLButtonElement>('[role="option"][data-index="1"]')!.click());
   expect(theme().textContent).toContain("Light");
   expect(loadSettings().theme).toBe("dark");
-  await click("Save settings");
+  await click("Save");
   expect(loadSettings().theme).toBe("light");
   await click("Reset defaults");
   expect(theme().textContent).toContain("Dark");
   expect(loadSettings().theme).toBe("light");
-  await click("Save settings");
+  await click("Save");
   expect(loadSettings().theme).toBe("dark");
 });
 
@@ -158,6 +158,22 @@ it("switches settings sections without saving or losing preference drafts", asyn
   await click("Editor");
   expect(input.value).toBe("18");
   expect(document.querySelector('[aria-current="page"]')?.textContent).toBe("Editor");
-  await click("Save settings");
+  await click("Save");
   expect(loadSettings().fontSize).toBe(18);
+});
+
+it("shows unsaved settings in the header and highlights Save only when there is something to save", async () => {
+  const status = () => document.querySelector(".settings-workspace .service-state")?.textContent;
+  const save = () => document.querySelector<HTMLButtonElement>(".settings-workspace [data-save-shortcut]")!;
+  expect(status()).toBe("Saved");
+  expect(save().disabled).toBe(true);
+  expect(save().className).toBe("secondary-button");
+  await act(async () => document.querySelector<HTMLButtonElement>('[role="combobox"][aria-label="Theme"]')!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('[role="option"][data-index="1"]')!.click());
+  expect(status()).toBe("1 unsaved change");
+  expect(save().className).toBe("primary-button");
+  await click("Save");
+  expect(status()).toBe("Saved");
+  await click("Reset defaults");
+  expect(status()).toBe("1 unsaved change");
 });

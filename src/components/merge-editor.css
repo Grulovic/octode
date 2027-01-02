@@ -6,11 +6,11 @@
 .merge-workbench-headings > strong { padding: 8px 12px; min-width: 0; font-size: 12px; font-weight: 500; color: var(--oc-text-strong); }
 .merge-workbench-headings > strong:nth-child(2) { grid-column: 3; }
 .merge-workbench-headings > strong:nth-child(3) { grid-column: 5; }
-.merge-workbench-headings span { margin-left: 6px; color: var(--oc-muted); font-size: 10px; font-weight: 400; }
+.merge-workbench-headings span { margin-left: 6px; color: var(--oc-muted); font-size: 11px; font-weight: 400; }
 .merge-workbench-panes { min-height: 0; overflow: hidden; }
 .merge-code-pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
 .merge-transfer-gutter { position: relative; overflow: hidden; background: var(--oc-panel); border-inline: 1px solid var(--oc-border); }
-.merge-transfer-gutter > button { position: absolute; left: 1px; display: flex; align-items: center; justify-content: center; width: 22px; height: 21px; padding: 0; border-radius: 3px; background: var(--oc-selection); color: var(--oc-accent); }
+.merge-transfer-gutter > button { position: absolute; left: 1px; display: flex; align-items: center; justify-content: center; width: 22px; height: 21px; padding: 0; border-radius: var(--oc-radius-tag); background: var(--oc-selection); color: var(--oc-accent); }
 .merge-transfer-gutter > button:hover:not(:disabled) { background: var(--oc-accent); color: var(--oc-on-accent); }
 .merge-transfer-gutter > button:disabled { opacity: .35; }
 .merge-previous-icon { transform: rotate(180deg); }

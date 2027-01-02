@@ -1,4 +1,4 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import { callTool } from "../lib/nativeCommands";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { Fragment, lazy, Suspense, useCallback, useLayoutEffect, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -780,38 +780,31 @@ export default function DatabaseDataGrid({
         </p>
       )}
       {edit?.json && (
-        <Modal className="code-modal-backdrop database-cell-backdrop">
-          <section
-            className="database-json-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`JSON cell ${edit.column}`}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && !busy && !changed) close();
-            }}
-          >
-            <header>
-              <div>
-                <strong>
-                  {schema}.{table} · {edit.column}
-                </strong>
-                <small>
-                  Row {edit.row + 1}
-                  {edit.writable ? " · JSON" : " · Read-only JSON"}
-                </small>
-                {!edit.writable && <small>{edit.reason}</small>}
-              </div>
-              <button className="icon-button"
-                aria-label="Close JSON editor" title="Close JSON editor"
+        <Dialog size="drawer" flush className="database-json-drawer" title={edit.column} label={`JSON cell ${edit.column}`} closeLabel="Close JSON editor" busy={busy}
+          detail={`${schema}.${table} · Row ${edit.row + 1} · ${edit.writable ? "JSON" : "Read-only JSON"}`}
+          onClose={() => { if (!changed) close(); else void review(); }} onEscape={() => { if (!changed) close(); }} footer={<>
+              {error && <p role="alert">{error}</p>}
+              <div className="dialog-footer-start">
+              <button
+                className="secondary-button"
                 disabled={busy}
                 onClick={() => {
-                  if (!changed) close();
-                  else void review();
+                  try {
+                    setText(formatCellJson(text));
+                    setError("");
+                  } catch {
+                    setError("Enter valid JSON to format.");
+                  }
                 }}
               >
-                <X size={17} />
+                Format JSON
               </button>
-            </header>
+              {defaultControl}{nullControl}
+              </div>
+              <button className="secondary-button" disabled={busy} onClick={close}>{changed ? "Discard" : "Close"}</button>
+              {edit.writable && <button className="primary-button" disabled={busy || !changed} onClick={() => void review()}>Queue change</button>}
+            </>}>
+            {!edit.writable && <p className="service-hint database-json-reason">{edit.reason}</p>}
             <div className="database-json-editor">
               <Suspense
                 fallback={<div className="loading">Loading JSON editor…</div>}
@@ -829,46 +822,7 @@ export default function DatabaseDataGrid({
                 />
               </Suspense>
             </div>
-            <footer>
-              {error && (
-                <p role="alert" className="database-error">
-                  {error}
-                </p>
-              )}
-              {defaultControl}{nullControl}
-              <button
-                className="secondary-button"
-                disabled={busy}
-                onClick={() => {
-                  try {
-                    setText(formatCellJson(text));
-                    setError("");
-                  } catch {
-                    setError("Enter valid JSON to format.");
-                  }
-                }}
-              >
-                Format JSON
-              </button>
-              <button
-                className="secondary-button"
-                disabled={busy}
-                onClick={close}
-              >
-                {changed ? "Discard" : "Close"}
-              </button>
-              {edit.writable && (
-                <button
-                  className="primary-button"
-                  disabled={busy || !changed}
-                  onClick={() => void review()}
-                >
-                  Queue change
-                </button>
-              )}
-            </footer>
-          </section>
-        </Modal>
+        </Dialog>
       )}
     </>
   );

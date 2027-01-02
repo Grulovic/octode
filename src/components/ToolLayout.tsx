@@ -1,7 +1,8 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
+import SaveStatus from "./SaveStatus";
 import { createContext, useContext, useRef, useState, type ReactNode } from "react";
 import PanelResize, { SIDEBAR_WIDTH, usePanelSize } from "./PanelResize";
-import { Save, Plus, Trash2, X, Lock, Check, FolderOpen } from "./DesignIcons";
+import { Save, Plus, Trash2, Lock, FolderOpen } from "./DesignIcons";
 import type { SecretValue, ValueRow } from "../toolTypes";
 import { row } from "../lib/toolDefaults";
 import { desktop } from "../lib/bridge";
@@ -111,80 +112,20 @@ function ToolSaveControls({
   const [review, setReview] = useState(false);
   return (
     <>
-      {dirty && !loading && !saving ? (
-        <button
-          className="service-state unsaved-changes-button"
-          title="Review unsaved changes"
-          onClick={() => setReview(true)}
-        >
-          <span className="tool-unsaved-dot" aria-hidden="true" />{saveError ? "Not saved" : `${changes.length || 1} unsaved change${changes.length === 1 ? "" : "s"}`}
-        </button>
-      ) : (
-        <span className="service-state">
-          {!dirty && !saving && !loading && !saveError && <Check size={13} />}
-          {saveError
-            ? "Not saved"
-            : loading
-              ? "Loading…"
-              : saving
-                ? "Saving…"
-                : dirty
-                  ? "Unsaved changes"
-                  : "Saved"}
-        </span>
-      )}
+      <SaveStatus state={saveError ? "error" : loading ? "loading" : saving ? "saving" : dirty ? "unsaved" : "saved"}
+        count={changes.length || 1} onReview={dirty && !loading && !saving ? () => setReview(true) : undefined} />
       {review && (
-        <Modal className="code-modal-backdrop">
-          <section
-            className="tool-changes-review"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Unsaved changes"
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setReview(false);
-            }}
-          >
-            <header>
-              <strong>Unsaved changes</strong>
-              <button className="icon-button"
-                autoFocus
-                aria-label="Close changes review" title="Close changes review"
-                onClick={() => setReview(false)}
-              >
-                <X size={17} />
-              </button>
-            </header>
-            {changes.length ? (
-              <ul>
-                {changes.map((change, index) => (
-                  <li key={index}>{change}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>No unsaved settings changes.</p>
-            )}
-            <footer>
-              <button
-                className="secondary-button"
-                onClick={() => setReview(false)}
-              >
-                Close
-              </button>
-              <button
-                className="primary-button"
-                data-save-shortcut
-                disabled={!dirty || saving || loading}
-                onClick={() =>
-                  void save().then((ok) => {
-                    if (ok) setReview(false);
-                  })
-                }
-              >
-                {saving ? "Saving…" : "Save changes"}
-              </button>
-            </footer>
-          </section>
-        </Modal>
+        <Dialog title="Unsaved changes" closeLabel="Close changes review" onClose={() => setReview(false)} footer={<>
+          <button type="button" className="secondary-button" onClick={() => setReview(false)}>Close</button>
+          <button type="button" className="primary-button" data-save-shortcut disabled={!dirty || saving || loading}
+            onClick={() => void save().then((ok) => { if (ok) setReview(false); })}>
+            {saving ? "Saving…" : "Save changes"}
+          </button>
+        </>}>
+          {changes.length
+            ? <ul className="tool-changes-list">{changes.map((change, index) => <li key={index}>{change}</li>)}</ul>
+            : <p>No unsaved settings changes.</p>}
+        </Dialog>
       )}
       <button
         className={dirty ? "primary-button" : "secondary-button"}

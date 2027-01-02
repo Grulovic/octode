@@ -1,0 +1,4 @@
+.app-shell .service-state { display: inline-flex; flex: none; align-items: center; gap: var(--oc-space-3); margin-left: auto; padding: 0; color: var(--oc-muted); font-size: 12px; white-space: nowrap; }
+.app-shell .service-state.is-unsaved { color: var(--oc-unsaved); }
+.app-shell .service-state > .tool-unsaved-dot { margin: 0; }
+.app-shell button.service-state:hover { text-decoration: underline dotted; text-underline-offset: 3px; }

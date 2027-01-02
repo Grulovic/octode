@@ -1,4 +1,6 @@
-import Modal from "./Modal";
+import ContentHeader from "./ContentHeader";
+import Dialog from "./Dialog";
+import SaveStatus from "./SaveStatus";
 import StickyItemEditor from "./StickyItemEditor";
 import { useStickyItemActions } from "../hooks/useStickyItemActions";
 import { useStickies } from "./StickiesProvider";
@@ -21,21 +23,6 @@ export default function StickiesWorkspace() {
   const [drop, setDrop] = useState("");
   const [editingNotes, setEditingNotes] = useState<Record<string, boolean>>({});
   const boardRef = useRef<HTMLDivElement>(null);
-  const dialogRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!editingTags) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const trap = (event: KeyboardEvent) => {
-      if (event.key !== "Tab") return;
-      const controls = dialogRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled)');
-      if (!controls?.length) return;
-      const first = controls[0], last = controls[controls.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", trap);
-    return () => { document.removeEventListener("keydown", trap); previous?.focus(); };
-  }, [editingTags]);
   const activeDrag = useRef<(() => void) | null>(null);
   useEffect(() => () => activeDrag.current?.(), []);
   const changeNote = (id: string, patch: Partial<StickyNote>) => update({ ...board, notes: board.notes.map(n => n.id === id ? { ...n, ...patch } : n) });
@@ -85,7 +72,10 @@ export default function StickiesWorkspace() {
   };
   const add = () => { const note: StickyNote = { id: crypto.randomUUID(), title: "Untitled note", color: "#e7d175", items: [newItem()] }; update({ ...board, notes: [...board.notes, note] }); setSelectedNoteId(note.id); setEditingNotes(old => ({ ...old, [note.id]: true })); requestAnimationFrame(() => { boardRef.current?.scrollTo?.({ left: boardRef.current.scrollWidth, behavior: "smooth" }); document.getElementById(`sticky-title-${note.id}`)?.focus(); if (listView) document.querySelector(`[data-sticky-note="${note.id}"]`)?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }); };
   return <section className={`stickies-workspace${listView ? " stickies-list-view" : ""}`} style={{ "--sticky-list-width": `${listWidth}px` } as CSSProperties} aria-label="Stickies workspace">
-    <header className="stickies-toolbar"><div className="section-label"><StickyIcon size={16}/> Stickies <span className="count">{board.notes.length}</span></div><span className="stickies-hint">A little space for what’s next.</span><span className="stickies-save-state" aria-live="polite">{model.loading ? "Loading…" : model.error ? "Unsaved" : (model.saving || model.dirty) ? "Saving…" : "Autosaved"}</span><div className="stickies-actions"><button className="icon-button" aria-label="Undo Stickies change" title="Undo Stickies change" disabled={!model.canUndo || model.loading} onClick={model.undo}><Undo2 size={14}/></button><button className="icon-button" aria-label="Redo Stickies change" title="Redo Stickies change" disabled={!model.canRedo || model.loading} onClick={model.redo}><Redo2 size={14}/></button><button className="secondary-button" aria-pressed={listView} onClick={() => setListView(value => !value)} title="Toggle compact list view"><List size={14}/> List View</button><MoreMenu label="More Stickies actions" items={[{ label: "Edit tags", disabled: model.loading || !model.ready, onSelect: () => setEditingTags(true) }]} /><button className="primary-button" aria-label="Add sticky note" disabled={model.loading || !!model.error} onClick={add}><Plus size={14}/> Add note</button></div></header>
+    <ContentHeader title="Stickies" count={board.notes.length}>
+      <SaveStatus state={model.loading ? "loading" : model.error ? "error" : model.saving || model.dirty ? "saving" : "autosaved"} />
+      <button className="icon-button" aria-label="Undo Stickies change" title="Undo Stickies change" disabled={!model.canUndo || model.loading} onClick={model.undo}><Undo2 size={14}/></button><button className="icon-button" aria-label="Redo Stickies change" title="Redo Stickies change" disabled={!model.canRedo || model.loading} onClick={model.redo}><Redo2 size={14}/></button><button className="secondary-button" aria-pressed={listView} onClick={() => setListView(value => !value)} title="Toggle compact list view"><List size={14}/> List View</button><MoreMenu label="More Stickies actions" items={[{ label: "Edit tags", disabled: model.loading || !model.ready, onSelect: () => setEditingTags(true) }]} /><button className="primary-button" aria-label="Add sticky note" disabled={model.loading || !!model.error} onClick={add}><Plus size={14}/> Add note</button>
+    </ContentHeader>
     {model.error && <div className="error-banner" role="alert">{model.error}<button className="secondary-button compact" onClick={() => void model.retry()}>Retry</button></div>}
     {listView && board.notes.length > 0 && <div className="stickies-list-tabs" role="tablist" aria-label="Sticky lists">{board.notes.map((note, index) => <button key={note.id} id={`sticky-tab-${note.id}`} role="tab" data-sticky-note={note.id} aria-selected={selectedNote?.id === note.id} aria-controls={`sticky-panel-${note.id}`} tabIndex={selectedNote?.id === note.id ? 0 : -1} style={{ "--sticky-color": stickyColor(note.color) } as CSSProperties} onClick={() => setSelectedNoteId(note.id)} onKeyDown={event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -119,6 +109,7 @@ export default function StickiesWorkspace() {
       </article>)}
     </div>
     <footer className="stickies-board-footer"><span>Drag notes to arrange · Drag items right to nest · Tab to indent</span><span><ArrowRight size={12} style={listView ? { transform: "rotate(90deg)" } : undefined}/> Scroll to explore</span></footer>
-    {editingTags && <Modal className="code-modal-backdrop" onMouseDown={e => { if (e.target === e.currentTarget) setEditingTags(false); }}><section ref={dialogRef} className="stickies-tags-dialog" role="dialog" aria-modal="true" aria-label="Edit Stickies tags" onKeyDown={e => { if (e.key === "Escape") setEditingTags(false); }}><header><h2>Edit tags</h2><button className="icon-button" autoFocus aria-label="Close tag editor" title="Close tag editor" onClick={() => setEditingTags(false)}><X size={16}/></button></header><p>Default tags stay available. Closed items are hidden until you show them.</p>{board.tags.map(tag => <div className="stickies-tag-editor" key={tag.id}><input type="color" aria-label={`${tag.name} color`} value={tag.color} style={{ background: tag.color }} onChange={e => update({ ...board, tags: board.tags.map(t => t.id === tag.id ? { ...t, color: e.target.value } : t) })}/><input aria-label="Tag name" maxLength={100} value={tag.name} onChange={e => { if (e.target.value.trim()) update({ ...board, tags: board.tags.map(t => t.id === tag.id ? { ...t, name: e.target.value } : t) }); }}/><span className="sticky-tag-preview" style={{ color: tag.color, background: `color-mix(in srgb, ${tag.color} 13%, transparent)` }} title={tag.name}><i style={{ background: tag.color }}/><span>{tag.name}</span></span>{defaultTags.has(tag.id) ? <span className="stickies-default-tag">Default</span> : <button className="icon-button compact danger" aria-label={`Delete ${tag.name} tag`} title="Delete tag; move its items to Todo" onClick={async () => { if (await confirmAction(`Delete “${tag.name}”? Its items will use Todo.`, "Delete tag")) update({ tags: board.tags.filter(t => t.id !== tag.id), notes: board.notes.map(n => ({ ...n, items: n.items.map(i => i.tagId === tag.id ? { ...i, tagId: "todo" } : i) })) }); }}><Trash2 size={14}/></button>}</div>)}<button className="secondary-button" onClick={() => update({ ...board, tags: [...board.tags, { id: crypto.randomUUID(), name: "New tag", color: "#b9a0d9" }] })}><Plus size={14}/> Add custom tag</button><footer><button className="secondary-button" onClick={() => setEditingTags(false)}>Done</button></footer></section></Modal>}
+    {editingTags && <Dialog title="Edit tags" label="Edit Stickies tags" closeLabel="Close tag editor" className="stickies-tags-dialog" backdropCloses onClose={() => setEditingTags(false)}
+      footer={<button className="primary-button" onClick={() => setEditingTags(false)}>Done</button>}><p>Default tags stay available. Closed items are hidden until you show them.</p>{board.tags.map(tag => <div className="stickies-tag-editor" key={tag.id}><input type="color" aria-label={`${tag.name} color`} value={tag.color} style={{ background: tag.color }} onChange={e => update({ ...board, tags: board.tags.map(t => t.id === tag.id ? { ...t, color: e.target.value } : t) })}/><input aria-label="Tag name" maxLength={100} value={tag.name} onChange={e => { if (e.target.value.trim()) update({ ...board, tags: board.tags.map(t => t.id === tag.id ? { ...t, name: e.target.value } : t) }); }}/><span className="sticky-tag-preview" style={{ color: tag.color, background: `color-mix(in srgb, ${tag.color} 13%, transparent)` }} title={tag.name}><i style={{ background: tag.color }}/><span>{tag.name}</span></span>{defaultTags.has(tag.id) ? <span className="stickies-default-tag">Default</span> : <button className="icon-button compact danger" aria-label={`Delete ${tag.name} tag`} title="Delete tag; move its items to Todo" onClick={async () => { if (await confirmAction(`Delete “${tag.name}”? Its items will use Todo.`, "Delete tag")) update({ tags: board.tags.filter(t => t.id !== tag.id), notes: board.notes.map(n => ({ ...n, items: n.items.map(i => i.tagId === tag.id ? { ...i, tagId: "todo" } : i) })) }); }}><Trash2 size={14}/></button>}</div>)}<button className="secondary-button" onClick={() => update({ ...board, tags: [...board.tags, { id: crypto.randomUUID(), name: "New tag", color: "#b9a0d9" }] })}><Plus size={14}/> Add custom tag</button></Dialog>}
   </section>;
 }

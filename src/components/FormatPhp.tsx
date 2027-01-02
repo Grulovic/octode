@@ -1,7 +1,6 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import { callNative } from "../lib/nativeCommands";
 import { useEffect, useState } from "react";
-import { X } from "./DesignIcons";
 import { desktop } from "../lib/bridge";
 import type { Project } from "../types";
 export interface FormatOptions {
@@ -48,62 +47,9 @@ export default function FormatPhp({
     };
   }, [project.id, root]);
   return (
-    <Modal className="modal-backdrop">
-      <section
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Format PHP in container"
-      >
-        <div className="modal-heading">
-          <h2>Format PHP</h2>
-          <button className="icon-button"
-            aria-label="Close formatter settings" title="Close formatter settings"
-            disabled={busy}
-            onClick={onClose}
-          >
-            <X size={17} />
-          </button>
-        </div>
-        <p>
-          {path.split("/").at(-1)} · {root}
-        </p>
-        <label>
-          Compose service
-          <input
-            value={options.service}
-            onChange={(event) =>
-              setOptions({ ...options, service: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Container project directory
-          <input
-            value={options.containerRoot}
-            onChange={(event) =>
-              setOptions({ ...options, containerRoot: event.target.value })
-            }
-          />
-        </label>
-        <label>
-          Formatter executable
-          <input
-            value={options.formatter}
-            onChange={(event) =>
-              setOptions({ ...options, formatter: event.target.value })
-            }
-          />
-        </label>
-        <p>
-          Runs the formatter on a temporary copy inside your running service.
-          The original is updated only after formatting succeeds and its disk
-          contents are checked. Services are never started automatically.
-        </p>
-        {error && <p role="alert">{error}</p>}
-        {message && <p role="status">{message}</p>}
-        <div className="modal-footer">
-          <button className="secondary-button"
+    <Dialog title="Format PHP" detail={`${path.split("/").at(-1)} · ${root}`} label="Format PHP in container" closeLabel="Close formatter settings" busy={busy} onClose={onClose} footer={<>
+          <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancel</button>
+          <button className="secondary-button dialog-footer-start"
             data-save-shortcut
             disabled={busy || !desktop}
             onClick={async () => {
@@ -143,8 +89,41 @@ export default function FormatPhp({
           >
             {busy ? "Formatting…" : "Format file"}
           </button>
-        </div>
-      </section>
-    </Modal>
+</>}>
+        <label className="field-label">
+          Compose service
+          <input
+            value={options.service}
+            onChange={(event) =>
+              setOptions({ ...options, service: event.target.value })
+            }
+          />
+        </label>
+        <label className="field-label">
+          Container project directory
+          <input
+            value={options.containerRoot}
+            onChange={(event) =>
+              setOptions({ ...options, containerRoot: event.target.value })
+            }
+          />
+        </label>
+        <label className="field-label">
+          Formatter executable
+          <input
+            value={options.formatter}
+            onChange={(event) =>
+              setOptions({ ...options, formatter: event.target.value })
+            }
+          />
+        </label>
+        <p>
+          Runs the formatter on a temporary copy inside your running service.
+          The original is updated only after formatting succeeds and its disk
+          contents are checked. Services are never started automatically.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        {message && <p role="status">{message}</p>}
+    </Dialog>
   );
 }

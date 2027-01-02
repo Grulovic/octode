@@ -400,7 +400,7 @@ export const categories = {
     await shot("Note save failure with draft preserved", page.getByText(/The example note could not be saved/));
     await fail();
     await notes.getByRole("button", { name: "Save", exact: true }).click();
-    await shot("Note saved after retry", notes.locator(".notes-save-state").filter({ hasText: /^Saved$/ }));
+    await shot("Note saved after retry", notes.locator(".service-state").filter({ hasText: /^Saved$/ }));
     const search = page.getByLabel("Search notes");
     await search.fill("no matching note");
     await shot("Notes search with no matches", page.getByText("No matching notes or folders"));

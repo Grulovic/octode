@@ -9,7 +9,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell { min-height: 480px; }
 .app-shell .titlebar { height: var(--oc-titlebar-h); min-height: var(--oc-titlebar-h); padding: 0 var(--oc-space-5); gap: var(--oc-space-6); background: var(--oc-bg); }
 .app-shell.native-mac .titlebar { padding-left: 90px; }
-.app-shell .brand { font-size: 15px; font-weight: 600; letter-spacing: -.3px; gap: 0; }
+.app-shell .brand { font-size: 14px; font-weight: 600; letter-spacing: -.3px; gap: 0; }
 .app-shell .brand { gap: var(--oc-space-4); }
 .app-shell .brand-mark { display: flex; }
 .app-shell .brand-mark img { width: 26px; height: 26px; }
@@ -37,7 +37,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .project-switch-trigger > svg { flex-shrink: 0; }
 .project-switch-option { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--project-color); }
 .project-switch-option > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-switch-color { width: 10px; height: 10px; flex-shrink: 0; border-radius: 3px; background: var(--project-color); }
+.project-switch-color { width: 10px; height: 10px; flex-shrink: 0; border-radius: var(--oc-radius-tag); background: var(--project-color); }
 .project-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .titlebar-search { display: flex; align-items: center; gap: var(--oc-space-4); flex: 0 1 280px; min-width: 36px; height: 26px; padding: 0 var(--oc-space-4); border: 1px solid var(--oc-border); border-radius: var(--oc-radius-control); color: var(--oc-muted); background: var(--oc-panel); font-size: 12px; }
 .titlebar-search kbd { margin-left: auto; }
@@ -51,7 +51,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .rail-button svg { width: 18px; height: 18px; }
 .app-shell .rail-button.active { background: var(--oc-selection); color: var(--oc-accent); }
 .app-shell .rail-button.terminal-open { background: var(--oc-selection); color: var(--oc-accent); }
-.app-shell .rail-button.active::before { content: ''; position: absolute; left: -8px; top: 9px; height: 18px; width: 2px; background: var(--oc-accent); border-radius: 2px; }
+.app-shell .rail-button.active::before { content: ''; position: absolute; left: -8px; top: 9px; height: 18px; width: 2px; background: var(--oc-accent); border-radius: var(--oc-radius-tag); }
 .app-shell .rail-bottom { gap: var(--oc-space-2); }
 .app-shell .rail-divider { margin: var(--oc-space-2) 0; }
 .app-shell .rail-unsaved-dot { width: 6px; height: 6px; background: var(--oc-unsaved); }
@@ -69,7 +69,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .project-card-wrapper { display: flex; align-items: center; gap: var(--oc-space-4); border-bottom: 1px solid var(--oc-border); padding-right: var(--oc-space-6); }
 .app-shell .project-card-wrapper:last-child { border-bottom: 0; }
 .app-shell .project-card { display: grid; grid-template-columns: 48px 1fr; column-gap: var(--oc-space-6); row-gap: var(--oc-space-3); padding: var(--oc-space-6) var(--oc-space-6) var(--oc-space-6) var(--oc-space-7); border: 0; border-left: 3px solid var(--project-color); border-radius: 0; background: transparent; min-height: 88px; flex: 1; min-width: 0; }
-.app-shell .project-shortcut { position: absolute; left: 0; right: 0; top: 55%; transform: translateY(-50%); color: var(--project-color); font-size: 15px; line-height: 20px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
+.app-shell .project-shortcut { position: absolute; left: 0; right: 0; top: 55%; transform: translateY(-50%); color: var(--project-color); font-size: 14px; line-height: 20px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; }
 .app-shell .project-card .project-title-row, .app-shell .project-card .project-folder-chips { grid-column: 2; }
 .app-shell .project-card:hover { transform: none; background: transparent; }
 .app-shell .project-card-wrapper:hover, .app-shell .project-card-wrapper:focus-within { background: var(--oc-panel); }
@@ -79,7 +79,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .project-parked { font: var(--oc-text-label); padding: var(--oc-space-1) var(--oc-space-3); border-radius: var(--oc-radius-tag); color: var(--oc-accent); background: var(--oc-accent-tint); }
 .project-folder-chips { display: flex; flex-wrap: wrap; gap: var(--oc-space-3); }
 .project-folder-chips > span { display: inline-flex; align-items: center; gap: var(--oc-space-3); border: 1px solid var(--oc-border); border-radius: var(--oc-radius-tag); padding: var(--oc-space-1) var(--oc-space-3); background: var(--oc-surface); font: var(--oc-text-meta); }
-.project-folder-chips small { color: var(--oc-faint); }
+.project-folder-chips small { color: var(--oc-faint); font-size: 11px; }
 .app-shell .project-card .card-arrow, .app-shell .project-card-footer { display: none; }
 .app-shell .edit-project-button { position: static; width: var(--oc-control); height: var(--oc-control); flex: none; opacity: 1; }
 .app-shell .project-open-button { white-space: nowrap; }
@@ -91,7 +91,6 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .service-toolbar-with-actions { height: auto; padding-top: var(--oc-space-3); padding-bottom: var(--oc-space-3); }
 .app-shell .service-toolbar-actions { gap: var(--oc-space-5); }
 .app-shell .service-state { font-size: 12px; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--oc-space-3); }
-.app-shell .unsaved-changes-button { color: var(--oc-unsaved); text-decoration: none; }
 .app-shell .service-sidebar { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; border-color: var(--oc-border); }
 .app-shell .service-content { padding: var(--oc-space-7); }
 .app-shell .service-form-grid { max-width: 740px; gap: var(--oc-space-6); }
@@ -118,7 +117,7 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .folder-heading { min-height: var(--oc-row-tree); margin: 0; }
 .app-shell .folder-name-button { height: var(--oc-row-tree); font: var(--oc-text-label); letter-spacing: .3px; text-transform: uppercase; color: var(--oc-muted); }
 .app-shell .request-folder { padding: var(--oc-space-3) 0; }
-.app-shell .http-method { min-width: 40px; font: 500 10px/14px var(--oc-font-mono); }
+.app-shell .http-method { min-width: 40px; font: 500 11px/14px var(--oc-font-mono); }
 .app-shell .api-route-row .http-method { flex: 0 0 7ch; width: 7ch; min-width: 0; }
 .app-shell .api-route-row > .service-list-item { gap: 8px; }
 .app-shell [data-method='GET'] { color: var(--oc-get); }
@@ -170,18 +169,13 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .data-grid table { font: var(--oc-text-data); }
 .app-shell .data-grid :is(td,th) { height: var(--oc-row-table); padding: var(--oc-space-3) var(--oc-space-4); border-color: var(--oc-border); }
 .app-shell .data-grid thead th { height: 40px; color: var(--oc-text); background: var(--oc-surface); font: var(--oc-text-label); }
-.app-shell .data-grid th small { color: var(--oc-faint); font-size: 9px; }
+.app-shell .data-grid th small { color: var(--oc-faint); font-size: 11px; }
 .app-shell .data-grid .null-cell { color: var(--oc-faint); font-style: italic; }
 .app-shell .data-grid tr.selected > * { background: var(--oc-selection); }
 .app-shell .database-row-selection { min-height: 32px; padding: var(--oc-space-2) var(--oc-space-4); background: var(--oc-selection); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); margin-bottom: var(--oc-space-4); color: var(--oc-accent); }
 .app-shell .database-inline-edit { gap: var(--oc-space-2); }
 .app-shell .database-inline-edit > textarea { padding: var(--oc-space-2); min-height: 24px; }
 .app-shell .database-inline-edit button { width: 24px; height: 24px; justify-content: center; align-items: center; }
-.app-shell .database-json-drawer { background: var(--oc-panel); border-color: var(--oc-border-strong); box-shadow: var(--oc-shadow-dialog); }
-.app-shell .database-json-drawer > header { min-height: 48px; padding: var(--oc-space-5) var(--oc-space-6); }
-.app-shell .database-json-drawer > footer { padding: var(--oc-space-5) var(--oc-space-6); }
-.app-shell .database-cell-values > div:first-child dd { background: var(--oc-diff-del); border-color: var(--oc-error-border); }
-.app-shell .database-cell-values > div:last-child dd { background: var(--oc-diff-add); border-color: var(--oc-border-strong); }
 .app-shell .database-date-popup { background: var(--oc-raised); border-color: var(--oc-border-strong); border-radius: var(--oc-radius-menu); box-shadow: var(--oc-shadow-menu); }
 .app-shell .database-date-popup button[aria-pressed='true'] { background: var(--oc-accent); color: var(--oc-on-accent); }
 .app-shell .database-error, .app-shell .row-error { color: var(--oc-error-text); }
@@ -211,16 +205,11 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .project-search-input input { min-height: 0; border: 0; background: transparent; }
 .app-shell .project-search mark { background: var(--oc-accent-tint); color: var(--oc-accent); }
 .app-shell :is(.modal-backdrop,.code-modal-backdrop) { background: var(--oc-scrim); }
-.app-shell :is(.modal,.code-review-modal,.file-operation-modal,.navigation-modal,.database-cell-review,.tool-changes-review,.quick-open) { background: var(--oc-raised); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-dialog); box-shadow: var(--oc-shadow-dialog); }
+.app-shell :is(.modal,.code-review-modal,.quick-open) { background: var(--oc-raised); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-dialog); box-shadow: var(--oc-shadow-dialog); }
 .app-shell .modal { width: min(540px,92vw); padding: 0; max-height: 90vh; overflow: auto; }
-.app-shell .modal > :not(.modal-heading,.modal-footer) { margin-left: var(--oc-space-7); margin-right: var(--oc-space-7); }
 .app-shell .modal > label, .app-shell .modal > .field-label { margin-top: var(--oc-space-6); }
 .app-shell .modal > p { margin-top: var(--oc-space-6); }
-.app-shell .modal-heading { min-height: 48px; padding: 0 var(--oc-space-7); margin: 0 0 var(--oc-space-6); border-bottom: 1px solid var(--oc-border); }
-.app-shell .modal-heading h2 { font: var(--oc-text-dialog-title); color: var(--oc-text-strong); }
-.app-shell .modal-heading > .project-icon { display: none; }
-.app-shell .modal-footer { padding: var(--oc-space-5) var(--oc-space-7); margin: var(--oc-space-7) 0 0; border-top: 1px solid var(--oc-border); background: var(--oc-panel); }
-.app-shell .code-review-modal > header, .app-shell .file-operation-modal > header { min-height: 48px; padding: var(--oc-space-5) var(--oc-space-6); background: var(--oc-raised); }
+.app-shell .code-review-modal > header{ min-height: 48px; padding: var(--oc-space-5) var(--oc-space-6); background: var(--oc-raised); }
 .app-shell .code-review-modal > footer { background: var(--oc-panel); padding: var(--oc-space-5) var(--oc-space-6); }
 .app-shell .danger-action { color: var(--oc-error); border-color: var(--oc-error-border); background: transparent; }
 .app-shell .danger-action { padding: var(--oc-space-5) 0; border-top: 1px solid var(--oc-border); width: calc(100% - 40px); text-align: left; margin-top: var(--oc-space-7); }
@@ -230,7 +219,6 @@ body, button, input, textarea, select { font-family: var(--oc-font-ui); }
 .app-shell .quick-open-results > button { min-height: 40px; padding: var(--oc-space-4) var(--oc-space-5); }
 .app-shell .quick-open-results > button.selected { background: var(--oc-selection); }
 .app-shell .quick-open footer { padding: var(--oc-space-4) var(--oc-space-5); }
-.app-shell .shortcut-modal { width: min(720px,94vw); }
 .shortcut-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--oc-space-7); padding-bottom: var(--oc-space-6); }
 .app-shell .shortcut-row { min-height: 32px; font-size: 12px; padding: var(--oc-space-3) 0; }
 .app-shell .settings-modal > label { display: grid; grid-template-columns: 1fr 180px; align-items: center; font-size: 12px; gap: var(--oc-space-6); }
@@ -286,11 +274,6 @@ body .database-date-popup :focus-visible { outline: 1px solid var(--oc-accent); 
 .app-shell .folder-count { color: var(--oc-faint); font: var(--oc-text-meta); margin-left: auto; }
 body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-shadow-menu); border-radius: var(--oc-radius-menu); }
 .app-shell .service-servers .service-form-grid, .app-shell .service-database .service-form-grid { grid-template-columns: minmax(180px, 440px) minmax(130px,220px); }
-.app-shell .project-modal { width: min(460px,92vw); }
-.app-shell .project-modal .modal-heading { height: auto; min-height: 76px; gap: var(--oc-space-5); padding: var(--oc-space-7) var(--oc-space-7) var(--oc-space-4); border-bottom: 0; margin-bottom: var(--oc-space-4); }
-.app-shell .project-modal .modal-heading > .project-icon { display: flex; width: 36px; height: 36px; margin: 0; border-radius: var(--oc-radius-menu); color: var(--oc-accent); border: 1px solid var(--oc-border-strong); }
-.app-shell .project-modal .modal-heading > div { flex: 1; }
-.app-shell .project-modal .modal-heading p { margin-top: var(--oc-space-2); color: var(--oc-muted); font-size: 12px; }
 .app-shell .project-modal .folder-picker { width: calc(100% - 40px); border-style: dashed; background: transparent; }
 .app-shell .project-modal .project-colors { gap: var(--oc-space-4); margin-top: var(--oc-space-4); margin-bottom: var(--oc-space-6); }
 .app-shell .project-modal .project-colors button { width: 26px; height: 26px; }
@@ -304,12 +287,6 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .service-list-item > .tool-unsaved-dot { margin-left: auto; }
 .app-shell .database-results:has(.database-row-selection) > .service-subheading > strong { visibility: hidden; }
 .app-shell .empty-state-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: var(--oc-space-4); margin-top: var(--oc-space-6); }
-.app-shell .tool-changes-review { padding: 0; }
-.app-shell .tool-changes-review > header { min-height: 48px; padding: var(--oc-space-5) var(--oc-space-6); border-bottom: 1px solid var(--oc-border); }
-.app-shell .tool-changes-review > ul { list-style: none; padding: 0 var(--oc-space-6); margin: var(--oc-space-5) 0; }
-.app-shell .tool-changes-review li { padding: var(--oc-space-4) 0; border-bottom: 1px solid var(--oc-border); }
-.app-shell .tool-changes-review li::before { content: ''; width: 6px; height: 6px; display: inline-block; margin-right: var(--oc-space-4); border-radius: 50%; background: var(--oc-unsaved); }
-.app-shell .tool-changes-review > footer { padding: var(--oc-space-5) var(--oc-space-6); background: var(--oc-panel); border-top: 1px solid var(--oc-border); }
 .app-shell .database-connection-back { font-weight: 600; }
 .app-shell .connection-engine { margin-left: auto; color: var(--oc-muted); border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-tag); padding: 0 var(--oc-space-2); font: var(--oc-text-meta); }
 .app-shell .service-tool .database-filter-field > input { border: 0; border-radius: 0; background: transparent; height: 24px; }
@@ -386,15 +363,6 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .data-grid td:has(.database-inline-edit) { max-width: none; overflow: visible; }
 .app-shell .database-inline-edit { min-width: 340px; }
 .app-shell .database-inline-edit > textarea { flex: 1 1 180px; width: 180px; }
-/* Explicit dialog bodies follow handoff 02, 03, 56 and 57. */
-.app-shell :is(.project-modal,.settings-modal,.shortcut-modal) .modal-heading h2 { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: 0; }
-.app-shell :is(.settings-modal,.shortcut-modal) .modal-heading { height: 52px; min-height: 52px; margin: 0; padding: 0 12px 0 20px; border-bottom-color: var(--oc-border-strong); }
-.app-shell .project-modal .modal-heading { min-height: 0; padding: 18px 12px 0 20px; margin: 0; align-items: flex-start; }
-.app-shell .project-modal .modal-heading .project-icon { background: var(--oc-surface); }
-.app-shell .project-modal .modal-heading .project-icon svg { width: 18px; height: 18px; }
-.app-shell .project-modal .project-dialog-body { margin: 0; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
-.app-shell .project-dialog-body .field-label { margin: 0; font: var(--oc-text-label); }
-.app-shell .project-dialog-body .field-label input { height: 32px; min-height: 32px; margin-top: 6px; font-size: 13px; }
 .app-shell .project-color-field { display: flex; flex-direction: column; gap: 8px; }
 .app-shell .project-modal .project-colors { margin: 0; gap: 8px; }
 .app-shell .project-modal .project-colors button { border: 0; }
@@ -414,8 +382,6 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .project-modal .project-root-grip:active { cursor: grabbing; }
 .app-shell .project-modal .root-list strong { display: block; font: 500 12px/16px var(--oc-font-mono); color: var(--oc-text-strong); }
 .app-shell .project-modal .root-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--oc-text-meta); color: var(--oc-faint); }
-.app-shell :is(.project-modal,.settings-modal) .modal-footer { margin: 0; padding: 12px 20px; gap: 8px; border-top-color: var(--oc-border-strong); background: transparent; }
-.app-shell .settings-modal .modal-footer { justify-content: space-between; }
 .app-shell .settings-modal .settings-body { margin: 0; padding: 8px 20px 16px; }
 .app-shell .settings-body .settings-section { margin: 0; border: 0; padding: 16px 0 4px; font: var(--oc-text-label); font-weight: 600; letter-spacing: .06em; color: var(--oc-muted); text-transform: uppercase; }
 .app-shell .settings-body .settings-section:first-child { padding-top: 10px; }
@@ -426,29 +392,28 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .settings-body > label:last-of-type { min-height: 52px; }
 .app-shell .settings-body input[type='text'] { width: 200px; font-family: var(--oc-font-mono); }
 .settings-command-label { display: flex; flex-direction: column; gap: 2px; }
-.settings-command-label small { font-size: 11.5px; color: var(--oc-muted); }
-.app-shell .settings-body .settings-note { border: 0; padding: 0; margin: 14px 0 0; background: transparent; font-size: 11.5px; line-height: 17px; }
+.settings-command-label small { font-size: 12px; color: var(--oc-muted); }
+.app-shell .settings-body .settings-note { border: 0; padding: 0; margin: 14px 0 0; background: transparent; font-size: 12px; line-height: 17px; }
 .settings-mcp-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 34px; font-size: 13px; }
-.settings-mcp-status { color: var(--oc-muted); font-size: 11.5px; }
+.settings-mcp-status { color: var(--oc-muted); font-size: 12px; }
 .settings-mcp-status.is-connected { color: var(--oc-accent); }
 .settings-mcp-actions { flex-wrap: wrap; gap: 8px; }
-.settings-mcp-error { color: var(--oc-error); font-size: 11.5px; line-height: 17px; overflow-wrap: anywhere; }
+.settings-mcp-error { color: var(--oc-error); font-size: 12px; line-height: 17px; overflow-wrap: anywhere; }
 .settings-mcp-access { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; }
 .settings-mcp-access label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--oc-text); }
 .mcp-activity { position: fixed; bottom: 30px; right: 16px; z-index: 2100; padding: 8px 12px; border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-control); background: var(--oc-panel); color: var(--oc-accent); font-size: 12px; pointer-events: none; }
-.app-shell .shortcut-modal .shortcut-columns { margin: 0; padding: 14px 20px 20px; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 32px; }
+.app-shell .shortcut-columns { margin: 0; padding: 14px 20px 20px; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 32px; }
 .shortcut-group { min-width: 0; }
 .shortcut-group h3 { padding: 8px 0 4px; font: var(--oc-text-label); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--oc-muted); }
-.app-shell .shortcut-group .shortcut-row { height: 34px; min-height: 34px; padding: 0; border-top: 0; border-bottom: 1px solid var(--oc-border-strong); gap: 8px; font-size: 12.5px; color: var(--oc-text); }
+.app-shell .shortcut-group .shortcut-row { height: 34px; min-height: 34px; padding: 0; border-top: 0; border-bottom: 1px solid var(--oc-border-strong); gap: 8px; font-size: 13px; color: var(--oc-text); }
 .app-shell .shortcut-row kbd { flex-shrink: 0; font: 500 11px/16px var(--oc-font-mono); padding: 1px 6px; border-bottom-width: 2px; background: var(--oc-surface); color: var(--oc-text); }
-@media (max-width: 600px) { .app-shell .shortcut-modal .shortcut-columns { grid-template-columns: 1fr; } .app-shell .settings-body input[type='text'] { width: 150px; } }
-.app-shell .shortcut-modal .modal-heading h2 { margin: 0; }
-.app-shell .project-folder-warning { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 0; font-size: 11.5px; line-height: 16px; }
+@media (max-width: 600px) { .app-shell .shortcut-columns { grid-template-columns: 1fr; } .app-shell .settings-body input[type='text'] { width: 150px; } }
+.app-shell .project-folder-warning { display: flex; align-items: flex-start; gap: 8px; margin: 2px 0 0; font-size: 12px; line-height: 16px; }
 .project-folder-warning > svg { color: var(--oc-warning); flex-shrink: 0; margin-top: 1px; }
 .project-remove-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--oc-error-border); border-radius: var(--oc-radius-menu); }
 .project-remove-row > span { display: flex; flex-direction: column; gap: 2px; }
-.project-remove-row strong { color: var(--oc-text-strong); font-size: 12.5px; font-weight: 500; }
-.project-remove-row small { color: var(--oc-muted); font-size: 11.5px; }
+.project-remove-row strong { color: var(--oc-text-strong); font-size: 13px; font-weight: 500; }
+.project-remove-row small { color: var(--oc-muted); font-size: 12px; }
 
 .app-shell .document-tabs { min-width: 0; overflow-x: auto; overflow-y: hidden; }
 /* Keep project-search options inside one composite field at sidebar widths. */
@@ -463,24 +428,19 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .api-inherited-headers { margin-bottom: var(--oc-space-5); padding-bottom: var(--oc-space-4); border-bottom: 1px solid var(--oc-border); }
 .app-shell .inherited-header-row input[readonly] { color: var(--oc-muted); cursor: default; }
 .inherited-header-lock { display: flex; align-items: center; justify-content: center; color: var(--oc-muted); }
-
-/* Commit review follows the original dialog reference. */
-.app-shell .git-push-modal { width: min(560px, 92vw); max-height: 90vh; display: flex; flex-direction: column; background: var(--oc-raised); color: var(--oc-text); }
-.app-shell .git-push-modal > header { height: 48px; min-height: 48px; flex-shrink: 0; padding: 0 12px 0 18px; border-color: var(--oc-border-strong); }
-.app-shell .git-push-modal > header strong { font: var(--oc-text-dialog-title); color: var(--oc-text-strong); }
-.app-shell .git-push-options { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; overflow: auto; color: var(--oc-text); font-size: 12.5px; }
 .app-shell .git-push-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.app-shell .git-push-summary code { padding: 2px 6px; border: 1px solid var(--oc-border-strong); border-radius: 4px; background: var(--oc-surface); font: 500 11px/16px var(--oc-font-mono); overflow-wrap: anywhere; }
+.app-shell .git-push-summary code { padding: 2px 6px; border: 1px solid var(--oc-border-strong); border-radius: var(--oc-radius-tag); background: var(--oc-surface); font: 500 11px/16px var(--oc-font-mono); overflow-wrap: anywhere; }
 .app-shell .git-push-summary > svg { flex-shrink: 0; color: var(--oc-muted); }
 .app-shell .git-push-summary strong { font-weight: 600; color: var(--oc-text-strong); }
 .app-shell .git-push-fields { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: 12px; align-items: center; }
 .app-shell .git-push-fields > label, .app-shell .git-push-field-label { display: block; padding: 0; margin: 0; color: var(--oc-muted); font: 500 11px/16px var(--oc-font-ui); }
-.app-shell .git-push-fields .custom-select { height: 28px; min-height: 28px; padding: 0 32px 0 9px; border: 1px solid var(--oc-border-strong); background: var(--oc-surface); color: var(--oc-text); font: 400 12.5px/18px var(--oc-font-mono); }
-.app-shell .git-push-fields pre { margin: 0; padding: 7px 9px; border-radius: 6px; background: var(--oc-panel); border: 1px solid var(--oc-border); color: var(--oc-text); font: 400 12.5px/18px var(--oc-font-mono); overflow-wrap: anywhere; }
-.app-shell .git-push-modal > footer { flex-shrink: 0; gap: 8px; padding: 12px 18px; border-color: var(--oc-border-strong); background: var(--oc-raised); }
+.app-shell .git-push-fields .custom-select { height: 28px; min-height: 28px; padding: 0 32px 0 9px; border: 1px solid var(--oc-border-strong); background: var(--oc-surface); color: var(--oc-text); font: 400 13px/18px var(--oc-font-mono); }
+.app-shell .git-push-fields pre { margin: 0; padding: 7px 9px; border-radius: var(--oc-radius-control); background: var(--oc-panel); border: 1px solid var(--oc-border); color: var(--oc-text); font: 400 13px/18px var(--oc-font-mono); overflow-wrap: anywhere; }
 
-/* The global search field is part of the dialog header, without an inset focus ring. */
-.app-shell .search-everywhere .quick-open-input > input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+/* Search fields that fill a dialog header show no inset focus ring. */
+.app-shell .quick-open-backdrop .quick-open-input > input:is(:focus, :focus-visible), .app-shell .modal-backdrop .command-palette > input:is(:focus, :focus-visible) { outline: none; box-shadow: none; }
+.app-shell .modal.command-palette > input { width: 100%; height: 48px; padding: 0 var(--oc-space-7); border: 0; border-bottom: 1px solid var(--oc-border); border-radius: 0; background: transparent; font-size: 14px; }
+.app-shell .command-palette > button { padding-left: var(--oc-space-7); padding-right: var(--oc-space-7); }
 
 /* Monaco owns Find/Replace input sizing; app form rules must not restyle its textareas. */
 .app-shell .monaco-editor .find-widget {
@@ -488,7 +448,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
   border-radius: var(--oc-radius-control);
   box-shadow: 0 8px 24px rgba(0,0,0,.3);
 }
-.app-shell .monaco-editor .find-widget .monaco-inputbox { border-radius: 4px; }
+.app-shell .monaco-editor .find-widget .monaco-inputbox { border-radius: var(--oc-radius-tag); }
 .app-shell .monaco-editor .find-widget .monaco-inputbox .input {
   min-width: 0;
   min-height: 0;
@@ -504,7 +464,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
   resize: none;
 }
 .app-shell .monaco-editor .find-widget .monaco-inputbox .input::placeholder { color: var(--oc-muted); opacity: 1; }
-.app-shell .monaco-editor .find-widget :is(.button,.monaco-custom-toggle) { color: var(--oc-muted); border-radius: 4px; }
+.app-shell .monaco-editor .find-widget :is(.button,.monaco-custom-toggle) { color: var(--oc-muted); border-radius: var(--oc-radius-tag); }
 .app-shell .monaco-editor .find-widget :is(.button,.monaco-custom-toggle):hover { color: var(--oc-text-strong); }
 .app-shell .monaco-editor .find-widget .monaco-custom-toggle.checked { color: var(--oc-accent); }
 .app-shell .monaco-editor .find-widget .button.disabled { color: var(--oc-disabled); }
@@ -568,7 +528,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .settings-command-actions, .settings-command-row-actions { display: flex; align-items: center; gap: 2px; }
 .app-shell .settings-saved-commands > .settings-note { margin-top: 6px; }
 .settings-command-columns, .app-shell .settings-saved-command { display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 2fr) 22px; gap: 6px; align-items: center; }
-.settings-command-columns { margin-top: 10px; padding: 0 0 4px; font-size: 10.5px; color: var(--oc-muted); }
+.settings-command-columns { margin-top: 10px; padding: 0 0 4px; font-size: 11px; color: var(--oc-muted); }
 .settings-command-list { max-height: 228px; overflow-y: auto; overscroll-behavior: contain; }
 .app-shell .settings-saved-command { padding: 3px 0; }
 .app-shell .settings-body .settings-saved-command input[type='text'] { width: 100%; min-width: 0; min-height: 28px; height: 28px; padding: 4px 6px; font-size: 11px; }
@@ -577,7 +537,7 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 .app-shell .settings-saved-command.is-dragging { opacity: .55; }
 .app-shell .settings-saved-command.is-drop-target { background: var(--oc-surface); box-shadow: 0 -2px var(--oc-accent); }
 .terminal-command-label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.terminal-command-label small { color: var(--oc-muted); font-family: var(--oc-font-mono); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.terminal-command-label small { color: var(--oc-muted); font-family: var(--oc-font-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Preserve the original saved project color on its solid header pill. */
 :root[data-theme='light'] .app-shell .project-breadcrumb .project-nav-name {
@@ -624,7 +584,4 @@ body .custom-select-popup { background: var(--oc-raised); box-shadow: var(--oc-s
 }
 :root:not([data-theme='light']) .app-shell :is(.stickies-workspace, .server-log-output, .response-panel, .syntax-code) {
   background: var(--oc-well);
-}
-:root:not([data-theme='light']) .app-shell :is(.database-json-drawer, .server-log-discovery, .stickies-tags-dialog) {
-  background: var(--oc-raised);
 }

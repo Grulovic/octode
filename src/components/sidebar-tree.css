@@ -1,7 +1,7 @@
 /* Notes supplies the common sidebar row, folder and hover-action geometry. */
 .app-shell .sidebar-tree-list { padding: 8px; }
 .app-shell .sidebar-tree-list .sidebar-tree-folder { padding: 0; }
-.app-shell .sidebar-tree-list .sidebar-tree-heading { min-width: 0; border-radius: 4px; }
+.app-shell .sidebar-tree-list .sidebar-tree-heading { min-width: 0; border-radius: var(--oc-radius-tag); }
 .app-shell .sidebar-tree-list .sidebar-tree-heading.selected { background: var(--oc-selection); }
 .app-shell .sidebar-tree-heading > input { min-width: 0; width: 0; flex: 1; }
 .app-shell .sidebar-tree-heading > .folder-count { margin-left: auto; padding: 0 6px; flex: none; text-align: right; }
@@ -9,13 +9,13 @@
 .app-shell .sidebar-tree-list .sidebar-tree-heading:is(:hover,:focus-within) > :is(.folder-edit,.folder-delete) { display: inline-flex; }
 .app-shell .sidebar-tree-list .sidebar-tree-heading > :is(.folder-edit,.folder-delete) svg { width: 12px; height: 12px; }
 .app-shell .sidebar-tree-heading + .sidebar-tree-row { margin-top: 6px; }
-.app-shell .sidebar-tree-row { display: flex; align-items: center; padding: 0; margin-bottom: 3px; border-radius: 6px; color: var(--oc-text); }
+.app-shell .sidebar-tree-row { display: flex; align-items: center; padding: 0; margin-bottom: 3px; border-radius: var(--oc-radius-control); color: var(--oc-text); }
 .app-shell .sidebar-tree-row:hover { background: var(--oc-surface); }
 .app-shell .sidebar-tree-row.selected { background: var(--oc-selection); color: var(--oc-text-strong); }
 .app-shell .sidebar-tree-list .sidebar-tree-row > .sidebar-tree-select { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: auto; min-height: var(--oc-row-list-double); padding: 0 10px; margin: 0; color: inherit; background: transparent; text-align: left; }
 .app-shell .sidebar-tree-select > .api-request-name { font-size: 12px; }
 .app-shell .sidebar-tree-select small { display: block; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; color: var(--oc-muted); font-size: 11px; font-weight: 400; line-height: 14px; }
-.app-shell .sidebar-tree-list .sidebar-tree-row > .sidebar-tree-action { display: flex; align-items: center; justify-content: center; flex: none; height: 28px; padding: 0; border-radius: 4px; color: var(--oc-muted); }
+.app-shell .sidebar-tree-list .sidebar-tree-row > .sidebar-tree-action { display: flex; align-items: center; justify-content: center; flex: none; height: 28px; padding: 0; border-radius: var(--oc-radius-tag); color: var(--oc-muted); }
 .app-shell .sidebar-tree-row > .sidebar-tree-duplicate { width: 24px; opacity: 0; pointer-events: none; }
 .app-shell .sidebar-tree-row:is(:hover,:focus-within) > .sidebar-tree-duplicate { opacity: 1; pointer-events: auto; }
 .app-shell .sidebar-tree-row > .sidebar-tree-delete { width: 28px; margin-right: 6px; }

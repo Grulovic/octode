@@ -14,6 +14,7 @@ import { installFilePathDrop } from "../lib/terminalDrop";
 import { EmptyTool } from "./ToolLayout";
 import MarkdownToolbar from "./MarkdownToolbar";
 import type { MarkdownCommand } from "../lib/markdownEditing";
+import SaveStatus from "./SaveStatus";
 import MarkdownPreview from "./MarkdownPreview";
 import { copyMarkdownForEmail } from "../lib/markdownClipboard";
 import NotesSidebar from "./NotesSidebar";
@@ -118,10 +119,12 @@ export default function NotesWorkspace() {
     </aside>
     <PanelResize target={sidebar} size={sidebarWidth} onResize={setSidebarWidth} minSize={260} label="Resize Notes sidebar" />
     <div className="notes-main">
-      <header>{note ? <input aria-label="Note title" placeholder="Untitled note" value={note.title} readOnly={model.deleting} maxLength={200} onChange={(event) => model.update({ title: event.target.value })} /> : <strong>Notes</strong>}<span className="notes-action-state" role="status">{exporting ? "Saving file…" : copyState === "copying" ? "Copying…" : copyState === "copied" ? "Copied for Gmail" : ""}</span><span className={`notes-save-state${!model.saving && note && model.isDirty(note) ? " is-unsaved" : ""}`}>{model.saving ? "Saving…" : note && model.isDirty(note) ? <><span className="tool-unsaved-dot" aria-hidden="true" />Unsaved changes</> : model.layoutSaveFailed ? "Layout not saved" : model.layoutDirty ? "Saving layout…" : "Saved"}</span><MoreMenu label="More note actions" disabled={!note || model.loading} items={[
+      <header>{note ? <input aria-label="Note title" placeholder="Untitled note" value={note.title} readOnly={model.deleting} maxLength={200} onChange={(event) => model.update({ title: event.target.value })} /> : <strong>Notes</strong>}<span className="notes-action-state" role="status">{exporting ? "Saving file…" : copyState === "copying" ? "Copying…" : copyState === "copied" ? "Copied for Gmail" : ""}</span>{!model.saving && !(note && model.isDirty(note)) && (model.layoutSaveFailed || model.layoutDirty)
+        ? <span className="service-state" role="status">{model.layoutSaveFailed ? "Layout not saved" : "Saving layout…"}</span>
+        : <SaveStatus state={model.saving ? "saving" : note && model.isDirty(note) ? "unsaved" : "saved"} />}<MoreMenu label="More note actions" disabled={!note || model.loading} items={[
         { label: "Save as…", disabled: exporting, onSelect: () => void saveAs() },
         { label: "Copy MD for Gmail", disabled: copyState === "copying", onSelect: () => void copyForGmail() },
-      ]} /><button className="primary-button" disabled={model.loading || model.saving || model.deleting || (!note || !model.isDirty(note))} onClick={() => void model.save()}><Save size={14} />Save</button></header>
+      ]} /><button className={note && model.isDirty(note) ? "primary-button" : "secondary-button"} disabled={model.loading || model.saving || model.deleting || (!note || !model.isDirty(note))} onClick={() => void model.save()}><Save size={14} />Save</button></header>
       <div className="notes-toolbar" role="toolbar" aria-label="Note tools">
         <span>{note ? syntax : "Notes"}</span>
         <div className="notes-toolbar-actions">

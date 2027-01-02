@@ -6,7 +6,7 @@
 }
 .preview-notice {
   padding: 8px 22px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
   background: var(--oc-panel);
   border-bottom: 1px solid var(--oc-border);
@@ -51,6 +51,6 @@
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--oc-border-strong);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   background: var(--oc-bg);
 }

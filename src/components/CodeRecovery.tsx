@@ -1,5 +1,4 @@
-import Modal from "./Modal";
-import { X } from "./DesignIcons";
+import Dialog from "./Dialog";
 import ReadOnlyDiff from "./ReadOnlyDiff";
 import { filename } from "../lib/workspace";
 import { confirmAction } from "./ToolLayout";
@@ -48,31 +47,8 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
         </div>
       )}
       {recoveryReview && (
-        <Modal className="code-modal-backdrop">
-          <section
-            className="code-review-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Review recovered draft"
-          >
-            <header>
-              <strong>
-                Last saved baseline (left) / recovered draft (right) ·{" "}
-                {filename(recoveryReview.path)}
-              </strong>
-              <button className="icon-button"
-                aria-label="Close recovery review" title="Close recovery review"
-                onClick={() => setRecoveryReview(null)}
-              >
-                <X size={17} />
-              </button>
-            </header>
-            <ReadOnlyDiff
-              before={recoveryReview.saved}
-              after={recoveryReview.text}
-              path={recoveryReview.path}
-            />
-            <footer>
+        <Dialog size="large" flush title="Review recovered draft" detail={`${filename(recoveryReview.path)} · Last saved on the left, recovered draft on the right`} closeLabel="Close recovery review" onClose={() => setRecoveryReview(null)} footer={<>
+              <button className="secondary-button" onClick={() => setRecoveryReview(null)}>Cancel</button>
               <button className="primary-button"
                 onClick={() => {
                   void restoreDraft(recoveryReview);
@@ -81,9 +57,13 @@ export default function CodeRecovery({ recoveredDrafts, recoveryReview, setRecov
               >
                 Restore recovered draft
               </button>
-            </footer>
-          </section>
-        </Modal>
+            </>}>
+            <ReadOnlyDiff
+              before={recoveryReview.saved}
+              after={recoveryReview.text}
+              path={recoveryReview.path}
+            />
+        </Dialog>
       )}
   </>;
 }

@@ -36,7 +36,7 @@
 }
 ::-webkit-scrollbar-thumb {
   background: var(--oc-border-strong);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
 }
 ::-webkit-scrollbar-thumb:hover {
   background-color: var(--oc-faint);
@@ -113,7 +113,7 @@ input {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 23px;
+  font-size: 20px;
   font-weight: 650;
   letter-spacing: -1.1px;
 }
@@ -167,7 +167,7 @@ input {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 1.4px;
   color: var(--oc-faint);
 }
@@ -200,7 +200,7 @@ input {
 .rail-button {
   width: 40px;
   height: 40px;
-  border-radius: 9px;
+  border-radius: var(--oc-radius-dialog);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -245,7 +245,7 @@ input {
 h1 {
   font-weight: 450;
   letter-spacing: -1.6px;
-  font-size: clamp(28px, 3.4vw, 42px);
+  font-size: clamp(20px, 3.4vw, 42px);
   line-height: 1.25;
 }
 h1 > span {
@@ -274,13 +274,13 @@ h1 > span {
 .count {
   border: 1px solid var(--line);
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
   min-width: 20px;
   height: 19px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 5px;
+  border-radius: var(--oc-radius-control);
 }
 .toolbar-actions {
   display: flex;
@@ -292,7 +292,7 @@ h1 > span {
   align-items: center;
   gap: 8px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--oc-radius-control);
   height: 35px;
   padding: 0 10px;
   color: var(--oc-faint);
@@ -318,7 +318,7 @@ h1 > span {
   position: relative;
   min-height: 222px;
   border: 1px solid var(--oc-border);
-  border-radius: 10px;
+  border-radius: var(--oc-radius-dialog);
   padding: 23px;
   background: linear-gradient(130deg, var(--oc-panel), var(--oc-panel));
   transition:
@@ -338,7 +338,7 @@ h1 > span {
   background: var(--oc-border);
   color: var(--oc-accent);
   border: 1px solid var(--oc-border-strong);
-  border-radius: 11px;
+  border-radius: var(--oc-radius-dialog);
 }
 .project-icon.color-1 {
   background: var(--oc-border-strong);
@@ -357,7 +357,7 @@ h1 > span {
   color: var(--oc-muted);
 }
 .project-card h3 {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 550;
   margin-top: 22px;
   letter-spacing: -0.2px;
@@ -366,7 +366,7 @@ h1 > span {
   display: block;
   color: var(--oc-muted);
   font-family: monospace;
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -377,7 +377,7 @@ h1 > span {
   padding-top: 14px;
   border-top: 1px solid var(--oc-surface);
   color: var(--oc-muted);
-  font-size: 9px;
+  font-size: 11px;
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -396,7 +396,7 @@ h1 > span {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--oc-border);
-  border-radius: 10px;
+  border-radius: var(--oc-radius-dialog);
   color: var(--oc-muted);
   width: 43px;
   height: 43px;
@@ -424,7 +424,7 @@ h1 > span {
   align-items: center;
   justify-content: space-between;
   color: var(--oc-faint);
-  font-size: 9px;
+  font-size: 11px;
 }
 .dashboard-footer > span,
 .dashboard-footer button {
@@ -433,7 +433,7 @@ h1 > span {
   gap: 8px;
 }
 .dashboard-footer button {
-  font-size: 9px;
+  font-size: 11px;
   color: var(--oc-muted);
 }
 .statusbar {
@@ -446,7 +446,7 @@ h1 > span {
   justify-content: space-between;
   padding: 0 18px;
   color: var(--oc-muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 .statusbar > span:first-child {
   display: flex;
@@ -489,7 +489,7 @@ h1 > span {
 .tool-card {
   text-align: left;
   border: 1px solid var(--oc-border);
-  border-radius: 12px;
+  border-radius: var(--oc-radius-dialog);
   padding: 25px;
   background: linear-gradient(135deg, var(--oc-panel), var(--oc-panel));
   transition:
@@ -511,7 +511,7 @@ h1 > span {
   justify-content: center;
   width: 51px;
   height: 51px;
-  border-radius: 12px;
+  border-radius: var(--oc-radius-dialog);
   color: var(--oc-accent);
   background: var(--oc-border);
 }
@@ -522,7 +522,7 @@ h1 > span {
 }
 .tool-card h2 {
   font-weight: 500;
-  font-size: 21px;
+  font-size: 20px;
   letter-spacing: -0.5px;
   margin-top: 25px;
 }
@@ -543,7 +543,7 @@ h1 > span {
   border-top: 1px solid var(--oc-border);
   margin-top: 24px;
   padding-top: 16px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
   display: flex;
   align-items: center;
@@ -588,7 +588,7 @@ h1 > span {
   gap: 10px;
   margin-top: 27px;
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .workspace-folders > span:first-of-type {
   overflow: hidden;
@@ -597,7 +597,7 @@ h1 > span {
 }
 .local-badge {
   margin-left: auto;
-  font-size: 8px;
+  font-size: 11px;
   letter-spacing: 1px;
   white-space: nowrap;
 }
@@ -615,11 +615,11 @@ h1 > span {
   color: var(--tool-color);
   background: var(--oc-surface);
   padding: 20px;
-  border-radius: 20px;
+  border-radius: var(--oc-radius-pill);
   display: flex;
 }
 .tool-placeholder h1 {
-  font-size: 30px;
+  font-size: 20px;
 }
 .tool-placeholder p {
   color: var(--oc-muted);
@@ -659,21 +659,14 @@ h1 > span {
   overflow: auto;
   padding: 30px;
   border: 1px solid var(--oc-border-strong);
-  border-radius: 15px;
+  border-radius: var(--oc-radius-dialog);
   background: var(--oc-panel);
   box-shadow: 0 35px 100px #0006;
-}
-.modal-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--oc-muted);
-  margin-bottom: 22px;
 }
 .modal h2 {
   font-weight: 500;
   letter-spacing: -0.7px;
-  font-size: 24px;
+  font-size: 20px;
 }
 .modal p {
   color: var(--oc-muted);
@@ -693,7 +686,7 @@ h1 > span {
   height: 40px;
   border: 1px solid var(--oc-border-strong);
   background: var(--oc-bg);
-  border-radius: 6px;
+  border-radius: var(--oc-radius-control);
   margin-top: 9px;
   padding: 0 12px;
 }
@@ -714,28 +707,12 @@ h1 > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.modal-footer {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 20px;
-  border-top: 1px solid var(--oc-border);
-  padding-top: 22px;
-  margin-top: 24px;
-}
 .text-button {
   font-size: 11px;
   color: var(--oc-muted);
   display: flex;
   align-items: center;
   gap: 8px;
-}
-.shortcut-modal {
-  width: 410px;
-}
-.shortcut-modal h2 {
-  font-size: 21px;
-  margin-bottom: 25px;
 }
 .shortcut-row {
   display: flex;
@@ -748,9 +725,9 @@ h1 > span {
 }
 kbd {
   font-family: inherit;
-  font-size: 10px;
+  font-size: 11px;
   border: 1px solid var(--oc-border);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   padding: 4px 7px;
   color: var(--oc-muted);
   background: var(--oc-panel);
@@ -820,7 +797,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
   padding: 7px 0 12px;
   border-bottom: 1px solid transparent;
@@ -886,7 +863,7 @@ kbd {
   min-width: 12px;
 }
 .tree-empty {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-faint);
   padding-top: 5px;
   padding-bottom: 8px;
@@ -971,7 +948,7 @@ kbd {
   align-items: center;
   gap: 10px;
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .editor-breadcrumb span {
   color: var(--oc-faint);
@@ -984,7 +961,7 @@ kbd {
   gap: 14px;
   align-items: center;
   justify-content: space-between;
-  font-size: 9px;
+  font-size: 11px;
   padding: 0 14px;
   color: var(--oc-muted);
   border-top: 1px solid var(--line);
@@ -1022,7 +999,7 @@ kbd {
   align-items: center;
   justify-content: space-between;
   padding: 0;
-  font-size: 10px;
+  font-size: 11px;
   color: var(--oc-muted);
   background: var(--oc-panel);
   border-bottom: 1px solid var(--oc-surface);
@@ -1051,7 +1028,7 @@ kbd {
   right: 20px;
   top: 6px;
   z-index: 1;
-  font-size: 8px;
+  font-size: 11px;
   color: var(--oc-faint);
   pointer-events: none;
 }
@@ -1071,7 +1048,7 @@ kbd {
 .git-file {
   display: flex;
   gap: 10px;
-  font-size: 10px;
+  font-size: 11px;
   padding: 7px 0;
   color: var(--oc-muted);
 }
@@ -1086,7 +1063,7 @@ kbd {
   font-size: 11px;
 }
 .git-note {
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.8;
   color: var(--oc-muted);
   margin-top: 30px;
@@ -1193,7 +1170,7 @@ kbd {
     display: none;
   }
   .tool-placeholder h1 {
-    font-size: 25px;
+    font-size: 20px;
   }
 }
 
@@ -1248,7 +1225,7 @@ kbd {
   color: var(--oc-muted);
   background: var(--oc-surface);
   border: 1px solid var(--oc-border-strong);
-  border-radius: 5px;
+  border-radius: var(--oc-radius-control);
   padding: 6px;
   display: flex;
   opacity: 0;
@@ -1259,9 +1236,6 @@ kbd {
 }
 .command-palette {
   max-width: 520px;
-}
-.command-palette > input {
-  margin-bottom: 15px;
 }
 .command-palette > button {
   display: block;
@@ -1287,14 +1261,11 @@ kbd {
   background: var(--oc-bg);
   color: var(--oc-accent);
   border: 1px solid var(--oc-border-strong);
-  border-radius: 5px;
+  border-radius: var(--oc-radius-control);
   padding: 10px;
 }
 .modal .service-hint {
   font-size: 11px;
-}
-.modal-heading h2 {
-  flex: 1;
 }
 /* Shared app UI palette. */
 :root {
@@ -1411,7 +1382,7 @@ input[type="checkbox"]:focus-visible {
 .error-banner button {
   color: var(--oc-error-text);
   padding: 6px;
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
 }
 .error-banner button:hover {
   background: var(--oc-error-border);
@@ -1520,9 +1491,9 @@ input[type="checkbox"]:focus-visible {
   gap: 5px;
   padding: 3px 7px;
   border: 1px solid var(--oc-border-strong);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   color: var(--oc-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .footer-restart:hover:not(:disabled) {
   color: var(--oc-accent);
@@ -1538,7 +1509,7 @@ input[type="checkbox"]:focus-visible {
   overflow: auto;
   padding: 5px;
   border: 1px solid var(--oc-border-strong);
-  border-radius: 8px;
+  border-radius: var(--oc-radius-dialog);
   background: var(--oc-panel);
   box-shadow: 0 12px 36px #0008;
 }
@@ -1550,7 +1521,7 @@ input[type="checkbox"]:focus-visible {
   padding: 9px 12px;
   text-align: left;
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
 }
 .file-context-menu button:hover:not(:disabled),
 .file-context-menu button:focus-visible {
@@ -1571,10 +1542,10 @@ input[type="checkbox"]:focus-visible {
   max-width: 55%;
   padding: 3px 7px;
   border: 1px solid var(--oc-border);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   background: var(--oc-surface);
   color: var(--oc-accent);
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.2;
   font-weight: 400;
   overflow: hidden;
@@ -1590,7 +1561,7 @@ input[type="checkbox"]:focus-visible {
   width: 40px;
   height: 40px;
   flex-shrink: 0;
-  border-radius: 9px;
+  border-radius: var(--oc-radius-dialog);
 }
 .rail-unsaved-dot {
   position: absolute;

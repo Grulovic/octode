@@ -1,4 +1,4 @@
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CaseSensitive } from "lucide-react";
 import { Search, X } from "./DesignIcons";
@@ -185,6 +185,10 @@ export default function ProjectSearch({
     }
     return Array.from(groups);
   }, [result]);
+  const closePreview = () => {
+    setPreview(null);
+    setReview(null);
+  };
   return (
     <section className="project-search">
       <div className="project-search-input">
@@ -302,26 +306,13 @@ export default function ProjectSearch({
         </p>
       ))}
       {preview && (
-        <Modal className="code-modal-backdrop">
-          <section
-            className="code-review-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Preview project replacement"
-          >
-            <header>
-              <strong>Review replacements · {preview.length} file(s)</strong>
-              <button className="icon-button"
-                aria-label="Close replacement preview" title="Close replacement preview"
-                disabled={replacing}
-                onClick={() => {
-                  setPreview(null);
-                  setReview(null);
-                }}
-              >
-                <X size={17} />
+        <Dialog size="large" flush title="Review replacements" detail={`${preview.length} ${preview.length === 1 ? "file" : "files"}`} label="Preview project replacement" closeLabel="Close replacement preview" busy={replacing} onClose={closePreview} footer={<>
+              {error && <span role="alert">{error}</span>}
+              <button className="secondary-button" disabled={replacing} onClick={closePreview}>Cancel</button>
+              <button className="primary-button" disabled={replacing || !checked.length} onClick={() => void apply()}>
+                {replacing ? "Applying…" : `Apply to ${checked.length} ${checked.length === 1 ? "file" : "files"}`}
               </button>
-            </header>
+            </>}>
             <div className="replace-preview">
               <aside>
                 {preview.map((item) => (
@@ -364,18 +355,7 @@ export default function ProjectSearch({
                 )}
               </main>
             </div>
-            <footer>
-              {error && <span role="alert">{error}</span>}
-              <button
-                className="primary-button"
-                disabled={replacing || !checked.length}
-                onClick={() => void apply()}
-              >
-                {replacing ? "Applying…" : `Apply to ${checked.length} files`}
-              </button>
-            </footer>
-          </section>
-        </Modal>
+        </Dialog>
       )}
     </section>
   );

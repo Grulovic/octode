@@ -1,5 +1,4 @@
-import Modal from "./Modal";
-import { X } from "./DesignIcons";
+import Dialog from "./Dialog";
 import { filename } from "../lib/workspace";
 import type { NavigationTargets } from "../devTypes";
 export default function CodeNavigationTargets({ targets, setTargets, open }: {
@@ -7,27 +6,8 @@ export default function CodeNavigationTargets({ targets, setTargets, open }: {
   open: (path: string, line?: number) => Promise<unknown>;
 }) { return <>
       {targets && (
-        <Modal className="code-modal-backdrop">
-          <section
-            className="navigation-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Navigation targets"
-          >
-            <header>
-              <strong>
-                {targets.targets.length
-                  ? "Choose a target"
-                  : "No target found"}
-              </strong>
-              <button className="icon-button"
-                aria-label="Close navigation" title="Close navigation"
-                onClick={() => setTargets(null)}
-              >
-                <X size={17} />
-              </button>
-            </header>
-            <p className="git-help">
+        <Dialog size="medium" title={targets.targets.length ? "Choose a target" : "No target found"} label="Navigation targets" closeLabel="Close navigation" onClose={() => setTargets(null)}>
+            <p>
               Choose the file, declaration, or translation locale to open.
             </p>
             {targets.truncated && (
@@ -49,8 +29,7 @@ export default function CodeNavigationTargets({ targets, setTargets, open }: {
                 <small>{item.path}</small>
               </button>
             ))}
-          </section>
-        </Modal>
+        </Dialog>
       )}
   </>;
 }

@@ -1,7 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import { callNative } from "../lib/nativeCommands";
-import { GitBranch, X } from "./DesignIcons";
-import Modal from "./Modal";
+import Dialog from "./Dialog";
 
 function suggestedFolder(source: string) {
   const path = source.trim().split(/[?#]/, 1)[0].replace(/[\\/]+$/, "");
@@ -53,23 +52,12 @@ export default function CloneRepositoryDialog({ onClone, onClose }: {
   }
 
   return (
-    <Modal className="modal-backdrop" onClick={close}>
-      <form
-        className="modal project-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="clone-repository-heading"
-        aria-busy={busy}
-        onClick={(event) => event.stopPropagation()}
-        onKeyDown={(event) => { if (event.key === "Escape") close(); }}
-        onSubmit={(event) => void clone(event)}
-      >
-        <div className="modal-heading">
-          <span className="project-icon"><GitBranch size={24} /></span>
-          <div><h2 id="clone-repository-heading">Clone Git repository</h2></div>
-          <button className="icon-button" type="button" aria-label="Close" title="Close" disabled={busy} onClick={close}><X size={20} /></button>
-        </div>
-        <div className="project-dialog-body">
+    <Dialog title="Clone Git repository" className="project-modal" busy={busy} backdropCloses onClose={close} onSubmit={(event) => void clone(event)} footer={<>
+      <button type="button" className="secondary-button" disabled={busy} onClick={close}>Cancel</button>
+      <button className="primary-button" disabled={busy || !source.trim() || !parent || !name.trim()}>
+        {busy ? "Cloning…" : "Clone"}
+      </button>
+    </>}>
           <label className="field-label">
             Repository URL
             <input autoFocus required disabled={busy} spellCheck={false} autoCapitalize="off" autoCorrect="off"
@@ -90,14 +78,6 @@ export default function CloneRepositoryDialog({ onClone, onClose }: {
           </label>
           {busy && <p className="service-hint" role="status">Cloning repository…</p>}
           {error && <p className="error-banner" role="alert">{error}</p>}
-        </div>
-        <div className="modal-footer">
-          <button type="button" className="secondary-button" disabled={busy} onClick={close}>Cancel</button>
-          <button className="primary-button" disabled={busy || !source.trim() || !parent || !name.trim()}>
-            {busy ? "Cloning…" : "Clone"}
-          </button>
-        </div>
-      </form>
-    </Modal>
+    </Dialog>
   );
 }

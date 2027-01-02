@@ -46,7 +46,7 @@
   height: 30px;
   margin-bottom: -1px;
   border: 1px solid transparent;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--oc-radius-control) var(--oc-radius-control) 0 0;
   background: transparent;
   color: var(--oc-muted);
   overflow: hidden;
@@ -84,7 +84,7 @@
   margin-left: 5px;
   padding: 0 4px;
   border: 1px solid var(--oc-border-strong);
-  border-radius: 4px;
+  border-radius: var(--oc-radius-tag);
   background: var(--oc-bg);
   color: var(--oc-text-strong);
   font: inherit;
@@ -99,7 +99,7 @@
   width: var(--oc-control-dense);
   height: var(--oc-control-dense);
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--oc-radius-control);
   color: var(--oc-muted);
 }
 .workspace-terminal-host .terminal-toolbar-actions {
@@ -117,10 +117,10 @@
   min-height: 24px;
   padding-left: 8px;
   border: 1px solid var(--oc-border);
-  border-radius: 6px;
+  border-radius: var(--oc-radius-control);
   background: var(--oc-bg);
   color: var(--oc-text);
-  font: 400 11.5px var(--oc-font-mono);
+  font: 400 12px var(--oc-font-mono);
 }
 /* The dropdown is portaled to body, so its labels also need these styles. */
 .terminal-toolbar .terminal-folder-label,
@@ -141,7 +141,7 @@
   padding: 0;
   margin: 0 -4px;
   gap: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
 }
 :is(.workspace-terminal-host, .remote-terminal) .terminal-search-field {
   display: flex;
@@ -152,7 +152,7 @@
   height: var(--oc-control-dense);
   padding: 0 4px 0 8px;
   border: 1px solid var(--oc-border);
-  border-radius: 6px;
+  border-radius: var(--oc-radius-control);
   background: var(--oc-bg);
 }
 :is(.workspace-terminal-host, .remote-terminal) .terminal-search-field:focus-within { border-color: var(--oc-accent); }
@@ -191,7 +191,7 @@
   padding-right: 10px;
   border-right: 1px solid var(--oc-border);
   color: var(--oc-muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 .workspace-terminal-host .terminal-state-dot {
   flex: none;
@@ -210,19 +210,19 @@
   left: calc(50% - 18px);
   width: 36px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--oc-radius-tag);
   background: var(--oc-border-strong);
 }
 @media (max-width: 720px) {
-  :is(.workspace-terminal-host, .server-terminal-panel) .terminal-heading { padding: 0 8px; font-size: 10px; }
+  :is(.workspace-terminal-host, .server-terminal-panel) .terminal-heading { padding: 0 8px; font-size: 11px; }
   .workspace-terminal-host .terminal-toolbar .custom-select { max-width: 110px; }
-  .workspace-terminal-host .terminal-search > .terminal-status { max-width: 120px; font-size: 10px; }
+  .workspace-terminal-host .terminal-search > .terminal-status { max-width: 120px; font-size: 11px; }
 }
 
 .workspace-terminal-host .terminal-output-dot,
 :is(.workspace-terminal-host, .server-terminal-panel) .terminal-tab-dot.terminal-output-dot,
 .workspace-terminal-host [data-connected='true'] .terminal-output-dot,
-.terminal-output-dot { display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--oc-unsaved, #fb9551); border-color: var(--oc-unsaved, #fb9551); }
+.terminal-output-dot { display: inline-block; width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--oc-accent); border-color: var(--oc-accent); }
 .remote-terminal-status { display: inline-flex; align-items: center; gap: 8px; }
 .workspace-terminal-host .terminal-toolbar > .terminal-folder-menu.custom-select {
   flex: 0 0 var(--oc-control-dense);
@@ -252,10 +252,10 @@
 
 .terminal-card-viewport { flex: 1; min-height: 0; min-width: 0; overflow: auto; margin: 5px; }
 .terminal-card-board { position: relative; }
-.terminal-card { position: absolute; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; border: 1px solid var(--oc-border); border-radius: 6px; background: var(--oc-well); }
+.terminal-card { position: absolute; display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; border: 1px solid var(--oc-border); border-radius: var(--oc-radius-control); background: var(--oc-well); }
 .terminal-card.selected { border-color: color-mix(in srgb, var(--oc-accent) 65%, var(--oc-border)); }
 .terminal-card-header { display: flex; align-items: center; gap: 2px; flex: 0 0 28px; height: 28px; padding: 0 4px; background: var(--oc-panel); color: var(--oc-muted); user-select: none; }
-.terminal-card-header button { display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 22px; padding: 0; border-radius: 4px; color: inherit; }
+.terminal-card-header button { display: inline-flex; align-items: center; justify-content: center; width: 23px; height: 22px; padding: 0; border-radius: var(--oc-radius-tag); color: inherit; }
 .terminal-card-header button:hover { background: var(--oc-surface); color: var(--oc-text-strong); }
 .terminal-card-header .terminal-card-title { flex: 1; min-width: 0; justify-content: flex-start; padding-left: 5px; cursor: grab; touch-action: none; }
 .terminal-card-header .terminal-tab-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
@@ -265,9 +265,9 @@
 .terminal-card-divider[aria-orientation=vertical] { cursor: col-resize; }
 .terminal-card-divider[aria-orientation=horizontal] { cursor: row-resize; }
 .terminal-card-divider:hover { background: var(--oc-border-strong); }
-.terminal-dock-preview { pointer-events: none; position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--oc-accent); border-radius: 5px; background: color-mix(in srgb, var(--oc-accent) 23%, transparent); }
+.terminal-dock-preview { pointer-events: none; position: absolute; z-index: 2; box-sizing: border-box; border: 2px solid var(--oc-accent); border-radius: var(--oc-radius-control); background: color-mix(in srgb, var(--oc-accent) 23%, transparent); }
 .terminal-card-shelf { flex: none; max-height: 35%; overflow: auto; padding: 0 5px 5px; }
-.terminal-card-shelf > div { margin-top: 2px; border: 1px solid var(--oc-border); border-radius: 4px; overflow: hidden; }
+.terminal-card-shelf > div { margin-top: 2px; border: 1px solid var(--oc-border); border-radius: var(--oc-radius-tag); overflow: hidden; }
 .terminal-card { container-type: inline-size; }
 @container (max-width: 460px) {
   .workspace-terminal-host .terminal-card .terminal-search-field { min-width: 64px; }
